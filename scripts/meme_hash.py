@@ -679,8 +679,8 @@ def issue_status_body(status, hashes=None, claim_code=None, pr_number=None, comm
         if comment_id:
             reference = (
                 f"认领链接：[直接复制此评论的链接]({issue_comment_url(comment_id)})\n"
-                "贡献者请在 PR 描述中粘贴此链接；一个 PR 可以认领多条评论，"
-                "并需包含每条评论中的全部图片。"
+                "贡献者请在 PR 描述中粘贴此链接。同一个 PR 可以认领多条评论并提交自己的表情，"
+                "每条认领的评论都需收录全部原图。"
             )
             if claim_code:
                 reference += f"\n兼容旧格式：旧认领口令 `{claim_code}` 仍然有效。"
@@ -1065,9 +1065,8 @@ def pr_duplicate_errors(hashes, state, main_hashes, number, allowed_comment_ids=
     return result
 
 
-def prepare_comment_takeovers(github, hashes, allowed_comment_ids):
+def prepare_comment_takeovers(github, state, hashes, allowed_comment_ids):
     """Read and verify comment contents before any reservation is transferred."""
-    state = _current_state(github)
     conflicts = {}
     for digest in set(hashes):
         reservation = state["reserved"].get(digest, {})
@@ -1156,7 +1155,7 @@ def settle_comment_takeovers(state, number, merged=False, keep_hashes=None):
                         "kind": "issue_comment", "comment_id": comment_id,
                         "pr_number": None, "claim_code": record.get("claim_code"),
                     }
-                    # Do not change another PR's exact claim while restoring an
+                    # Do not change a claim's required images while restoring an
                     # earlier takeover from the same multi-image comment.
                     key = "returned_hashes" if record.get("pr_number") else "hashes"
                     record[key] = sorted(set(record.get(key, [])) | {digest})
@@ -1436,7 +1435,7 @@ def _process_pull_request(github, pull_request, changes, summary):
                 return
             issue_comment_ids.append(str(legacy_comment_id))
         issue_comment_ids = list(dict.fromkeys(issue_comment_ids))
-        issue_records = []
+        required_hashes = set()
         for issue_comment_id in issue_comment_ids:
             issue_record = state["comments"].get(str(issue_comment_id))
             if issue_record is None:
@@ -1455,16 +1454,19 @@ def _process_pull_request(github, pull_request, changes, summary):
                 release_previous()
                 result.update(ok=False, reason="One of the issue submissions is already claimed by another PR.")
                 return
-            issue_records.append(issue_record)
+            comment_hashes = issue_record.get("hashes")
+            if not comment_hashes:
+                release_previous()
+                result.update(ok=False, reason="One of the issue submissions has no images available to claim.")
+                return
+            required_hashes.update(comment_hashes)
 
-        expected_hashes = set()
-        for issue_record in issue_records:
-            expected_hashes.update(issue_record.get("hashes", []))
-        if issue_records and set(hashes) != expected_hashes:
+        pr_hashes = set(hashes)
+        if not required_hashes.issubset(pr_hashes):
             release_previous()
             result.update(
                 ok=False,
-                reason="The PR image hashes must exactly match all images in the claimed issue comments.",
+                reason="The PR must include all original images from the claimed issue comments.",
             )
             return
 
@@ -1477,7 +1479,21 @@ def _process_pull_request(github, pull_request, changes, summary):
             result.update(ok=False, duplicates=duplicates)
             return
 
-        transfers = prepare_comment_takeovers(github, hashes, allowed_comment_ids)
+        # Retained images from dropped claims now use the ordinary takeover path.
+        dropped_claims = set(previous_comment_ids) - allowed_comment_ids
+        if dropped_claims:
+            dropped_hashes = {
+                digest for digest, reservation in state["reserved"].items()
+                if reservation.get("comment_id") in dropped_claims
+            }
+            release_pr_reservations(state, number, dropped_hashes)
+            for comment_id in sorted(dropped_claims):
+                old_comment = state["comments"].get(comment_id)
+                if old_comment and old_comment.get("pr_number") == number:
+                    old_comment["comment_update_pending"] = True
+                    reset_issue_comment_after_pr(state, comment_id)
+
+        transfers = prepare_comment_takeovers(github, state, hashes, allowed_comment_ids)
         for comment_id, transfer in transfers.items():
             transfer.update(pr_number=number, phase="processing", pending=True)
             record = state["comments"].get(str(comment_id))
@@ -1498,16 +1514,13 @@ def _process_pull_request(github, pull_request, changes, summary):
                     state["reserved"].pop(digest)
             refresh_transferred_comment(record)
 
-        current_hashes = set(hashes) - set(main_hashes) - set(state["ingested"])
+        current_hashes = pr_hashes - set(main_hashes) - set(state["ingested"])
         release_pr_reservations(state, number, set(state["reserved"]) - current_hashes)
+        for issue_comment_id in issue_comment_ids:
+            issue_record = state["comments"][issue_comment_id]
+            issue_record.update(status="processing", pr_number=number)
+        # Restoring a withdrawn takeover must leave the required images intact.
         settle_comment_takeovers(state, number, keep_hashes=current_hashes)
-        current_comment_ids = set(issue_comment_ids)
-        for previous_comment_id in previous_comment_ids:
-            if previous_comment_id in current_comment_ids:
-                continue
-            old_comment = state["comments"].get(previous_comment_id)
-            if old_comment and old_comment.get("pr_number") == number:
-                reset_issue_comment_after_pr(state, previous_comment_id)
 
         for digest in current_hashes:
             reservation = state["reserved"].get(digest)
@@ -1535,10 +1548,6 @@ def _process_pull_request(github, pull_request, changes, summary):
             "issue_comment_id": issue_comment_ids[0] if len(issue_comment_ids) == 1 else None,
             "claim_code": claim_code,
         }
-        for issue_comment_id in issue_comment_ids:
-            issue_record = state["comments"][str(issue_comment_id)]
-            issue_record["status"] = "processing"
-            issue_record["pr_number"] = number
         result.update(ok=True, issue_comment_ids=issue_comment_ids, takeover_comments=transfers)
 
     github.mutate_state(update)
@@ -1624,7 +1633,7 @@ def close_pull_request(github: GitHub, pull_request):
                         image["markdown"] for image in issue_record.get("remaining_images", [])
                         if image["hash"] in hashes
                     ]
-                    issue_record["hashes"] = sorted(set(issue_record.pop("returned_hashes", [])))
+                    issue_record["hashes"] = sorted(set(issue_record.pop("returned_hashes", [])) - hashes)
                     issue_record["pr_number"] = None
                     issue_record["comment_update_pending"] = True
                     refresh_transferred_comment(issue_record)

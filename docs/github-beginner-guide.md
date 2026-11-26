@@ -351,7 +351,7 @@ git push -u origin meme/naiwa-laugh
 1. 在浏览器打开自己的 Fork 仓库，点击 **Compare & pull request**。没有这个按钮时，进入 **Pull requests → New pull request**。
 2. 目标选择 `lin-alg/NaiLoong` 的 `main`，来源选择自己 Fork 的 `meme/naiwa-laugh` 工作分支。
 3. 查看 **Files changed**，确认只有 JSON 的改动，图片文件未修改。
-4. 写明角色、分类和图片来源（如必要）。如果是整理投稿区的表情，请把每条评论的完整链接粘贴进 PR 描述，例如 `https://github.com/lin-alg/NaiLoong/issues/1#issuecomment-123456`。一个 PR 可以认领多条评论，但必须收录这些评论中的全部图片。旧 PR 也可以继续使用 `MEME-CLAIM-...` 口令。
+4. 写明角色、分类和图片来源（如必要）。整理投稿区的表情时，把每条评论的完整链接粘贴进 PR 描述，例如 `https://github.com/lin-alg/NaiLoong/issues/1#issuecomment-123456`。一个 PR 可以认领多条评论并提交自己的表情。每条认领的评论都要收录全部原图，自己的表情也要在本次 JSON 改动中添加条目。旧 PR 可以继续使用 `MEME-CLAIM-...` 口令。
 5. 点击 **Create pull request**，等待 Github Action 检查代码。如有报错时查看详情，按 [FAQ](#pr-检查失败怎么修改) 重新更改代码，然后commit。
 
 维护者审核并合并后，网站会自动生成新预览图并更新。下次投稿前再更新本地预览图库进行筛查，步骤见下方 FAQ。
@@ -449,7 +449,7 @@ git branch -d meme/naiwa-laugh
 
 哈希检查会在同一条机器人 PR 评论中更新检查结果和变更摘要。`already ingested` 表示图片内容已经入库；若只是重命名或更换 Fork 来源，请修改原条目的 URL，让 PR 同时移除旧引用并加入相同图片的新固定 commit URL。保留旧条目又新增相同图片仍会被阻止。与尚未被 PR 认领的投稿评论重复时，PR 会优先占位，机器人只移除评论中冲突的图片链接；与另一个 PR 重复时，先通过检查的 PR 保留占位。
 
-如果提示认领图片不匹配，确认 PR 描述中填的是正确的评论完整链接，收录了你要认领的所有评论中的全部原图，且没有压缩、转码或附加其他额外图片（如果要附加自己的图片请单独开一个PR）。旧 PR 如果仍使用口令，确认只填了一个正确的 `MEME-CLAIM-...` 口令。
+如果提示缺少认领图片，确认 PR 描述中填的是正确的评论完整链接，并收录了每条认领评论的全部原图。请直接使用下载的原图，保留图片内容。一起提交的自传表情也会参与查重。旧 PR 如果仍使用口令，确认只填了一个正确的 `MEME-CLAIM-...` 口令。
 报错中的 `entry #0` 是数组第 1 项，`entry #1` 是第 2 项，以此类推。
 
 如果问题仍未解决，请提Issue咨询。

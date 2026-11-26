@@ -103,7 +103,7 @@
       hint: "替换数据路径和分支名；若改了多个分类文件，逐个加入暂存区。PR 目标：lin-alg/NaiLoong 的 main；来源：你的 Fork 的 meme/...。",
       actions: [{ label: "打开 GitHub PR 页面", href: "https://github.com/lin-alg/NaiLoong/compare" }],
       check: "Files changed 只有本次 JSON 修改，PR 已创建，等待检查和维护者审核。",
-      extra: "整理投稿区时，把每条评论的完整链接放进 PR 描述，收录所认领评论的全部原图。检查报错就在同一工作分支修复、commit、push，原 PR 会自动更新。",
+      extra: "整理投稿区时，把每条认领评论的完整链接放进 PR 描述，收录其中的全部原图。同一个 PR 可以一起提交自己的表情。检查报错就在同一工作分支修复、commit、push，原 PR 会自动更新。",
       base: { ...prepared, image: true, work: true, imageCommit: true, imagePushed: true, head: "work", files: "工作区：已校验的 JSON 改动" },
       operations: [demo("git add … → git diff --staged", "先看清这次要提交的 JSON，暂存区的内容才会进入下一个快照。", { files: "暂存区：本次 JSON" }),
         demo('git commit -m "feat: 添加奶蛙狂笑表情"', "创建 JSON 快照 J。记录指向 I 的图片 URL，J 自己只包含本次数据修改。", { workCommit: true, files: "工作区干净" }),

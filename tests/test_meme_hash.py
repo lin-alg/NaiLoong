@@ -576,9 +576,10 @@ class HashLifecycleTests(unittest.TestCase):
             ["minimize", "minimize"],
         )
 
-    def test_multi_comment_links_claim_the_union_of_comment_images(self):
+    def test_multi_comment_links_require_all_originals_and_allow_own_images(self):
         digest_a = "a" * 64
         digest_b = "b" * 64
+        own_digest = "c" * 64
         state = meme_hash.empty_state()
         for comment_id, digest in (("31", digest_a), ("32", digest_b)):
             state["comments"][comment_id] = {
@@ -587,20 +588,37 @@ class HashLifecycleTests(unittest.TestCase):
             state["reserved"][digest] = {
                 "kind": "issue_comment", "comment_id": comment_id, "pr_number": None,
             }
-        github = MemoryGitHub(state)
         body = (
             "https://github.com/lin-alg/NaiLoong/issues/1#issuecomment-31\n"
             "https://github.com/lin-alg/NaiLoong/issues/1#issuecomment-32"
         )
         pull_request = {"number": 8, "base": {"ref": "main"}, "body": body}
-        with patch.object(meme_hash, "pr_data_changes", return_value={"urls": ["one", "two"]}), \
-                patch.object(meme_hash, "hash_fork_urls", return_value=[digest_a, digest_b]), \
-                patch.object(meme_hash, "issue_comment_reply"):
-            meme_hash.process_pull_request(github, pull_request)
-        record = github.state["pull_requests"]["8"]
-        self.assertEqual(record["issue_comment_ids"], ["31", "32"])
-        self.assertEqual(github.state["comments"]["31"]["status"], "processing")
-        self.assertEqual(github.state["comments"]["32"]["status"], "processing")
+        for merged in (False, True):
+            with self.subTest(merged=merged):
+                github = MemoryGitHub(state)
+                with patch.object(meme_hash, "pr_data_changes", return_value={"urls": ["one", "two", "own"]}), \
+                        patch.object(meme_hash, "hash_fork_urls", return_value=[digest_a, digest_b, own_digest]), \
+                        patch.object(meme_hash, "issue_comment_reply"):
+                    meme_hash.process_pull_request(github, pull_request)
+                record = github.state["pull_requests"]["8"]
+                self.assertEqual(record["issue_comment_ids"], ["31", "32"])
+                self.assertEqual(record["hashes"], [digest_a, digest_b, own_digest])
+                self.assertEqual(github.state["reserved"][own_digest]["kind"], "pull_request")
+                for comment_id in ("31", "32"):
+                    self.assertEqual(github.state["comments"][comment_id]["status"], "processing")
+
+                with patch.object(meme_hash, "issue_comment_reply"):
+                    meme_hash.close_pull_request(github, {"number": 8, "merged": merged})
+                expected_status = "ingested" if merged else "unprocessed"
+                for comment_id in ("31", "32"):
+                    self.assertEqual(github.state["comments"][comment_id]["status"], expected_status)
+                if merged:
+                    self.assertEqual(github.state["ingested"], [digest_a, digest_b, own_digest])
+                    self.assertEqual(github.state["reserved"], {})
+                else:
+                    self.assertNotIn(own_digest, github.state["reserved"])
+                    self.assertIsNone(github.state["reserved"][digest_a]["pr_number"])
+                    self.assertIsNone(github.state["reserved"][digest_b]["pr_number"])
 
     def test_legacy_claim_code_still_claims_an_existing_comment(self):
         digest = "a" * 64
@@ -956,6 +974,63 @@ class HashRevisionTests(unittest.TestCase):
                 self.assertEqual(github.state["reserved"], {})
                 self.assertIn("本次 PR 变更摘要", github.calls[-1][2])
 
+    def test_mixed_pr_cannot_replace_a_required_original_with_its_own_image(self):
+        github = self.pending_comment()
+        own_digest = "c" * 64
+        with self.assertRaisesRegex(meme_hash.BotError, "include all original images"):
+            self.process(github, [self.digest_a, own_digest], body=meme_hash.issue_comment_url(31))
+        self.assertEqual(github.state["comments"]["31"]["status"], "unprocessed")
+        self.assertNotIn(own_digest, github.state["reserved"])
+
+    def test_mixed_pr_still_rejects_duplicate_and_reserved_extras(self):
+        own_digest = "c" * 64
+        for reason in ("repeated in this PR", "already ingested", "reserved by another PR"):
+            with self.subTest(reason=reason):
+                github = self.pending_comment(two_images=False)
+                extra = own_digest
+                if reason == "repeated in this PR":
+                    extra = self.digest_a
+                elif reason == "already ingested":
+                    github.state["ingested"] = [extra]
+                else:
+                    github.state["reserved"][extra] = {"kind": "pull_request", "pr_number": 8}
+                before = copy.deepcopy(github.state)
+                with self.assertRaisesRegex(meme_hash.BotError, reason):
+                    self.process(github, [self.digest_a, extra], body=meme_hash.issue_comment_url(31))
+                self.assertEqual(github.state, before)
+
+    def test_mixed_pr_cannot_claim_a_comment_with_no_available_images(self):
+        for status in ("duplicate", "oversize"):
+            with self.subTest(status=status):
+                github = MemoryGitHub()
+                github.state["comments"]["31"] = {"hashes": [], "status": status, "pr_number": None}
+                with self.assertRaisesRegex(meme_hash.BotError, "no images available to claim"):
+                    self.process(github, [self.digest_a], body=meme_hash.issue_comment_url(31))
+                self.assertEqual(github.state["comments"]["31"]["status"], status)
+                self.assertEqual(github.state["reserved"], {})
+
+    def test_dropping_one_claim_with_a_retained_image_uses_regular_takeover(self):
+        github = self.pending_comment()
+        other_digest = "c" * 64
+        github.state["comments"]["32"] = {
+            "hashes": [other_digest], "status": "unprocessed", "pr_number": None,
+        }
+        github.state["reserved"][other_digest] = {
+            "kind": "issue_comment", "comment_id": "32", "pr_number": None,
+        }
+        retained_claim = meme_hash.issue_comment_url(32)
+        both_claims = f"{meme_hash.issue_comment_url(31)}\n{retained_claim}"
+        with patch.object(meme_hash, "issue_comment_reply"):
+            self.process(github, [self.digest_a, self.digest_b, other_digest], body=both_claims)
+            self.process(github, [self.digest_a, other_digest], body=retained_claim)
+            self.assertEqual(github.state["pull_requests"]["7"]["issue_comment_ids"], ["32"])
+            self.assertEqual(github.state["comments"]["31"]["hashes"], [self.digest_b])
+            self.assertEqual(meme_hash.parse_issue_image_urls(github.comment["body"]), [self.url_b])
+            meme_hash.close_pull_request(github, {"number": 7, "merged": False})
+        self.assertEqual(github.state["comments"]["31"]["hashes"], [self.digest_a, self.digest_b])
+        self.assertIsNone(github.state["reserved"][self.digest_a]["pr_number"])
+        self.assertCountEqual(meme_hash.parse_issue_image_urls(github.comment["body"]), [self.url_a, self.url_b])
+
     def test_partial_takeover_removes_only_conflicting_image_and_transfers_reservation(self):
         github = self.pending_comment()
         self.process(github, [self.digest_a])
@@ -1091,7 +1166,7 @@ class HashRevisionTests(unittest.TestCase):
         self.assertEqual(meme_hash.parse_issue_image_urls(github.comment["body"]), [self.url_a])
         self.assertEqual(github.state["comments"]["31"]["status"], "unprocessed")
 
-    def test_restored_image_does_not_change_another_pr_exact_comment_claim(self):
+    def test_restored_image_does_not_change_another_pr_required_comment_images(self):
         github = self.pending_comment()
         self.process(github, [self.digest_a], number=7)
         self.process(github, [self.digest_b], number=8, body=meme_hash.issue_comment_url(31))
@@ -1102,6 +1177,34 @@ class HashRevisionTests(unittest.TestCase):
         self.assertEqual(meme_hash.parse_issue_image_urls(github.comment["body"]), [self.url_a])
         self.assertEqual(github.state["comments"]["31"]["hashes"], [self.digest_a])
         self.assertEqual(github.state["comments"]["31"]["status"], "unprocessed")
+
+    def test_claim_can_include_a_restored_image_and_archive_it_on_merge(self):
+        github = self.pending_comment()
+        claim = meme_hash.issue_comment_url(31)
+        self.process(github, [self.digest_a], number=7)
+        self.process(github, [self.digest_b], number=8, body=claim)
+        meme_hash.close_pull_request(github, {"number": 7, "merged": False})
+        self.process(github, [self.digest_a, self.digest_b], number=8, body=claim)
+        meme_hash.close_pull_request(github, {"number": 8, "merged": True})
+        self.assertEqual(github.state["comments"]["31"]["status"], "ingested")
+        self.assertEqual(github.state["comments"]["31"]["hashes"], [])
+        self.assertEqual(github.state["ingested"], [self.digest_a, self.digest_b])
+        self.assertEqual(meme_hash.parse_issue_image_urls(github.comment["body"]), [])
+        self.assertIn(self.url_a, github.comment["body"])
+        self.assertIn(self.url_b, github.comment["body"])
+
+    def test_claiming_remaining_images_can_withdraw_an_earlier_takeover(self):
+        github = self.pending_comment()
+        own_digest = "c" * 64
+        claim = meme_hash.issue_comment_url(31)
+        self.process(github, [self.digest_a, own_digest])
+        self.process(github, [self.digest_b, own_digest], body=claim)
+        self.assertEqual(github.state["comments"]["31"]["hashes"], [self.digest_b])
+        self.process(github, [self.digest_b, own_digest], body=claim)
+        meme_hash.close_pull_request(github, {"number": 7, "merged": True})
+        self.assertEqual(github.state["comments"]["31"]["hashes"], [self.digest_a])
+        self.assertEqual(github.state["ingested"], [self.digest_b, own_digest])
+        self.assertEqual(meme_hash.parse_issue_image_urls(github.comment["body"]), [self.url_a])
 
     def test_remaining_claim_merges_while_takeover_is_still_processing(self):
         github = self.pending_comment()
