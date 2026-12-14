@@ -1,0 +1,98 @@
+<svg class="naiwa-eye" viewBox="75 235 490 545" width="490" height="545" focusable="false" role="img" aria-label="奶蛙眨眼动画" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .naiwa-eye-ring {
+      fill: none;
+      stroke: #6dfe0c;
+      stroke-opacity: 1;
+      stroke-width: 40;
+      stroke-dasharray: 1.02;
+      stroke-dashoffset: 1.02;
+      animation: naiwa-draw 4s linear infinite;
+    }
+
+    .naiwa-eye-pupil {
+      fill: #000;
+      fill-opacity: 1;
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: naiwa-grow 4s linear infinite;
+    }
+
+    .naiwa-eye-glint {
+      fill: #fff;
+      opacity: 0;
+      animation: naiwa-fade 4s linear infinite;
+    }
+
+    .naiwa-eye-glint-arc {
+      fill: none;
+      stroke: #fff;
+      stroke-width: 30;
+      stroke-linecap: round;
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+      opacity: 0;
+      animation: naiwa-draw-arc 4s linear infinite;
+    }
+
+    .naiwa-mouth {
+      fill: none;
+      stroke: #000;
+      stroke-opacity: 1;
+      stroke-width: 48;
+      stroke-linecap: round;
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+      opacity: 0;
+      animation: naiwa-mouth-draw 4s linear infinite;
+    }
+
+    @keyframes naiwa-draw {
+      0%, 5% { stroke-dashoffset: 1.02; }
+      27.5%, 100% { stroke-dashoffset: 0; }
+    }
+
+    @keyframes naiwa-grow {
+      0%, 22.5% {
+        opacity: 0;
+        transform: scale(0.55);
+      }
+      33%, 100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    @keyframes naiwa-fade {
+      0%, 30% { opacity: 0; }
+      39%, 100% { opacity: 1; }
+    }
+
+    @keyframes naiwa-draw-arc {
+      0%, 31% { opacity: 0; stroke-dashoffset: 1; }
+      31.1% { opacity: 1; }
+      40%, 100% { opacity: 1; stroke-dashoffset: 0; }
+    }
+
+    @keyframes naiwa-mouth-draw {
+      0%, 37.5% {
+        opacity: 0;
+        stroke-dashoffset: 1;
+      }
+      38.5% { opacity: 1; }
+      65%, 100% {
+        opacity: 1;
+        stroke-dashoffset: 0;
+      }
+    }
+  </style>
+
+  <rect x="75" y="235" width="490" height="545" fill="#ffe45c"/>
+
+  <circle class="naiwa-eye-ring" cx="400" cy="400" r="122" pathLength="1"></circle>
+  <circle class="naiwa-eye-pupil" cx="400" cy="400" r="102"></circle>
+  <circle class="naiwa-eye-glint" cx="358" cy="342" r="14"></circle>
+  <path class="naiwa-eye-glint-arc" pathLength="1" d="M 405.2 325.1 A 75 75 0 0 1 464.3 361.4"></path>
+  <path class="naiwa-mouth" pathLength="1" d="M 287.5 653 A 520 520 0 0 1 105 741.5"></path>
+</svg>
