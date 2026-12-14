@@ -245,7 +245,7 @@ https://raw.githubusercontent.com/<owner>/NaiLoong/<commit>/assets/memes/laugh.p
 | :--- | :--- | :--- |
 | `pr-check.yml`（Data Linter） | PR 或手动运行 | 运行本地检查中的四条命令。 |
 | `meme-hash.yml`（Meme Image Hash Check） | 在投稿评论创建、编辑或删除，PR，定时或手动时运行 | 下载图片，检查 5 MB 上限和 SHA-256 重复，更新投稿状态；网络临时错误最多重试 4 次；每天北京时间 02:00 归档已入库哈希。 |
-| `generate-previews.yml`（Generate Meme Previews） | 合并到 `main` 的 PR | 为新增或替换的图片生成 WebP，写入主仓库 `preview` 分支。 |
+| `generate-previews.yml`（Generate Meme Previews） | 合并到 `main` 的 PR | 优先生成本次投稿的 WebP，再补齐当前图库缺失的预览图，分批写入主仓库 `preview` 分支。 |
 | `deploy.yml` | `main` 更新或手动运行 | 四条检查全部通过后触发 Cloudflare Pages 的 `main` 部署；从非 `main` 分支手动运行只执行检查，不部署。 |
 
 Cloudflare Pages 使用 Git 集成读取仓库，但须关闭自动生产部署和所有预览分支部署；GitHub Actions 检查通过后请求绑定 `main` 的 Deploy Hook。仓库只需配置 Secret `CLOUDFLARE_DEPLOY_HOOK_URL`，不保存 Cloudflare API Token。Deploy Hook URL 仅能触发其绑定项目和分支的部署；若泄露，应在 Cloudflare 删除并重新创建 Hook，再更新仓库 Secret。
@@ -280,11 +280,11 @@ owner 与 commit 使用小写，原图路径保留完整文件名和扩展名，
 
 ### 新记录合并后，列表仍显示占位图怎么办？
 
-查看 **Generate Meme Previews** 是否成功，再检查 `preview` 分支中的文件路径是否与角色、分类、图片来源一致。原图可用时，可重新运行失败的预览图任务。
+查看 **Generate Meme Previews** 是否成功，再检查 `preview` 分支中的文件路径是否与角色、分类、图片来源一致。单次任务最长运行 90 分钟。原图可用时，在 Actions 中选择失败的任务并点击 **Re-run failed jobs**。已推送的批次会保留，未推送的部分会重新生成。
 
 ### 预览图会自动补齐历史条目吗？
 
-不会。自动化只处理合并 PR 中新增或替换的图片。历史条目需要按上述尺寸、格式和路径规则生成预览图，再提交到主仓库 `preview` 分支。
+会。每次有 PR 合并到 `main`，工作流都会根据当前 `main` 的清单和分类文件核对 `preview` 分支。已有同路径、非空且小于 10 KiB 的普通文件会在下载前跳过。每生成 50 张就提交并推送一次，最后不足 50 张的也会推送。单张下载或转换失败时继续处理其他图片，任务结束时报告失败。已经移出图库的条目不会重新生成，已有预览也不会被删除。
 
 ### 可以直接修改 `hash.txt` 或清空缓存解决重复报错吗？
 
