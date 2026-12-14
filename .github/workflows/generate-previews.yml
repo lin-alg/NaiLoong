@@ -19,7 +19,7 @@ jobs:
       github.event.pull_request.merged == true &&
       github.event.pull_request.base.ref == 'main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 90
     permissions:
       contents: write
       pull-requests: read
@@ -40,4 +40,4 @@ jobs:
       - name: Generate and publish previews
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python scripts/generate_previews.py
+        run: python -u scripts/generate_previews.py

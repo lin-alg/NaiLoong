@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Generate small WebP previews for images from merged data PRs."""
+"""Publish missing WebP previews for main, prioritizing the latest merged PR."""
 
 from __future__ import annotations
 
-import base64
 import json
 import os
 import subprocess
@@ -37,6 +36,7 @@ except ImportError:
 ROOT = Path(__file__).resolve().parents[1]
 PREVIEW_BRANCH = os.environ.get("PREVIEW_BRANCH", "preview")
 PREVIEW_ROOT = "previews"
+BATCH_SIZE = 50
 MAX_PREVIEW_SIDE = 300
 MAX_PREVIEW_BYTES = 10 * 1024
 IMAGE_CONVERTER = os.environ.get("IMAGE_CONVERTER", "convert")
@@ -235,21 +235,91 @@ def ensure_preview_branch(github: GitHub):
         return github.get_ref(ref_name)
 
 
-def write_preview(github: GitHub, path: str, content: bytes):
-    existing = github.read_content_item(path, PREVIEW_BRANCH)
-    if existing and existing.get("encoding") == "base64":
-        current = base64.b64decode((existing.get("content") or "").replace("\n", ""))
-        if current == content:
-            print(f"Preview already up to date: {path}")
-            return
-    github.write_binary_contents(
-        path,
-        PREVIEW_BRANCH,
-        content,
-        f"chore: add meme preview {PurePosixPath(path).name}",
-        existing.get("sha") if existing else None,
+def current_previews(root: Path) -> dict[str, str]:
+    """Only the trusted main checkout determines which previews are still needed."""
+    data = root / "data"
+    wanted = {}
+    for role in json.loads((data / "manifest.json").read_text(encoding="utf-8")):
+        for category in role["subcategories"]:
+            entries = json.loads((data / category["file"]).read_text(encoding="utf-8"))
+            for entry in entries:
+                url = entry["url"]
+                path = preview_relative_path(role["id"], category["id"], url)
+                if path:
+                    wanted[path] = url
+    return wanted
+
+
+def _git(*args, stdin=None, index=None):
+    env = os.environ.copy()
+    if index is not None:
+        env["GIT_INDEX_FILE"] = str(index)
+    result = subprocess.run(
+        ["git", *args], cwd=ROOT, env=env, input=stdin, stdout=subprocess.PIPE, check=True,
     )
-    print(f"Wrote preview: {path} ({len(content)} bytes)")
+    return result.stdout.decode("utf-8")
+
+
+def published_paths(parent: str) -> set[str]:
+    listing = _git("ls-tree", "-rlz", parent, "--", PREVIEW_ROOT)
+    paths = set()
+    for item in listing.split("\0"):
+        if not item:
+            continue
+        meta, path = item.split("\t", 1)
+        mode, _, _, size = meta.split()
+        if mode == "100644" and 0 < int(size) < MAX_PREVIEW_BYTES:
+            paths.add(path)
+    return paths
+
+
+def publish_batch(parent: str, batch: dict[str, bytes]) -> str:
+    """Build a fast-forward commit without checking out preview or touching main's index."""
+    with tempfile.TemporaryDirectory(prefix="preview-index-") as directory:
+        index = Path(directory) / "index"
+        _git("read-tree", parent, index=index)
+        updates = []
+        for path, content in batch.items():
+            if (not path.startswith(PREVIEW_ROOT + "/") or not path.endswith(".webp")
+                    or any(part in {"", ".", ".."} for part in path.split("/"))
+                    or "\0" in path or "\\" in path):
+                raise BotError(f"Invalid preview path: {path!r}")
+            blob = _git("hash-object", "-w", "--stdin", stdin=content).strip()
+            updates.append(f"100644 {blob}\t{path}\0")
+        _git("update-index", "--add", "-z", "--index-info",
+             stdin="".join(updates).encode("utf-8"), index=index)
+        tree = _git("write-tree", index=index).strip()
+    commit = _git(
+        "-c", "user.name=github-actions[bot]",
+        "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+        "commit-tree", tree, "-p", parent, "-m", f"chore: add {len(batch)} meme previews",
+    ).strip()
+    _git("push", "origin", f"{commit}:refs/heads/{PREVIEW_BRANCH}")
+    return commit
+
+
+def generate_missing(parent: str, missing: dict[str, str]):
+    batch = {}
+    failures = 0
+    written = 0
+    for path, url in missing.items():
+        try:
+            batch[path] = convert_to_preview(fetch_image_bytes(github_image_url(url)))
+        except BotError as exc:
+            failures += 1
+            print(f"::error::Failed to generate {path!r}: {exc}")
+            continue
+        if len(batch) == BATCH_SIZE:
+            parent = publish_batch(parent, batch)
+            written += len(batch)
+            batch = {}
+            print(f"Published {written}/{len(missing)} missing previews")
+    if batch:
+        publish_batch(parent, batch)
+        written += len(batch)
+    print(f"Published {written} previews; {failures} failed")
+    if failures:
+        raise BotError(f"{failures} preview(s) failed; re-run to retry missing files")
 
 
 def process_pull_request(github: GitHub, pull_request):
@@ -257,21 +327,23 @@ def process_pull_request(github: GitHub, pull_request):
         print("PR is not a merged PR targeting main; preview generation is skipped.")
         return
 
-    entries = new_preview_entries(github, pull_request)
-    if not entries:
-        print("Merged PR has no new image entries; no previews to generate.")
+    ensure_preview_branch(github)
+    _git("fetch", "--no-tags", "--depth=1", "origin", f"refs/heads/{PREVIEW_BRANCH}")
+    parent = _git("rev-parse", "FETCH_HEAD").strip()
+    existing = published_paths(parent)
+    wanted = current_previews(ROOT)
+    missing = {path: url for path, url in wanted.items() if path not in existing}
+    print(f"Already published: {len(wanted) - len(missing)}; missing: {len(missing)}")
+    if not missing:
         return
 
-    ensure_preview_branch(github)
-    for item in entries:
-        entry = item["entry"]
-        raw_url = github_image_url(entry.get("url"))
-        if not raw_url:
-            continue
-        original = fetch_image_bytes(raw_url)
-        preview = convert_to_preview(original)
-        path = preview_relative_path(item["role"], item["category"], entry["url"])
-        write_preview(github, path, preview)
+    # Prioritize this PR, then repair interrupted runs, even on a code-only merge.
+    first = {}
+    for item in new_preview_entries(github, pull_request):
+        path = preview_relative_path(item["role"], item["category"], item["entry"]["url"])
+        if path in missing:
+            first[path] = missing.pop(path)
+    generate_missing(parent, {**first, **missing})
 
 
 def main():
