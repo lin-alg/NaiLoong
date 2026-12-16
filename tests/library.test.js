@@ -46,6 +46,8 @@ assert.deepEqual(parse("#/frog/static").filters, { role: ["frog"], media: ["stat
 assert.deepEqual(parse("#/other").filters, { role: ["other"] });
 assert.equal(parse("#gallery").view, "library");
 assert.equal(parse("#favorites").view, "favorites");
+assert.equal(parse("#discover").view, "discover");
+assert.equal(route.format(parse("#discover")), "#discover");
 assert.equal(parse("#/missing").invalid, true);
 assert.equal(parse("#library?size=999&page=-8").page, 1);
 assert.equal(parse("#library?size=999").pageSize, 16);

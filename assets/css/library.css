@@ -227,7 +227,7 @@
 #coverVoice::after { top: 85%; left: 20%; width: 17%; height: 31%; background: white; }
 .front-page { background: var(--paper); color: var(--ink); border-block: 3px solid; padding-block: 38px 54px; }
 .section-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 25px; }
-.section-line :is(h1,h2), #discover > h2, :root.home-page .section-title {
+.section-line :is(h1,h2), #discover .discover-section > h2, :root.home-page .section-title {
   font: 900 clamp(30px, 3.1vw, 50px)/1.18 var(--display);
   letter-spacing: -.022em;
   -webkit-text-stroke: .014em;

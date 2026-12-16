@@ -596,7 +596,8 @@
     const hash = location.hash;
     const view = window.LibraryRoute.entry(hash, location.hostname);
     document.documentElement.dataset.view = view;
-    document.title = view === "portal" ? "奶-hub — 奶家人的圣地" : view === "contribute" ? "参与奶-hub" : "奶-hub 表情库";
+    document.title = view === "portal" ? "奶-hub — 奶家人的圣地" : view === "contribute" ? "参与奶-hub" :
+      /^#discover(?:\?|$)/.test(hash) ? "奶-hub 专题" : "奶-hub 表情库";
     if (view === "portal") {
       preparePortal();
       library?.frontPage();

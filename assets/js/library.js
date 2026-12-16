@@ -220,6 +220,8 @@
       const target = $("discover");
       if (target.childElementCount) return;
       const sets = [...index.setById.values()];
+      const series = sets.filter(set => set.kind === "series");
+      const collections = sets.filter(set => set.kind === "collection");
       const roleSamples = new Map();
       for (const row of index.rows) {
         const id = row.charMeta.id;
@@ -232,10 +234,15 @@
         '<div class="sample-strip">' + roleSamples.get(meta.id).map(preview).join("") + '</div>' +
         '<div class="role-name"><strong>' + esc(meta.name) + '</strong><span>' + total.toLocaleString("zh-CN") + ' 张</span></div>' +
         '<p>' + esc(meta.desc || "") + '</p></a>');
-      target.innerHTML = '<div class="section-line"><h1 tabindex="-1">发现</h1>' +
+      const setSection = (title, id, items) => items.length ?
+        '<section class="discover-section" aria-labelledby="' + id + '"><h2 id="' + id + '">' + title + '</h2>' +
+        '<div class="set-list">' + items.map(setCard).join("") + '</div></section>' : '';
+      target.innerHTML = '<div class="section-line"><h1 tabindex="-1">专题</h1>' +
         (sets.length ? '<button type="button" id="randomSet">随便逛一套 ↗</button>' : '') + '</div>' +
-        (sets.length ? '<div class="set-list">' + sets.map(setCard).join("") + '</div>' : '') +
-        '<h2>角色图鉴</h2><div class="role-list">' + cards.join("") + '</div>';
+        setSection("系列", "discoverSeries", series) +
+        setSection("精选特辑", "discoverCollections", collections) +
+        '<section class="discover-section" aria-labelledby="discoverRoles"><h2 id="discoverRoles">角色图鉴</h2>' +
+        '<div class="role-list">' + cards.join("") + '</div></section>';
       if (sets.length) $("randomSet").onclick = () => {
         location.hash = "#set/" + sets[Math.floor(Math.random() * sets.length)].id;
       };
