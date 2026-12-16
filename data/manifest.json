@@ -8,12 +8,14 @@
       {
         "id": "animated",
         "name": "动图",
-        "file": "naiwa/animated.json"
+        "file": "naiwa/animated.json",
+        "media": "animated"
       },
       {
         "id": "static",
         "name": "静态图",
-        "file": "naiwa/static.json"
+        "file": "naiwa/static.json",
+        "media": "static"
       }
     ],
     "voice": "naiwa/voice.json"
@@ -27,12 +29,14 @@
       {
         "id": "animated",
         "name": "动图",
-        "file": "naidan/animated.json"
+        "file": "naidan/animated.json",
+        "media": "animated"
       },
       {
         "id": "static",
         "name": "静态图",
-        "file": "naidan/static.json"
+        "file": "naidan/static.json",
+        "media": "static"
       }
     ],
     "voice": "naidan/voice.json"
@@ -44,12 +48,14 @@
       {
         "id": "animated",
         "name": "动图",
-        "file": "nai-emblem/animated.json"
+        "file": "nai-emblem/animated.json",
+        "media": "animated"
       },
       {
         "id": "static",
         "name": "静态图",
-        "file": "nai-emblem/static.json"
+        "file": "nai-emblem/static.json",
+        "media": "static"
       }
     ],
     "desc": "你的学校有奶蛙形象吗？"
@@ -61,12 +67,14 @@
       {
         "id": "animated",
         "name": "动图",
-        "file": "others/animated.json"
+        "file": "others/animated.json",
+        "media": "animated"
       },
       {
         "id": "static",
         "name": "静态图",
-        "file": "others/static.json"
+        "file": "others/static.json",
+        "media": "static"
       }
     ],
     "desc": "多姿多彩的奶科生物"
