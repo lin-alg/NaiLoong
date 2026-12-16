@@ -7,22 +7,26 @@
 | 要修改的内容 | 文件 |
 | :--- | :--- |
 | 页面结构和文案 | `index.html` |
-| 布局、主题和样式 | `assets/css/style.css` |
+| 公共样式、门户和图库 | `assets/css/style.css`、`assets/css/library.css` |
 | 界面图标 | `assets/js/icons.js` |
-| 奶蛙主题的背景眼睛 | `index.html` 的 `.naiwa-backdrop`、`assets/css/style.css` 的图标段 |
+| 首页奶蛙插画与交互 | `index.html` 的 `.cover-art`、`assets/js/app.js` 的 `preparePortal` |
 | 站内文档页和 Markdown 渲染 | `docs.html`、`assets/js/docs.js`、`assets/js/md.js`、`assets/css/docs.css` |
 | 交互式 Git 投稿教程 | `contribute.html`、`assets/js/contribute.js`、`assets/css/contribute.css` |
 | 本地浏览器数据差异编辑器 | `tools/data-editor/`、`assets/js/editor.js`、`scripts/data_editor_core.py`、`scripts/data_editor_server.py` |
 | 本地 AI 批量标注 | `scripts/data_editor_ai.py` |
 | 投稿前本地相似图筛查 | `tools/meme-similarity/` |
-| 数据加载、路由、分页和页面交互 | `assets/js/app.js` |
+| 页面初始化、原图与门户 | `assets/js/app.js` |
+| 图库、片段路由与收藏 | `assets/js/library.js`、`library-route.js`、`favorites.js` |
 | 首页访客与浏览统计 | `assets/js/stats.js` |
 | 标签解析、搜索和筛选 | `assets/js/search.js` |
 | 图片地址转换、代理探测和失败回退 | `assets/js/ghimg.js` |
 | 角色与分类 | `data/manifest.json` |
 | 表情记录与标签定义 | `data/<role-id>/` |
+| 语义词表与系列 / 精选 | `data/catalog/facets.json`、`data/catalog/sets.json` |
 | 标签维度的中英文显示名 | `data/tag-translations.json` |
 | 数据格式校验 | `scripts/validate_data.py` |
+| 新记录 ID 与媒体映射迁移 | `scripts/migrate_ids_media.py` |
+| 新语义字段与合集契约 | `scripts/new_data_contract.py`、`data/catalog/` |
 | 图片去重、投稿状态和评论认领 | `scripts/meme_hash.py` |
 | 本地数据图形化编辑器 | `scripts/data_editor.py` |
 | 预览图生成 | `scripts/generate_previews.py` |
@@ -34,20 +38,16 @@
 数据校验需要 Python 3.9 或更新版本，JavaScript 测试使用 Node.js（CI 使用 Node 20）。本地预览无需安装前端依赖。在仓库根目录运行：
 
 ```bash
-python -m http.server 8080
+python -m http.server 8080 --bind 127.0.0.1
 ```
 
 打开 <http://localhost:8080>，按 `Ctrl+C` 停止服务器。修改页面后检查桌面和窄屏布局、键盘操作，以及加载失败、无结果等状态。
 
-主页使用自适应内容宽度；桌面视口从 1012px 起将 `rem` 基准缩至 75%，1600px 及以上按视口宽度从 12px 增长到最多 18px，Hero 标题和介绍文字另行放大。表情列表在中等桌面宽度最多六列，超宽屏按卡片最小宽度自适应。检查宽屏时同时查看文字大小、卡片宽度和背景图形经过文字区域时的对比度。
+图库用 CSS Grid 排列表情，`ResizeObserver` 随图片加载和卡片尺寸变化更新每张卡片跨越的行数。检查横图、竖图和带字图片，确认完整画面可见。追加图片时，地址中的 `batches` 记录当前连续展示的页数，每次最多保留 8 页、128 张。下一页从已展示的最后一张之后开始。清除筛选会保留关键词。
 
-打开首页后，奶蛙桌宠放大并站在屏幕中心打瞌睡，气泡提示「戳一戳」。点击桌宠或聚焦后按 Enter / 空格，会播放 `hola_ganbadie.mp3` 开头 0.9 秒并同步播放 `fear` 惊恐动作；惊恐帧结束后最多等待一秒台球图，随后奶蛙加速跑出屏幕，资源未就绪时跳过台球动画。四根球杆同时击出四张卡片；卡片持续受摩擦减速，撞边和互撞后反弹，最终全部离场。页面显现时，标题、介绍文字和统计动画开始；等落字、打字、按钮显现和背景画入等入场动画结束后，桌宠才从右侧走回来。走到指定位置后切换为 `cheer`，此时才播放笑声，大笑动画持续 15 秒。点击手势会启动同一个 Web Audio context，碰撞音、键盘声和预先解码的语音都由它播放。
+首页可直接进入表情库。点击封面奶蛙或聚焦后按 Enter、空格，检查字幕、表情和双手是否跟随语音。连续点按可换句，切到其他页面后应停止。下方四个入口进入视口、悬停或聚焦时播放短动作。系统选择减少动态效果时显示静态姿势，仍可主动播放语音。桌面端从首页向下滚动，专题样图和四个入口会从下方盖住封面，继续滚动即可看到「这张图，你来发。」覆盖第二页。继续往下滚，统计和页脚从底部盖住投稿区的一部分。桌面滚轮需要连续拨动或一次较大幅度滚动才翻页。内容高于窗口时，先滚到这一页的底部，再开始覆盖。窄屏、键盘聚焦封面或开启减少动态效果时使用普通滚动。检查窄屏和键盘访问时所有入口都能看见。
 
-等待点击和开场播放期间，页面并行加载角色数据、当前页预览图、桌宠素材与语音，以及四张台球图片。首页入口素材优先读取 IndexedDB 的 `nai-image-cache` / `images`；桌宠与「奇思妙想」共用同一次雪碧图加载，命中缓存时使用原图，没有缓存时使用压缩版，加载失败再尝试原图。游戏、工具和排行榜入口没有压缩版，缓存未命中时从本站下载并保存原图，再使用同一份 Blob 显示。开场结束或直接进入子路由后，后台补存首页原图，已有缓存的素材不重复请求；浏览器禁用或清除存储后仍可通过网络加载。社区预览和原图按 jsDelivr、`gh-proxy.com`、其它代理、raw 的顺序尝试，raw 地址只作最后回退。当前页预览图使用 eager 加载，页面显现前等待图片和音频准备完毕，不重新创建图片节点。预览图超过 8 秒仍未完成时使用已有本地占位图并保留原图链接。按 Escape、点击「跳过开场」、改变窗口尺寸或离开首页可以结束开场；直接进入页内锚点、开启减少动态效果或未启用 JavaScript 时直接显示页面。验证时检查慢网、数据或桌宠素材失败、重复点击、键盘启动与跳过，确保页面可以恢复操作。
-
-首页、表情库和贡献区构成三个板块。底部浮动箭头按一个板块滚动，位于桌宠之下、页面内容之上；表情库较长时，仅在接近板块起点或下一板块时显示相应箭头。减少动态效果模式使用即时滚动。
-
-修改开场后可运行 `node tests/intro.test.js` 检查同时击球、滚动减速、卡片碰撞分离及完整离场；`node tests/resources.test.js` 使用模拟请求检查临时断连的重试与失败恢复。浏览器预览时还要核对点击后声音是否启动、笑声是否与欢呼同时触发、介绍文字在打字前是否隐藏，以及手机标题和浮动箭头是否被遮挡。
+使用同源地址 `/#library` 验证全库混排，`/#/naiwa/static` 验证旧角色链接，`/#favorites` 检查导入导出，`/#discover` 查看系列与角色图鉴。若项目部署在子目录，请把片段追加到实际首页地址。打开详情后试用左右键切换、Esc 返回、图片加载失败时的原图链接。窄屏还要测试取消筛选、应用和浏览器返回。
 
 PR 和部署工作流会运行以下检查：
 
@@ -55,6 +55,9 @@ PR 和部署工作流会运行以下检查：
 python scripts/validate_data.py
 python -m unittest discover -s tests -v
 node tests/search.test.js
+node tests/library.test.js
+node tests/favorites.test.js
+node tests/voice.test.js
 node tests/ghimg.test.js
 node tests/md.test.js
 node tests/intro.test.js
@@ -79,13 +82,15 @@ python -m unittest discover -s tools/meme-similarity -p "test_*.py" -v
 
 `app.js` 从 `data/manifest.json` 读取角色和分类，再加载各分类文件及该角色的 `tags.json`。`search.js` 解析标签，建立搜索和筛选索引；维度显示名来自 `data/tag-translations.json`。
 
-列表根据条目的 `url` 推导主仓库 `preview` 分支中的 WebP 地址。点击卡片、按下载按钮或在卡片和原图上右键时才使用原图；右键菜单提供下载原图、复制图片 URL 和复制为 Markdown。`ghimg.js` 负责 GitHub 图片地址转换和请求失败后的回退。
+列表根据条目的 `url` 推导主仓库 `preview` 分支中的 WebP 地址。`ghimg.js` 负责 GitHub 图片地址转换和请求失败后的回退。详情先显示预览，原图读取成功后替换。下载和分享使用原始文件，复制静图会转换为 PNG。浏览器不支持文件分享时可复制链接。右键菜单保留下载原图、复制图片 URL 和复制 Markdown。
+
+运行 `node scripts/benchmark_search.js --counts 10000,30000 --runs 5` 可在内存中生成两组模拟表情，分别测量索引准备、检索、计数和分页。输出中的 `p95_ms` 表示 95% 的采样耗时不超过该值。脚本不写入正式数据。页面布局、图片加载和输入响应要在浏览器里另行验证。
 
 ### 首页访问统计
 
-首页「访客总数」「浏览总数」使用[不蒜子开源版](https://github.com/soxft/busuanzi)的公开接口 `https://bsz.iirose.cn/api`，分别显示 `site_uv` 和 `site_pv`。仅在正式页面显现后发送一次 POST：等待「戳一戳」期间不请求，跳过或完成开场后计数；直接进入页内锚点、开启减少动态效果或开场素材失败而直接显示页面时，也会计数。刷新页面后重新进入正式页面会增加浏览量，筛选、分页和页内导航不增加。
+首页「访客总数」「浏览总数」使用[不蒜子开源版](https://github.com/soxft/busuanzi)的公开接口 `https://bsz.iirose.cn/api`，分别显示 `site_uv` 和 `site_pv`。每次加载首页文档只请求一次统计。刷新页面后重新进入正式页面会增加浏览量，筛选、分页和页内导航不增加。
 
-服务通过 `Set-Bsz-Identity` 响应头签发访客身份，网站将其保存为 `nai-visitor-id` Cookie（站点目录作用域、保存一年、`SameSite=Lax`，HTTPS 下加 `Secure`），后续统计通过 `Authorization: Bearer <访客身份>` 交回同一服务去重。清除 Cookie、换浏览器或禁用 Cookie 后不能保证沿用同一身份；计数结果以不蒜子服务为准。接口失败时显示「—」，不自动重发计数请求。调试网络与计数行为请使用 mock，运行 `node tests/stats.test.js`；浏览器预览时核对开场等待、跳过、完整播放、刷新和请求失败。
+服务通过 `Set-Bsz-Identity` 响应头签发访客身份，网站将其保存为 `nai-visitor-id` Cookie（站点目录作用域、保存一年、`SameSite=Lax`，HTTPS 下加 `Secure`），后续统计通过 `Authorization: Bearer <访客身份>` 交回同一服务去重。清除 Cookie、换浏览器或禁用 Cookie 后不能保证沿用同一身份；计数结果以不蒜子服务为准。接口失败时显示「—」，不自动重发计数请求。调试网络与计数行为请使用 mock，运行 `node tests/stats.test.js`；浏览器预览时核对首次访问、站内导航、刷新和请求失败。
 
 ## 数据规范
 
@@ -98,8 +103,8 @@ python -m unittest discover -s tools/meme-similarity -p "test_*.py" -v
     "name": "奶蛙",
     "icon": "tabler:baby-bottle lucide-lab:frog-face",
     "subcategories": [
-      { "id": "animated", "name": "动图", "file": "naiwa/animated.json" },
-      { "id": "static", "name": "静态图", "file": "naiwa/static.json" }
+      { "id": "animated", "name": "动图", "file": "naiwa/animated.json", "media": "animated" },
+      { "id": "static", "name": "静态图", "file": "naiwa/static.json", "media": "static" }
     ],
     "voice": "naiwa/voice.json"
   }
@@ -111,7 +116,8 @@ python -m unittest discover -s tools/meme-similarity -p "test_*.py" -v
 - 角色目录为 `data/<role-id>/`。`file` 是相对 `data/` 的 `.json` 路径，必须在该角色目录内；分类文件都要在 manifest 中登记。
 - 默认从第一个分类文件所在目录读取 `tags.json`。也可以在角色对象的 `tags` 字段中指定相对 `data/` 的标签文件路径。
 - `voice` 可选，指向该角色的语音文件；没有语音的角色省略该字段。
-- `icon` 可选，是 `assets/js/icons.js` 里登记的图标名，多个名字用空格分隔，侧栏和角色简介会按顺序渲染。图标名写错时校验器报错，前端则渲染为空；界面不使用 emoji。
+- `icon` 可选，是 `assets/js/icons.js` 里登记的图标名，多个名字用空格分隔，图标名写错时校验器报错，前端则渲染为空；界面不使用 emoji。
+- `media` 是分类的标准媒体映射，可选以兼容旧 manifest；新分类应明确填写 `static`、`animated` 或 `unknown`。已知旧分类 ID `static` / `animated` 会在过渡期兼容读取。不要从中文名称、文件扩展名或目录推断媒体能力。
 
 ### 界面图标：`assets/js/icons.js`
 
@@ -127,15 +133,9 @@ python -m unittest discover -s tools/meme-similarity -p "test_*.py" -v
 
 ### 奶蛙主题背景
 
-`index.html` 在 `<body>` 开头放了 `<div class="naiwa-backdrop">`，里面是一只奶蛙眼的内联 SVG，只在 `data-theme="naiwa"` 下显示，常驻视口右侧。图形按投稿 GIF 的比例量出来重画：绿圈用 `r=122` 加 `stroke-width=40` 的描边圆，瞳孔 `r=102`，两处高光和左下的嘴都是描边路径；嘴使用圆头描边，SVG 画框留出完整端点的空间，避免左侧出现竖直截断。
+首页使用平涂奶黄背景，插画放在 `.cover-art` 内。眨眼通过 `clipPath` 中的 `.naiwa-lid` 上下裁切，瞳孔可跟随指针移动。点击奶蛙使用现有语音数据。系统偏好减少动态效果时，眨眼、跟随和弹跳停止。
 
-- 画入靠 `pathLength="1"` 把描边长度归一，再用 `stroke-dashoffset: 1 → 0` 做，不需要事先量路径长度；顺序是绿圈 → 瞳孔 → 高光 → 嘴，全部在 2.6 秒内画完。
-- 开场结束后才启动背景画入；弧形高光和嘴在开始描画前保持 `opacity: 0`，避免圆头描边在零长度时留下白点或黑点。
-- 眨眼是上下裁切，不是压扁：两层 `<clipPath>` 矩形把 `y` / `height` 从整只眼睛（`243` / `314`）收到过中心的横缝（`376` / `48`），周期互质（6.5s 与 11s）叠加后间隔不固定；入场结束后才开始，不做整段循环重播。嘴在裁剪组之外，眨不眨都在。
-- 图层 `position: fixed` 加 `z-index: 0`，不用混合模式，只压在平涂的页面底色之上；首屏拼图（`z-index: 1`–`5`）、表情卡片、顶栏这些自带不透明底板的组件都画在它上面。没有底板的文字层单独抬到 `z-index: 1`：`.hero-copy`、`.sidebar`、`.toolbar`、`.tag-panel`、`.role-intro`、`.pager`、`.empty-state`、`.contribute`、`.site-footer`。侧栏只加层序，保留桌面的 `sticky` 和窄屏的 `static` 定位；筛选标签、维度名和结果计数另加主题底色，避免黑色图形影响阅读。
-- 四个图元的不透明度都是 1，颜色照 GIF 实测值平涂：绿圈 `#6dfe0c`、瞳孔和嘴 `#000`、高光 `#fff`。改浓淡、尺寸或层序后，在不同窗口尺寸和滚动位置检查角色简介、结果计数、标签行标题和页脚；文字画在图形上面仍可能与黑色部分缺少对比，必要时给文字加主题底色。
-- 奶蛙主题的首屏是平涂奶黄：`:root[data-theme="naiwa"] .hero-aurora` 设成 `display: none`，`body` 也不加径向光斑。这两层会在眼睛底下叠出色块，还会被 `.hero { overflow: hidden }` 切出硬边，眼睛压在上方就会跟着深浅不匀，看着像眼睛自己发花。
-- `prefers-reduced-motion: reduce` 时不画入也不眨，直接呈现睁开的眼睛；1011px 及以下的单列布局不显示，避免平板和手机的首屏文字穿过眼睛。
+首页专题、发现页和全库浏览使用 `data/catalog/sets.json` 的编排顺序。首页展示前六套，发现页展示所有含有效成员的系列和专题。设置封面后检查它在整套作品中的位置、检索结果和窄屏裁切。调整配色后，检查页尾统计数字在长位数和访问统计不可用时的排版。
 
 ### 表情记录：分类文件
 
@@ -145,21 +145,63 @@ python -m unittest discover -s tools/meme-similarity -p "test_*.py" -v
 {
   "title": "奶蛙狂笑",
   "url": "你的用户名/<40位图片commit SHA>/assets/memes/laugh.png",
-  "tags": [2, 0, 1]
+  "tags": [2, 0, 1],
+  "id": "m-0123456789abcdef01234567",
+  "info": { "aliases": ["狂笑蛙"], "keywords": ["大笑"] }
 }
 ```
 
 `title` 和 `url` 是非空字符串；`tags` 按下面的标签规则填写。修订已有表情时修改原条目，并保留已有来源信息。
+
+#### 稳定 ID 与首次迁移
+
+`id` 是持久的全库唯一 ID，格式为 `m-` 加 24 位小写十六进制。新记录由编辑器按规范化来源地址自动分配；已有记录可以暂时没有 ID。ID 首次由来源地址的 UTF-8 SHA-256 前 24 位生成，owner 与 40 位 commit 统一小写，路径保留大小写，并按 URL 字节规则统一百分号编码（例如中文路径的字面写法和 UTF-8 百分号写法得到同一来源键）。它不是 `hash.txt` 中的图片内容哈希。标题、分类或 URL 修订不改变已有 ID；确实换成另一张作品时才生成新 ID。不要手工改 ID。
+
+维护者批量补齐旧记录时，在最新仓库根目录先运行只读预览：
+
+```bash
+python scripts/migrate_ids_media.py
+```
+
+默认预览会列出待改 JSON 文件，并对迁移后的临时快照运行完整离线校验；脚本还会在任何写入前扫描重复 ID，冲突时列出两条记录并中止。核对清单、数据快照和校验结果后，才运行 `python scripts/migrate_ids_media.py --apply` 写入。正式写入前会再次校验临时快照，写入后再校验仓库；写入中断或最终校验失败时会恢复本批涉及文件的原始字节。二次预览应显示零个待改文件。迁移只补 ID 和 manifest 的 `media`，保留已有 ID、标题、顺序、来源 URL 与旧标签。仓内占位图使用 `local/` 来源命名空间计算 ID。
+
+#### 可选语义信息：`info`
+
+旧条目可以省略 `id` 和 `info`，新条目由编辑器生成 `id`；未标注字段保持省略，不填一堆空数组。`info` 只接受下列字段：
+
+| 字段 | 形式 | 用途 |
+| :--- | :--- | :--- |
+| `aliases`、`keywords` | 非空字符串数组 | 用户确实会输入的别名和具体画面词 |
+| `alsoRoles` | 角色 ID 字符串数组 | 同框作品的其他角色，不重复写主角色 |
+| `reaction`、`form`、`topic`、`scene` | 已登记词键的字符串数组 | 聊天反应、造型、主题和场景 |
+| `caption`、`description` | 字符串 | 原图可见文字、给读屏用户的画面描述 |
+
+数组项不能是空字符串或重复值；未知字段、数字或嵌套对象会被拒绝。`tags` 仍按角色自己的历史维度解释，不能用新 `info` 取代或重排旧标签。caption 只记录画面上真实可见的文字；description 用简短事实描述，不猜人物身份。AI 结果只是待复核建议。
+
+#### 词表与合集：`data/catalog/`
+
+`facets.json` 登记 `reaction`、`form`、`topic`、`scene` 的可用值。根对象包含 `version: 1` 和按显示顺序排列的 `dimensions`；每个维度有稳定 `id`、中英文 `zh` / `en` 和 `values` 数组。每个值同样有稳定 slug `id` 与中英文名称，可选 `synonyms`（已核实的同义词）及布尔值 `quick`。值键由维度限定；显示名可以修订，键不得复用。加入新词前先确认边界和检索价值，并用反例说明易混词。
+
+`sets.json` 登记系列或编辑精选，结构为 `{ "version": 1, "sets": [...] }`。每套有 slug `id`、`kind`（`series` 或 `collection`）、非空 `title`、可选 `description`、`members` 和作为成员之一的 `cover`。成员按数组顺序显示，必须引用已有表情 ID 且不能重复；可选 `group` 和 `terms` 描述这张作品在该套中的位置。合集不嵌套。没有实际成员时不要建空套。
+
+新增词键时写明含义、检索用途及易混淆的反例。浏览器差异编辑器只为本轮扫描到的新图或修订图提供 `info` JSON 字段；Tk 编辑器可为选中的条目编辑 `info`。两者都不会创建词表。独立修改旧条目时，由维护者审核最小 JSON 差异 PR。所有写入仍经过 validator。维护者集中整理合集文件，普通单图投稿不需要编辑 `sets.json`。
 
 ### 角色语音：`voice.json`
 
 语音文件是 JSON 数组，每条记录一段可播放的语音；没有语音时填写 `[]`。
 
 ```json
-{ "text": "咳哈哈哈哈~", "src": "assets/audio/nailong_laugh.mp3" }
+{
+  "text": "咳哈哈哈哈~",
+  "src": "assets/audio/nailong_laugh.mp3",
+  "action": { "pose": "laugh", "onsetMs": 42, "beatMs": 3520, "endMs": 4000 }
+}
 ```
 
 - `text` 是播放时配着的台词文字，`src` 是音频相对站点根目录的路径，必须指向 `assets/audio/` 下已存在的文件；同一文件中的 `src` 不能重复。
+- 可选对象 `action` 控制首页动作和试听长度。省略时播放完整语音，显示台词和默认笑脸。桌宠和右键彩蛋不受试听长度影响。
+- `pose` 可填 `laugh`（捧腹）、`greet`（吃惊后发愣，后半句有三次口型）、`slap`（拍框）、`sway`（摇摆）或 `puff`（鼓腮）。从音频起点计时，可选的 `onsetMs` 标记首个姿势对应的起声时间，默认为 0，须为小于 `beatMs` 的非负整数毫秒。摇摆和鼓腮在第一阶段保持原姿势。
+- `beatMs` 是切换到第二个姿势的时间，例如大笑从第一刻开始，在该时间点开始收住笑声。`endMs` 是首页停止试听的时间。两者均为整数毫秒，满足 `0 < beatMs < endMs <= 60000`。按实际音频长度设置，动作随播放结束归位。捧腹大笑会在试听结束后闭眼停顿片刻，再睁一只眼偷看。换句或离开首页会取消收尾动作。
 - 音频由主仓库提供，不走投稿区。新增语音先把文件放进 `assets/audio/`，再在角色的语音文件中登记。
 - 语音不单独成区：在页面空白处点右键有几率随机播放当前角色的一条语音，桌宠说话也从这批记录里取台词和音频。角色没有登记语音时，右键彩蛋回落到 `assets/audio/nailong_laugh.mp3`。
 
@@ -234,7 +276,7 @@ https://raw.githubusercontent.com/<owner>/NaiLoong/<commit>/assets/memes/laugh.p
 ## 新增角色或分类
 
 1. 为角色建立 `data/<role-id>/`，添加分类数组文件和 `tags.json`；空分类写 `[]`。
-2. 在 manifest 登记角色及分类，新维度同时补齐中英文显示名。
+2. 在 manifest 登记角色及分类；每个新分类明确设置 `media`。新维度同时补齐中英文显示名。
 3. 运行数据校验，在本地检查角色切换、分类、搜索和筛选。
 
 给已有角色加分类，只需新增分类文件并更新该角色的 `subcategories`。角色和分类都由数据生成，不需要在前端写死。

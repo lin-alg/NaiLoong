@@ -6,6 +6,38 @@
 
 如果你只想在投稿区上传表情，看 [社区投稿指南](meme-submissions.md) 即可。如果你是第二次投稿，请看 [再次投稿步骤](#再次投稿怎么操作) 。
 
+## 给已有表情补一个叫法
+
+第一次做 PR 可以从一张图开始。只改搜索关键词时无需上传图片，也无需操作 `image` 分支。要投稿新图，请直接阅读下方的[新图流程](#本地表情编辑器补充流程)。
+
+1. 在图库打开一张图，展开「补充关键词」。试试你觉得大家会用的具体叫法。确认这个词确实符合画面，而且目前还搜不到。记下文件路径和表情 ID。
+2. 按[第二节](#二-安装-git-并创建-fork)和[第三节](#三-克隆-fork-仓库并同步主仓库)完成 Fork、克隆和同步。Fork 是自己的仓库副本。`git remote -v` 应显示 `origin` 指向自己的 Fork，`upstream` 指向 `lin-alg/NaiLoong`。
+3. 在仓库根目录检查工作区。若有未保存的其他工作，先处理好再切换分支。下面的示例使用 `meme/add-keyword` 隔离本次修改，请始终替换成自己的新分支名。
+
+```bash
+git status
+git fetch upstream
+git switch main
+git merge --ff-only upstream/main
+git switch -c meme/add-keyword
+```
+
+4. 打开记下的分类文件，按 ID 找到唯一的表情。只在该条目的 `info.keywords` 数组里补一个词。已有数组就在末尾追加，保留其他所有字段。如果没有 `info`，在条目的最后一个字段后补逗号，再加一行，例如 `"info": {"keywords": ["围巾"]}`。把示例词换成核对过的词。别名和关键词无需登记词表，`reaction`、`form`、`topic`、`scene` 则必须引用已有词键。
+5. 在下面每条命令中把 `data/naiwa/static.json` 换成实际修改的文件。先运行离线校验和测试，查看差异。确认只有这张图的关键词发生变化再暂存。commit 保存这次修改和原因，push 把工作分支上传到自己的 Fork。
+
+```bash
+python scripts/validate_data.py
+python -m unittest discover -s tests
+node tests/library.test.js
+git diff -- data/naiwa/static.json
+git add -- data/naiwa/static.json
+git diff --staged
+git commit -m "补充表情的搜索关键词"
+git push -u origin meme/add-keyword
+```
+
+6. 在 GitHub 创建 PR，请求把自己的工作分支合并到 `lin-alg/NaiLoong` 的 `main`。写明原来搜不到什么、增加了哪个词、怎么验证。收到审核意见后在原分支追加提交并 push。合并发布后再到图库搜一次。
+
 ## 本地表情编辑器（补充流程）
 
 如果嫌文字教程太长，可以先看[交互式 Git 教程](../contribute.html)，有不清楚的地方再回来看对应部分。
@@ -312,9 +344,9 @@ py scripts/data_editor.py data
 
 ### 2. 填写记录
 
-1. 选择要扫描的最近 N 个 image commit，点击 **扫描 image 分支**。你在image分支上新提交了几个分支，N就填几。
+1. 数一下本次在 `image` 分支上新增了几次提交，把次数填入 N，再点击 **扫描 image 分支**。例如这批图片分两次提交，就填 2。
 2. 查看新增、更新 / 重命名和删除提醒。编辑器自动生成对应 commit 的图片 URL；原有条目会显示原图与新图的对比。删除图片时默认保留网站记录，只有明确勾选“同时从网站数据移除此条记录”才会删记录。
-3. 勾选本次要写入的图片，为每条选择角色和分类，填写标题。分类会按动图 / 静态图匹配，仍需核对。
+3. 勾选本次要写入的图片，为每条选择角色和分类，填写标题。分类的 `media` 映射应反映实际能力；检查完整动图，不要只看扩展名。
 4. 为每个标签选择最合适的值；暂时无法判断时选择“未知”，保存为 `null`。
 5. 可选：展开 **批量 AI 标注**，填写服务商、支持视觉和结构化输出的模型及密钥，点击开始。返回后逐项核对；已有条目的角色、分类和标签会保留。
 6. 点击 **确认并写入数据**。编辑器校验全部数据，失败时自动恢复本次写入；成功后显示实际修改文件及提交命令。
