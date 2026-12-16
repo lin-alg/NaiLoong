@@ -21,43 +21,6 @@
     return document.getElementById(id);
   }
 
-  function storageGet(key) {
-    try {
-      return localStorage.getItem(key);
-    } catch (err) {
-      return null;
-    }
-  }
-
-  function storageSet(key, value) {
-    try {
-      localStorage.setItem(key, value);
-    } catch (err) {
-    }
-  }
-
-  function applyTheme(mode) {
-    const icons = {
-      auto: "lucide:sun-moon",
-      light: "lucide:sun",
-      dark: "lucide:moon",
-      naiwa: "tabler:baby-bottle"
-    };
-    const names = { auto: "主题：跟随系统", light: "主题：浅色", dark: "主题：深色", naiwa: "主题：奶蛙" };
-    const theme = names[mode] ? mode : "auto";
-    document.documentElement.dataset.theme = theme;
-    storageSet("nai-theme", theme);
-    el.themeIcon.innerHTML = ICONS.svg(icons[theme], 18);
-    el.themeToggle.title = names[theme];
-    el.themeToggle.setAttribute("aria-label", names[theme]);
-  }
-
-  function cycleTheme() {
-    const order = ["auto", "dark", "light", "naiwa"];
-    const next = order[(order.indexOf(document.documentElement.dataset.theme) + 1) % order.length];
-    applyTheme(next);
-  }
-
   function docById(id) {
     return DOCS.find((doc) => doc.id === id) || null;
   }
@@ -179,11 +142,10 @@
     el.content = $("docContent");
     el.sourceLink = $("sourceLink");
     el.themeToggle = $("themeToggle");
-    el.themeIcon = $("themeIcon");
 
     ICONS.hydrate(document);
-    applyTheme(storageGet("nai-theme") || "naiwa");
-    el.themeToggle.addEventListener("click", cycleTheme);
+    window.NaiTheme.init();
+    el.themeToggle.addEventListener("click", () => window.NaiTheme.cycle());
     window.addEventListener("hashchange", route);
     route();
   }

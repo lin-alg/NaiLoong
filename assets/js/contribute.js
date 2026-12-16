@@ -208,6 +208,8 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
+    window.NaiTheme.init();
+    $("themeToggle").addEventListener("click", () => window.NaiTheme.cycle());
     render();
     if (typeof ResizeObserver !== "undefined") {
       let lastWidth = 0;

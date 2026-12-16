@@ -22,8 +22,7 @@
   --gutter: clamp(18px, 4vw, 72px);
   font-size: 16px;
 }
-:root.home-page[data-theme="naiwa"],
-:root.home-page[data-theme="light"] {
+:root.home-page[data-theme="naiwa"] {
   --bg: var(--paper);
   --bg-subtle: #f3f2ec;
   --text: var(--ink);
@@ -35,10 +34,56 @@
   --border-muted: #deded9;
   --accent: #263bd6;
   --primary-dark: var(--ink);
+  --header-bg: var(--milk);
 }
-:root.home-page[data-theme="naiwa"] { --header-bg: var(--milk); }
 :root.home-page[data-theme="naiwa"][data-view="portal"] { --bg: var(--milk); }
-:root.home-page[data-theme="dark"] { --header-bg: var(--bg); --primary-dark: var(--text); }
+:root.home-page[data-theme="light"] {
+  --ink: #24211D;
+  --lime: #DCE3FF;
+  --milk: #F0ECE3;
+  --blue: #3B4FE4;
+  --bg: #F4F1EA;
+  --bg-subtle: #ECE7DD;
+  --surface: #FBF9F4;
+  --surface-2: #F0ECE3;
+  --surface-light: #FFFDF8;
+  --text: #24211D;
+  --muted: #6E675D;
+  --accent: #3B4FE4;
+  --primary: #3B4FE4;
+  --primary-hover: #2F3FC4;
+  --primary-active: #25339E;
+  --primary-dark: #25339E;
+  --text-on-primary: #FFFFFF;
+  --border: #D6CFC2;
+  --border-muted: #E3DDD2;
+  --header-bg: rgba(244, 241, 234, 0.9);
+  --overlay: rgba(36, 33, 29, 0.55);
+}
+:root.home-page[data-theme="dark"] {
+  --ink: #121115;
+  --lime: #F0B67F;
+  --milk: #F0B67F;
+  --blue: #AFC4FF;
+  --paper: #EEE9E0;
+  --bg: #19181B;
+  --bg-subtle: #121115;
+  --surface: #232126;
+  --surface-2: #2B282E;
+  --surface-light: #332F36;
+  --text: #EEE9E0;
+  --muted: #B7B0A6;
+  --accent: #AFC4FF;
+  --primary: #F0B67F;
+  --primary-hover: #F6C79D;
+  --primary-active: #D99A61;
+  --primary-dark: #F0B67F;
+  --text-on-primary: #241A12;
+  --border: #4A454E;
+  --border-muted: #3A363F;
+  --header-bg: var(--bg);
+  --overlay: rgba(10, 9, 11, 0.75);
+}
 :root:not([data-view="portal"]) :is(.hero, .hero-visual, .front-page),
 :root.home-page:not([data-view="library"]) #main.layout,
 :root:not([data-view="library"]) .library-bottom,
@@ -246,6 +291,45 @@
 .front-print:hover { transform: translateY(-6px) rotate(-3deg); }
 .front-print img { display: block; width: 100%; aspect-ratio: 1.13; object-fit: cover; }
 .front-print strong { display: block; font-size: 15px; padding: 9px 2px 4px; }
+
+/* 深色门户不用纸白块，插画、语音条和卡片统一落到暖石墨表面。 */
+:root.home-page[data-theme="dark"] .front-page {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+:root.home-page[data-theme="dark"] .front-print {
+  background: var(--surface-2);
+  color: var(--text);
+  border-color: var(--border);
+  box-shadow: 3px 4px 0 var(--border);
+}
+:root.home-page[data-theme="dark"] #coverVoice,
+:root.home-page[data-theme="dark"] #coverVoice::after {
+  background: var(--surface-light);
+}
+:root.home-page[data-theme="dark"] #coverVoice {
+  color: var(--text);
+  border-color: var(--border);
+  box-shadow: 3px 3px 0 var(--border);
+}
+:root.home-page[data-theme="dark"] .hero-name > :first-child { color: var(--paper); }
+:root.home-page[data-theme="dark"] .hero-name > :last-child { color: var(--primary); }
+:root.home-page[data-theme="dark"] .upload-now:hover,
+:root.home-page[data-theme="dark"] .more-memes:hover,
+:root.home-page[data-theme="dark"] #randomSet:hover { color: var(--text-on-primary); }
+:root.home-page[data-theme="dark"] .motion-label,
+:root.home-page[data-theme="dark"] .set-prints span { color: var(--paper); }
+:root.home-page[data-theme="dark"] .motion-label::before { background: var(--paper); }
+:root.home-page[data-theme="dark"] #main .pager-btn.is-on {
+  background: var(--primary);
+  color: var(--text-on-primary);
+}
+:root.home-page[data-theme="dark"] #filterDialog::backdrop { background: var(--overlay); }
+:root.home-page[data-theme="light"] .numbers .hero-stats,
+:root.home-page[data-theme="dark"] .numbers .hero-stats { border-top-color: var(--border); }
+:root.home-page[data-theme="light"] .site-footer,
+:root.home-page[data-theme="dark"] .site-footer { border-top-color: var(--border-muted); }
 .hero-visual {
   display: grid;
   grid-template-columns: repeat(4, minmax(0,1fr));

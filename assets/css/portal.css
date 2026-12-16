@@ -145,9 +145,9 @@
 
 /* 第三页把三条参与路径排成目录。 */
 [data-view="portal"] .contribute {
-  --muted: #283925;
+  --muted: #4A3A1A;
   --accent: #1f32ad;
-  --ink-on-page: #161620;
+  --ink-on-page: #24211D;
   color: var(--ink-on-page);
   background: var(--lime);
   border-top: 0;
@@ -206,7 +206,9 @@
   .home-page[data-view="portal"] .contribute { padding-block: 22px; }
   .home-page[data-view="portal"] .contribute .quest-card { padding-block: 14px; }
 }
-@media (prefers-color-scheme: dark) {
-  [data-theme="auto"][data-view="portal"] .contribute { background: #24382a; --ink-on-page: var(--paper); --muted: #dae5da; --accent: var(--lime); }
+[data-theme="dark"][data-view="portal"] .contribute {
+  background: var(--surface);
+  --ink-on-page: var(--text);
+  --muted: #B7B0A6;
+  --accent: var(--primary);
 }
-[data-theme="dark"][data-view="portal"] .contribute { background: #24382a; --ink-on-page: var(--paper); --muted: #dae5da; --accent: var(--lime); }

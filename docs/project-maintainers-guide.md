@@ -131,6 +131,12 @@ python -m unittest discover -s tools/meme-similarity -p "test_*.py" -v
 - 新增图标：从 `https://api.iconify.design/<集合>.json?icons=<名字>` 取 `body`，按 `"集合:名字"` 登记进 `REGISTRY`，同时更新校验器可识别的图标名。
 - `scripts/validate_data.py` 会读取该文件里的图标名来校验角色 `icon`，所以注册表的键名保持 `"前缀:名字":` 一行的写法。
 
+### 主题切换
+
+主站、文档和 Git 教程共用 `assets/js/theme.js`，只保留奶蛙、浅色、深色三种主题，存储键为 `nai-theme`。旧 `auto` 值会迁移为奶蛙主题。主题脚本在样式表前恢复已保存状态，页面初始化后再同步按钮、图标和 `theme-color`。
+
+奶蛙主题保留亮黄与钴蓝的漫画识别度；浅色使用温暖纸感配色；深色使用暖石墨、象牙白和淡紫蓝/杏色。文档和 Git 教程使用更安静的编辑式配色，不直接套用首页漫画风格。
+
 ### 奶蛙主题背景
 
 首页使用平涂奶黄背景，插画放在 `.cover-art` 内。眨眼通过 `clipPath` 中的 `.naiwa-lid` 上下裁切，瞳孔可跟随指针移动。点击奶蛙使用现有语音数据。系统偏好减少动态效果时，眨眼、跟随和弹跳停止。

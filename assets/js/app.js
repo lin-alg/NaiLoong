@@ -51,14 +51,6 @@
   const homeImages = new Map();
   const menuSpriteFrames = new WeakMap();
 
-  const THEME_NAMES = { auto: "跟随系统", light: "浅色", dark: "深色", naiwa: "奶蛙" };
-  const THEME_ICONS = {
-    auto: "lucide:sun-moon",
-    light: "lucide:sun",
-    dark: "lucide:moon",
-    naiwa: "tabler:baby-bottle"
-  };
-  const FALLBACK_ICON = "tabler:baby-bottle";
   // icons.js 没加载时按空图标处理，页面其余功能不受影响。
   const ICONS = window.NaiIcons || { svg: () => "", markup: () => "", hydrate: () => {} };
   const EASTER_EGG = {
@@ -1151,39 +1143,12 @@
     }
   }
 
-  function applyTheme(mode) {
-    const theme = THEME_NAMES[mode] ? mode : "auto";
-    document.documentElement.dataset.theme = theme;
-    storageSet("nai-theme", theme);
-    el.themeIcon.innerHTML = ICONS.svg(THEME_ICONS[theme], 18);
-    el.themeToggle.title = "主题：" + THEME_NAMES[theme];
-    el.themeToggle.setAttribute("aria-label", "主题：" + THEME_NAMES[theme]);
-    setNaiwaButtons(theme === "naiwa");
-  }
-
-  function setNaiwaButtons(on) {
-    (el.naiwaToggles || []).forEach((node) => {
-      node.classList.toggle("is-on", on);
-      node.setAttribute("aria-pressed", String(on));
-    });
-  }
-
   function toggleNaiwaTheme() {
-    if (document.documentElement.dataset.theme === "naiwa") {
-      applyTheme("auto");
-      toast("已切换主题：" + THEME_NAMES.auto);
-    } else {
-      applyTheme("naiwa");
-      toast("已切换主题：奶蛙");
-    }
+    window.NaiTheme.toggleNaiwa();
   }
 
   function cycleTheme() {
-    const order = ["auto", "dark", "light", "naiwa"];
-    const current = order.indexOf(document.documentElement.dataset.theme);
-    const next = order[(current + 1) % order.length];
-    applyTheme(next);
-    toast("已切换主题：" + THEME_NAMES[next]);
+    window.NaiTheme.cycle();
   }
 
   function formatStars(n) {
@@ -1856,7 +1821,6 @@
     el.retryBtn = $("retryBtn");
     el.toast = $("toast");
     el.themeToggle = $("themeToggle");
-    el.themeIcon = $("themeIcon");
     el.naiwaToggles = Array.from(document.querySelectorAll("[data-naiwa-toggle]"));
     el.mobileMenuToggle = $("mobileMenuToggle");
     el.mobileNav = $("mobileNav");
@@ -1888,7 +1852,10 @@
     el.ctxMenu = buildContextMenu();
 
     applyRepoLinks();
-    applyTheme(storageGet("nai-theme") || "naiwa");
+    window.NaiTheme.init();
+    document.addEventListener("nai-theme-change", (event) => {
+      toast("已切换主题：" + event.detail.name);
+    });
 
     if (window.GhImg) {
       window.GhImg.configure({ repo: CONFIG.repo });

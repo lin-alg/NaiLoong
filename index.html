@@ -6,8 +6,8 @@
   <title>奶-hub — 奶家人的圣地</title>
   <meta name="description" content="奶-hub（NaiLoong）：全球首个奶科生物表情包集散地，顺便带你走完 Fork → PR 的首次 GitHub 贡献流程。">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#FFE45C">
+  <script src="assets/js/theme.js"></script>
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="奶-hub · NaiLoong">
   <meta property="og:title" content="奶-hub · NaiLoong — 分布式表情包仓库">
@@ -47,12 +47,12 @@
       </nav>
 
       <div class="header-actions">
-        <button id="naiwaToggle" class="btn btn-ghost btn-sm hide-sm" type="button" data-naiwa-toggle aria-pressed="false" title="切换到奶蛙主题"><span data-icon="lucide-lab:frog-face" aria-hidden="true"></span><span>奶蛙</span></button>
+        <button id="naiwaToggle" class="btn btn-ghost btn-sm hide-sm is-on" type="button" data-naiwa-toggle aria-pressed="true" aria-label="切换到浅色主题" title="切换到浅色主题"><span data-icon="lucide-lab:frog-face" aria-hidden="true"></span><span>奶蛙</span></button>
 
         <button id="petToggle" class="btn btn-ghost btn-sm hide-sm" type="button" data-pet-toggle aria-pressed="true" title="让奶蛙躲起来"><span data-icon="lucide:paw-print" aria-hidden="true"></span><span>桌宠</span></button>
 
-        <button id="themeToggle" class="btn btn-ghost icon-btn" type="button" aria-label="切换配色主题" title="切换配色主题">
-          <span id="themeIcon" data-icon="lucide:sun-moon" aria-hidden="true"></span>
+        <button id="themeToggle" class="btn btn-ghost icon-btn" type="button" aria-label="主题：奶蛙" title="主题：奶蛙">
+          <span id="themeIcon" data-icon="tabler:baby-bottle" aria-hidden="true"></span>
         </button>
 
         <a class="btn btn-secondary hide-sm star-btn" data-repo-link data-repo-suffix="/stargazers" href="#" rel="noopener" title="觉得有趣就给项目点个 Star 吧~">
@@ -84,7 +84,7 @@
           <span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M3 2.5h6.25L13 6.25v7.25H3z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M9 2.75v3.5h3.5M5.25 9h5.5M5.25 11.25h5.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           <span>仓库主页</span>
         </a>
-        <button class="mobile-nav-toggle" type="button" data-naiwa-toggle aria-pressed="false">
+        <button class="mobile-nav-toggle is-on" type="button" data-naiwa-toggle aria-pressed="true" aria-label="切换到浅色主题" title="切换到浅色主题">
           <span class="mobile-nav-icon" data-icon="lucide-lab:frog-face" aria-hidden="true"></span>
           <span>奶蛙主题</span>
         </button>

@@ -1,24 +1,39 @@
 :root {
-  --bg: #0d1117;
-  --bg-subtle: #010409;
-  --surface: #1f2328;
-  --surface-2: #161b22;
-  --surface-light: #f0f6fc;
-  --text: #f0f6fc;
-  --text-on-light: #1f2328;
-  --muted: #9198a1;
-  --accent: #8dd6ff;
-  --primary: #5fed83;
-  --primary-hover: #72ff97;
-  --primary-active: #4ace6a;
-  --primary-dark: #08872b;
-  --text-on-primary: #000000;
-  --border: #484f58;
-  --border-muted: #3d444d;
-  --glow: 0 0 24px rgba(141, 214, 255, 0.15);
-  --glow-hover: 0 0 32px rgba(141, 214, 255, 0.25);
-  --header-bg: rgba(13, 17, 23, 0.85);
-  --overlay: rgba(1, 4, 9, 0.7);
+  color-scheme: dark;
+  --bg: #19181B;
+  --bg-subtle: #121115;
+  --surface: #232126;
+  --surface-2: #2B282E;
+  --surface-light: #332F36;
+  --text: #EEE9E0;
+  --text-on-light: #EEE9E0;
+  --muted: #B7B0A6;
+  --accent: #AFC4FF;
+  --primary: #F0B67F;
+  --primary-hover: #F6C79D;
+  --primary-active: #D99A61;
+  --primary-dark: #F0B67F;
+  --text-on-primary: #241A12;
+  --danger: #FF9B9B;
+  --neutral-hover: rgba(240, 246, 252, 0.1);
+  --neutral-active: rgba(240, 246, 252, 0.15);
+  --accent-soft: rgba(141, 214, 255, 0.08);
+  --accent-hover: rgba(141, 214, 255, 0.1);
+  --accent-panel: rgba(141, 214, 255, 0.12);
+  --accent-active: rgba(141, 214, 255, 0.15);
+  --accent-strong: rgba(141, 214, 255, 0.18);
+  --chip-active-bg: rgba(95, 237, 131, 0.14);
+  --focus-ring: rgba(141, 214, 255, 0.3);
+  --badge-text: #FFFFFF;
+  --favorite: #D99A00;
+  --dialog-backdrop: rgba(1, 4, 9, 0.84);
+  --dialog-backdrop-strong: rgba(1, 4, 9, 0.76);
+  --border: #4A454E;
+  --border-muted: #3A363F;
+  --glow: 0 0 24px rgba(175, 196, 255, 0.15);
+  --glow-hover: 0 0 32px rgba(175, 196, 255, 0.25);
+  --header-bg: rgba(25, 24, 27, 0.9);
+  --overlay: rgba(10, 9, 11, 0.75);
 
   --r-sm: 0.375rem;
   --r-md: 0.5rem;
@@ -38,6 +53,8 @@
 
   --font: "Mona Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif,
     "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
+  --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia,
+    "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
   --mono: ui-monospace, "Mona Sans Mono", SFMono-Regular, "SF Mono", Menlo, Consolas,
     "Liberation Mono", monospace;
 
@@ -64,30 +81,46 @@
 }
 
 :root[data-theme="light"] {
-  --bg: #ffffff;
-  --bg-subtle: #f6f8fa;
-  --surface: #f6f8fa;
-  --surface-2: #ffffff;
-  --surface-light: #ffffff;
-  --text: #1f2328;
-  --text-on-light: #1f2328;
-  --muted: #59636e;
-  --accent: #0969da;
-  --primary: #1f883d;
-  --primary-hover: #2a9f47;
-  --primary-active: #178136;
-  --primary-dark: #1a7f37;
-  --text-on-primary: #ffffff;
-  --border: #d0d7de;
-  --border-muted: #d8dee4;
-  --glow: 0 0 24px rgba(9, 105, 218, 0.12);
-  --glow-hover: 0 0 32px rgba(9, 105, 218, 0.2);
-  --header-bg: rgba(255, 255, 255, 0.85);
-  --overlay: rgba(31, 35, 40, 0.5);
+  color-scheme: light;
+  --bg: #F4F1EA;
+  --bg-subtle: #ECE7DD;
+  --surface: #FBF9F4;
+  --surface-2: #F0ECE3;
+  --surface-light: #FFFDF8;
+  --text: #24211D;
+  --text-on-light: #24211D;
+  --muted: #6E675D;
+  --accent: #3B4FE4;
+  --primary: #3B4FE4;
+  --primary-hover: #2F3FC4;
+  --primary-active: #25339E;
+  --primary-dark: #25339E;
+  --text-on-primary: #FFFFFF;
+  --danger: #B4232C;
+  --neutral-hover: rgba(36, 33, 29, 0.08);
+  --neutral-active: rgba(36, 33, 29, 0.14);
+  --accent-soft: rgba(59, 79, 228, 0.08);
+  --accent-hover: rgba(59, 79, 228, 0.1);
+  --accent-panel: rgba(59, 79, 228, 0.12);
+  --accent-active: rgba(59, 79, 228, 0.16);
+  --accent-strong: rgba(59, 79, 228, 0.2);
+  --chip-active-bg: rgba(59, 79, 228, 0.12);
+  --focus-ring: rgba(59, 79, 228, 0.25);
+  --badge-text: #FFFFFF;
+  --favorite: var(--primary-dark);
+  --dialog-backdrop: var(--overlay);
+  --dialog-backdrop-strong: var(--overlay);
+  --border: #D6CFC2;
+  --border-muted: #E3DDD2;
+  --glow: 0 0 24px rgba(59, 79, 228, 0.12);
+  --glow-hover: 0 0 32px rgba(59, 79, 228, 0.2);
+  --header-bg: rgba(244, 241, 234, 0.9);
+  --overlay: rgba(36, 33, 29, 0.55);
 }
 
-/* 奶蛙主题：海绵宝宝级的亮黄底 + 海水蓝点缀，圆角和光晕都放软。 */
+/* 奶蛙主题：保留亮黄底与钴蓝墨线，圆角和光晕都放软。 */
 :root[data-theme="naiwa"] {
+  color-scheme: light;
   --bg: #ffe45c;
   --bg-subtle: #ffd83d;
   --surface: #fff6c9;
@@ -102,6 +135,7 @@
   --primary-active: #d98c00;
   --primary-dark: #8a5800;
   --text-on-primary: #3a2600;
+  --danger: #A12A2A;
   --border: #e8c64a;
   --border-muted: #f2d96e;
   --glow: 0 0 24px rgba(245, 163, 0, 0.3);
@@ -112,6 +146,27 @@
   --r-sm: 0.5rem;
   --r-md: 0.875rem;
   --r-lg: 1.375rem;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --neutral-hover: rgba(238, 233, 224, 0.08);
+  --neutral-active: rgba(238, 233, 224, 0.14);
+  --accent-soft: rgba(175, 196, 255, 0.1);
+  --accent-hover: rgba(175, 196, 255, 0.12);
+  --accent-panel: rgba(175, 196, 255, 0.16);
+  --accent-active: rgba(175, 196, 255, 0.18);
+  --accent-strong: rgba(175, 196, 255, 0.22);
+  --chip-active-bg: rgba(175, 196, 255, 0.14);
+  --focus-ring: rgba(175, 196, 255, 0.3);
+  --badge-text: var(--text-on-primary);
+  --favorite: var(--primary);
+  --dialog-backdrop: var(--overlay);
+  --dialog-backdrop-strong: var(--overlay);
+}
+
+:root[data-theme="dark"] .badge-open .dot {
+  background: currentColor;
 }
 
 :root[data-theme="naiwa"] ::selection {
@@ -170,31 +225,6 @@
   color: var(--primary-dark);
 }
 
-@media (prefers-color-scheme: light) {
-  :root[data-theme="auto"] {
-    --bg: #ffffff;
-    --bg-subtle: #f6f8fa;
-    --surface: #f6f8fa;
-    --surface-2: #ffffff;
-    --surface-light: #ffffff;
-    --text: #1f2328;
-    --text-on-light: #1f2328;
-    --muted: #59636e;
-    --accent: #0969da;
-    --primary: #1f883d;
-    --primary-hover: #2a9f47;
-    --primary-active: #178136;
-    --primary-dark: #1a7f37;
-    --text-on-primary: #ffffff;
-    --border: #d0d7de;
-    --border-muted: #d8dee4;
-    --glow: 0 0 24px rgba(9, 105, 218, 0.12);
-    --glow-hover: 0 0 32px rgba(9, 105, 218, 0.2);
-    --header-bg: rgba(255, 255, 255, 0.85);
-    --overlay: rgba(31, 35, 40, 0.5);
-  }
-}
-
 *,
 *::before,
 *::after {
@@ -241,12 +271,12 @@ h1, h2, h3, p, dl, dd, ol, ul {
 }
 
 ::selection {
-  background: rgba(141, 214, 255, 0.3);
+  background: rgba(175, 196, 255, 0.28);
   color: inherit;
 }
 
 :root[data-theme="light"] ::selection {
-  background: rgba(9, 105, 218, 0.22);
+  background: rgba(59, 79, 228, 0.22);
 }
 
 .container {
@@ -354,15 +384,11 @@ code {
 }
 
 .btn-secondary:hover {
-  background: rgba(240, 246, 252, 0.1);
-}
-
-:root[data-theme="light"] .btn-secondary:hover {
-  background: rgba(31, 35, 40, 0.08);
+  background: var(--neutral-hover);
 }
 
 .btn-secondary:active {
-  background: rgba(240, 246, 252, 0.15);
+  background: var(--neutral-active);
   transition: none;
 }
 
@@ -373,17 +399,12 @@ code {
 
 .btn-ghost:hover {
   color: var(--accent);
-  background: rgba(141, 214, 255, 0.1);
+  background: var(--accent-hover);
 }
 
 .btn-ghost:active {
-  background: rgba(141, 214, 255, 0.15);
+  background: var(--accent-active);
   transition: none;
-}
-
-:root[data-theme="light"] .btn-ghost:hover,
-:root[data-theme="light"] .btn-ghost:active {
-  background: rgba(9, 105, 218, 0.1);
 }
 
 .btn-sm {
@@ -419,7 +440,7 @@ code {
 
 .badge-open {
   background: var(--primary-dark);
-  color: #ffffff;
+  color: var(--badge-text);
 }
 
 .badge-open .dot {
@@ -510,11 +531,7 @@ code {
 
 .search-field:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 12px rgba(141, 214, 255, 0.3);
-}
-
-:root[data-theme="light"] .search-field:focus-within {
-  box-shadow: 0 0 12px rgba(9, 105, 218, 0.25);
+  box-shadow: 0 0 12px var(--focus-ring);
 }
 
 .search-submit {
@@ -691,13 +708,9 @@ code {
 }
 
 .side-item:hover {
-  background: rgba(141, 214, 255, 0.08);
+  background: var(--accent-soft);
   color: var(--accent);
   transform: translateX(3px);
-}
-
-:root[data-theme="light"] .side-item:hover {
-  background: rgba(9, 105, 218, 0.08);
 }
 
 .side-item.is-active {
@@ -859,14 +872,13 @@ code {
 }
 
 .chip.is-on {
-  background: rgba(95, 237, 131, 0.14);
+  background: var(--chip-active-bg);
   border-color: var(--primary);
   color: var(--text);
   font-weight: 500;
 }
 
 :root[data-theme="light"] .chip.is-on {
-  background: rgba(31, 136, 61, 0.15);
   border-color: var(--primary-dark);
   color: var(--primary-dark);
 }
@@ -940,11 +952,7 @@ code {
 .pager-btn:hover:not(:disabled) {
   border-color: var(--accent);
   color: var(--accent);
-  background: rgba(141, 214, 255, 0.08);
-}
-
-:root[data-theme="light"] .pager-btn:hover:not(:disabled) {
-  background: rgba(9, 105, 218, 0.08);
+  background: var(--accent-soft);
 }
 
 .pager-btn:active:not(:disabled) {
@@ -1000,7 +1008,7 @@ code {
 .page-size-select:focus {
   border-color: var(--accent);
   outline: none;
-  box-shadow: 0 0 12px rgba(141, 214, 255, 0.3);
+  box-shadow: 0 0 12px var(--focus-ring);
 }
 
 /* ---------- Masonry grid ---------- */
@@ -1226,7 +1234,7 @@ code {
 }
 
 .image-dialog::backdrop {
-  background: rgba(1, 4, 9, 0.84);
+  background: var(--dialog-backdrop);
   backdrop-filter: blur(4px);
 }
 
@@ -1464,7 +1472,7 @@ code {
 
 .favorite-btn:hover,
 .favorite-btn.is-on {
-  color: #d99a00;
+  color: var(--favorite);
 }
 
 .favorite-btn.is-on svg {
@@ -1889,13 +1897,8 @@ code {
 
 .ctx-item:hover,
 .ctx-item:focus-visible {
-  background: rgba(141, 214, 255, 0.12);
+  background: var(--accent-panel);
   color: var(--accent);
-}
-
-:root[data-theme="light"] .ctx-item:hover,
-:root[data-theme="light"] .ctx-item:focus-visible {
-  background: rgba(9, 105, 218, 0.1);
 }
 
 .ctx-item:focus-visible {
@@ -1903,11 +1906,7 @@ code {
 }
 
 .ctx-item:active {
-  background: rgba(141, 214, 255, 0.18);
-}
-
-:root[data-theme="light"] .ctx-item:active {
-  background: rgba(9, 105, 218, 0.16);
+  background: var(--accent-strong);
 }
 
 .ctx-icon {
@@ -2225,7 +2224,7 @@ code {
 }
 
 .upload-dialog::backdrop {
-  background: rgba(1, 4, 9, 0.76);
+  background: var(--dialog-backdrop-strong);
   backdrop-filter: blur(4px);
 }
 
@@ -2249,7 +2248,7 @@ code {
 }
 
 .coming-soon-dialog::backdrop {
-  background: rgba(1, 4, 9, 0.76);
+  background: var(--dialog-backdrop-strong);
   backdrop-filter: blur(4px);
 }
 
@@ -2324,7 +2323,7 @@ code {
 
 .upload-selection.is-error,
 .upload-item-message {
-  color: #cf222e;
+  color: var(--danger);
 }
 
 .upload-list {
@@ -2395,7 +2394,7 @@ code {
 
 .upload-item[data-status="error"] .upload-item-status,
 .upload-item[data-status="invalid"] .upload-item-status {
-  color: #cf222e;
+  color: var(--danger);
 }
 
 .upload-spinner {

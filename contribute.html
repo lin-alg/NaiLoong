@@ -1,9 +1,11 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="auto">
+<html lang="zh-CN" data-theme="naiwa">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#FFE45C">
+  <script src="assets/js/theme.js"></script>
   <title>Git 新手投稿 · 奶-hub</title>
   <meta name="description" content="跟随奶-hub 的交互式 Git 投稿教程，完成 Fork、相似图筛查、图片分支、差异审核和 Pull Request。">
   <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
@@ -17,6 +19,9 @@
       <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">🍼</span><span class="brand-name">奶-hub</span><span class="brand-sub">Git 投稿</span></a>
       <div class="header-actions">
         <a class="btn btn-ghost" href="index.html#gallery">← 返回表情库</a>
+        <button id="themeToggle" class="btn btn-ghost icon-btn" type="button" aria-label="主题：奶蛙" title="主题：奶蛙">
+          <span id="themeIcon" data-icon="tabler:baby-bottle" aria-hidden="true"></span>
+        </button>
         <a class="btn btn-primary" href="docs.html#/github-beginner-guide">完整文字教程</a>
       </div>
     </div>
@@ -109,6 +114,7 @@
   </main>
   <footer class="site-footer"><div class="container footer-inner"><p>🍼🐲 <strong>奶-hub</strong></p><p class="footer-links"><a class="link" href="docs.html#/github-beginner-guide">完整 Git 指南</a><a class="link" href="index.html">表情库</a></p></div></footer>
   <div class="toast" id="copyToast" role="status" aria-live="polite" hidden>命令已复制</div>
+  <script src="assets/js/icons.js"></script>
   <script src="assets/js/contribute.js"></script>
 </body>
 </html>
