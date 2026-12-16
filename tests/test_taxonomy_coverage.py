@@ -39,8 +39,8 @@ class TaxonomyCoverageTests(unittest.TestCase):
                         f"quick facet {field}={value['id']} is too sparse",
                     )
 
-        self.assertEqual(visible["reaction"], {"laugh"})
-        self.assertEqual(visible["form"], {"animal", "costume", "object"})
+        self.assertEqual(visible["reaction"], {"laugh", "question", "speechless", "peek"})
+        self.assertEqual(visible["form"], {"animal", "produce", "costume", "object"})
         self.assertEqual(visible["topic"], {"campus", "art", "food", "fantasy", "animals", "daily"})
         self.assertEqual(visible["scene"], {"indoor", "outdoor", "weather", "holiday", "work", "study"})
 
@@ -53,6 +53,22 @@ class TaxonomyCoverageTests(unittest.TestCase):
         proposed = suggestions(entry, {"laugh-out-loud", "art-gallery"})
         self.assertNotIn("reaction", proposed)
         self.assertNotIn("topic", proposed)
+
+    def test_classifier_avoids_known_title_traps(self):
+        cases = [
+            ("盐湖散步", set(), "topic", "daily"),
+            ("洗碗机的工作原理", {"appliances-and-tools"}, "scene", "indoor"),
+            ("地铁站票", {"vehicles-and-rides"}, "scene", "indoor"),
+            ("湖边长椅", {"furniture-and-home"}, "scene", "outdoor"),
+            ("奶蛙开飞船", {"space-frog"}, "topic", "fantasy"),
+            ("奶蛙开飞船", {"space-frog"}, "scene", "indoor"),
+        ]
+        for title, set_ids, field, expected in cases:
+            with self.subTest(title=title, field=field):
+                entry = {"id": "m-aaaaaaaaaaaaaaaaaaaaaaaa", "title": title}
+                self.assertEqual(suggestions(entry, set_ids)[field], [expected])
+        entry = {"id": "m-aaaaaaaaaaaaaaaaaaaaaaaa", "title": "奶蛙总统山"}
+        self.assertNotIn("form", suggestions(entry, {"frog-fashion"}))
 
 
 if __name__ == "__main__":

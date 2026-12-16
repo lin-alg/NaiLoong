@@ -43,6 +43,12 @@
           "zh": "探头",
           "en": "Peeking",
           "synonyms": ["张望", "偷看"]
+        },
+        {
+          "id": "speechless",
+          "zh": "无语",
+          "en": "Speechless",
+          "synonyms": ["无奈", "尴尬", "无言", "沉默"]
         }
       ]
     },

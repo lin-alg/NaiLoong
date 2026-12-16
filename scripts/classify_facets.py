@@ -25,7 +25,7 @@ TOPIC_SETS = {
     },
     "fantasy": {
         "angels-and-divinity", "royalty-and-knights", "dark-fantasy", "superheroes",
-        "dragon", "nairuto", "nai-valorant", "zodiac-signs",
+        "dragon", "nairuto", "nai-valorant", "zodiac-signs", "space-frog",
     },
     "animals": {
         "animal-forms", "bird-friends", "insect-forms", "sea-animals", "land-mammals",
@@ -38,7 +38,7 @@ TOPIC_SETS = {
         "vehicles-and-rides", "furniture-and-home", "appliances-and-tools", "toys-and-playground",
         "frog-group-portraits", "portraits", "window", "commute", "laundry", "hideouts",
         "floor-plans", "tiny", "gravity", "scenic-wallpapers", "sea-and-ocean",
-        "mountains-and-canyons", "clouds-and-sky", "space-frog", "forest-frog", "flower-fields",
+        "mountains-and-canyons", "clouds-and-sky", "forest-frog", "flower-fields",
         "freshwater-shorelines", "autumn-leaves", "light-shadow-reflections", "world-landmarks",
         "pool-and-water-play", "flips-and-gymnastics", "paper-and-pages", "y2k-nonmainstream",
         "volcano", "reading-and-learning",
@@ -54,13 +54,13 @@ TOPIC_WORDS = {
         "达芬奇", "毕加索", "克里姆特", "马蒂斯", "蒙德里安", "康定斯基", "马列维奇",
         "杜尚", "达达", "至上主义", "超现实主义", "波普", "浮世绘", "水墨", "书法",
         "雕塑", "石像", "涂鸦", "壁画", "博物馆", "画廊", "展览", "摄影", "相机",
-        "电影", "动画", "漫画", "插画", "原画", "名画", "世界名画", "致敬",
+        "电影", "动画", "漫画", "插画", "原画", "名画", "世界名画", "致敬", "总统山", "复活节岛",
     ],
     "food": [
         "美食", "食物", "吃饭", "喝", "米饭", "面条", "面包", "包子", "便当", "蛋糕",
         "薯条", "薯片", "寿司", "西瓜", "哈密瓜", "葡萄", "草莓", "桃子", "橘子",
         "香蕉", "苹果", "梨", "番茄", "茄子", "土豆", "奶茶", "咖啡", "可乐",
-        "酒", "冰淇淋", "糖", "盐", "辣椒", "烧烤", "火锅", "外卖", "餐厅", "饭店", "酒店",
+        "酒", "冰淇淋", "糖", "辣椒", "烧烤", "火锅", "外卖", "餐厅", "饭店", "酒店",
     ],
     "fantasy": [
         "魔法", "恶魔", "天使", "骑士", "公主", "王子", "国王", "女王", "皇帝", "总统",
@@ -103,12 +103,12 @@ SCENE_SETS = {
     "study": {"naiwa-big-learning", "reading-and-learning", "campus-emblems"},
     "indoor": {
         "furniture-and-home", "appliances-and-tools", "kitchen-chaos", "late-night-scenes",
-        "reading-and-learning", "sleep-and-rest", "window", "stairs-and-corridors",
+        "reading-and-learning", "sleep-and-rest", "window",
     },
     "outdoor": {
         "scenic-wallpapers", "sea-and-ocean", "mountains-and-canyons", "forest-frog",
-        "flower-fields", "city-scenes", "sports-and-exercise", "vehicles-and-rides",
-        "rainy-days", "snow-days", "freshwater-shorelines", "autumn-leaves",
+        "flower-fields", "sports-and-exercise", "rainy-days", "snow-days",
+        "freshwater-shorelines", "autumn-leaves",
         "world-landmarks", "pool-and-water-play",
     },
 }
@@ -123,7 +123,7 @@ SCENE_WORDS = {
         "风雨", "风雪",
     ],
     "work": [
-        "上班", "打工", "工作", "加班", "同事", "职场", "办公", "邮件", "会议",
+        "上班", "打工", "加班", "同事", "职场", "办公", "邮件", "会议",
         "摸鱼", "下班", "通勤", "地铁", "公交", "车站", "赶地铁", "职业", "厨师", "医生",
         "警察", "保安", "工人", "农民", "服务员", "白领", "西装", "制服",
     ],
@@ -137,12 +137,13 @@ SCENE_WORDS = {
         "床", "被子", "枕头", "窗边", "窗前", "门口", "门洞", "走廊", "楼梯", "电梯",
         "书店", "咖啡店", "咖啡馆", "餐厅", "饭店", "酒店", "办公室", "工位", "教室",
         "图书馆", "博物馆", "画廊", "电影院", "商店", "超市", "商场", "医院", "银行", "洗衣店",
+        "飞船", "驾驶舱", "站票", "靠窗",
     ],
     "outdoor": [
         "户外", "海边", "沙滩", "草原", "森林", "雪山", "山地", "山谷", "峡谷", "田野",
         "田间", "花园", "花田", "花海", "公园", "街道", "小巷", "广场", "桥", "公路",
         "马路", "操场", "球场", "篮球场", "足球场", "游泳池", "河边", "湖边", "池塘",
-        "海里", "海上", "海底", "水下", "天空", "云端", "云海", "太空", "月球", "月牙",
+        "海里", "海上", "海底", "水下", "天空", "云端", "云海", "月球", "月牙",
         "岛上", "草地", "草坪", "雪地", "雨夜", "街头", "屋顶", "天台", "阳台",
     ],
 }
@@ -226,13 +227,25 @@ def suggestions(entry, set_ids):
         if info.get(field):
             continue
         candidates = {key for key, ids in mapping.items() if set_ids & ids}
-        if not candidates:
-            candidates = title_values(title, words)
+        title_candidates = title_values(title, words)
+        if field == "topic":
+            candidates |= title_candidates
+            if "变色龙" in title or "叶海龙" in title:
+                candidates.discard("fantasy")
+        else:
+            if not candidates:
+                candidates = title_candidates
+            if "复活节岛" in title:
+                candidates.discard("holiday")
+            if "湖边长椅" in title:
+                candidates = {"outdoor"}
+            elif "站票" in title or "靠窗" in title:
+                candidates = {"indoor"}
         value = choose(candidates, priority)
         if value:
             result[field] = [value]
 
-    if not info.get("form"):
+    if not info.get("form") and "总统山" not in title:
         candidates = {
             key for key, ids in FORM_SETS.items()
             if set_ids & ids
