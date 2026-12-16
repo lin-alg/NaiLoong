@@ -179,12 +179,16 @@ class ValidateDataTests(unittest.TestCase):
         errors = validate_data(self.root)
         self.assertTrue(any("id must be one of form, reaction, scene, topic" in error for error in errors))
 
-    def test_rejects_boolean_catalog_versions(self):
+    def test_rejects_boolean_catalog_versions_and_invalid_min_count(self):
         self.write_json("data/catalog/facets.json", {"version": True, "dimensions": []})
         self.write_json("data/catalog/sets.json", {"version": True, "sets": []})
         errors = validate_data(self.root)
         self.assertTrue(any("facets.json: expected version 1" in error for error in errors))
         self.assertTrue(any("sets.json: expected version 1" in error for error in errors))
+
+        self.write_json("data/catalog/facets.json", {"version": 1, "minCount": -1, "dimensions": []})
+        errors = validate_data(self.root)
+        self.assertTrue(any("minCount must be a non-negative integer" in error for error in errors))
 
     def test_rejects_duplicate_json_keys_in_catalog(self):
         path = self.root / "data/catalog/facets.json"

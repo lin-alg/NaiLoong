@@ -11,6 +11,12 @@
     "info": {
       "form": [
         "animal"
+      ],
+      "topic": [
+        "daily"
+      ],
+      "scene": [
+        "outdoor"
       ]
     }
   },
@@ -22,7 +28,15 @@
       1,
       0
     ],
-    "id": "m-00daa8fbca714c3ba8b27c0c"
+    "id": "m-00daa8fbca714c3ba8b27c0c",
+    "info": {
+      "topic": [
+        "daily"
+      ],
+      "form": [
+        "animal"
+      ]
+    }
   },
   {
     "title": "奶海豚摸肚皮",
@@ -36,6 +50,9 @@
     "info": {
       "form": [
         "animal"
+      ],
+      "topic": [
+        "animals"
       ]
     }
   },

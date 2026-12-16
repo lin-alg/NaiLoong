@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "minCount": 25,
   "dimensions": [
     {
       "id": "reaction",
@@ -10,35 +11,38 @@
           "id": "laugh",
           "zh": "大笑",
           "en": "Laugh",
+          "synonyms": ["狂笑", "笑死", "开怀大笑", "捧腹大笑", "爆笑"],
           "quick": true
         },
         {
           "id": "question",
           "zh": "疑惑",
           "en": "Confused",
-          "quick": true
+          "synonyms": ["问号", "困惑", "不解"]
         },
         {
           "id": "angry",
           "zh": "生气",
           "en": "Angry",
-          "quick": true
+          "synonyms": ["愤怒", "恼怒", "火大"]
         },
         {
           "id": "cry",
-          "zh": "哭",
-          "en": "Crying",
-          "quick": true
+          "zh": "难过",
+          "en": "Sad",
+          "synonyms": ["哭", "悲伤", "悲痛"]
         },
         {
           "id": "watch",
           "zh": "围观",
-          "en": "Watching"
+          "en": "Watching",
+          "synonyms": ["吃瓜", "看热闹"]
         },
         {
           "id": "peek",
           "zh": "探头",
-          "en": "Peeking"
+          "en": "Peeking",
+          "synonyms": ["张望", "偷看"]
         }
       ]
     },
@@ -49,18 +53,70 @@
       "values": [
         {
           "id": "animal",
-          "zh": "动物",
-          "en": "Animal"
+          "zh": "动物形态",
+          "en": "Animal form",
+          "synonyms": ["动物", "兽形", "变成动物"]
         },
         {
           "id": "produce",
-          "zh": "蔬果与食物",
-          "en": "Fruit, vegetables and food"
+          "zh": "食物形态",
+          "en": "Food form",
+          "synonyms": ["蔬果", "食物", "变成食物"]
         },
         {
           "id": "costume",
-          "zh": "换装",
-          "en": "Costume"
+          "zh": "换装扮演",
+          "en": "Costume",
+          "synonyms": ["换装", "穿搭", "扮演", "Cosplay"]
+        },
+        {
+          "id": "object",
+          "zh": "器物与道具",
+          "en": "Objects and props",
+          "synonyms": ["器物", "物品", "家电", "家具", "交通工具"]
+        }
+      ]
+    },
+    {
+      "id": "topic",
+      "zh": "主题",
+      "en": "Topic",
+      "values": [
+        {
+          "id": "campus",
+          "zh": "校园学习",
+          "en": "Campus",
+          "synonyms": ["校园", "学校", "大学", "校徽", "学习"]
+        },
+        {
+          "id": "art",
+          "zh": "艺术创作",
+          "en": "Art",
+          "synonyms": ["艺术", "名画", "海报", "雕塑", "绘画"]
+        },
+        {
+          "id": "food",
+          "zh": "美食",
+          "en": "Food",
+          "synonyms": ["食物", "吃喝", "餐厅", "烘焙"]
+        },
+        {
+          "id": "fantasy",
+          "zh": "奇幻",
+          "en": "Fantasy",
+          "synonyms": ["魔幻", "神话", "超级英雄", "童话"]
+        },
+        {
+          "id": "animals",
+          "zh": "动物",
+          "en": "Animals",
+          "synonyms": ["动物", "宠物", "海洋动物", "昆虫"]
+        },
+        {
+          "id": "daily",
+          "zh": "日常",
+          "en": "Daily life",
+          "synonyms": ["生活", "休闲", "出行", "社交"]
         }
       ]
     },
@@ -70,9 +126,40 @@
       "en": "Scene",
       "values": [
         {
+          "id": "indoor",
+          "zh": "室内",
+          "en": "Indoor",
+          "synonyms": ["家里", "房间", "室内"]
+        },
+        {
+          "id": "outdoor",
+          "zh": "户外",
+          "en": "Outdoor",
+          "synonyms": ["室外", "街头", "自然"]
+        },
+        {
+          "id": "weather",
+          "zh": "天气与天象",
+          "en": "Weather and sky",
+          "synonyms": ["雨天", "雪天", "夕阳", "星空", "云海"]
+        },
+        {
           "id": "holiday",
           "zh": "节日",
-          "en": "Holiday"
+          "en": "Holiday",
+          "synonyms": ["圣诞", "新年", "春节", "生日"]
+        },
+        {
+          "id": "work",
+          "zh": "工作通勤",
+          "en": "Work and commute",
+          "synonyms": ["上班", "打工", "下班", "地铁", "通勤"]
+        },
+        {
+          "id": "study",
+          "zh": "学习",
+          "en": "Study",
+          "synonyms": ["上课", "作业", "考试", "图书馆"]
         }
       ]
     }

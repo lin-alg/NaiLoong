@@ -148,7 +148,10 @@ def validate_facets(value, errors):
     if not isinstance(value, dict) or type(value.get("version")) is not int or value.get("version") != 1 or not isinstance(value.get("dimensions"), list):
         errors.append(f"{owner}: expected version 1 and a dimensions array")
         return None
-    _unknown_keys(value, {"version", "dimensions"}, owner, errors)
+    _unknown_keys(value, {"version", "minCount", "dimensions"}, owner, errors)
+    min_count = value.get("minCount", 0)
+    if type(min_count) is not int or min_count < 0:
+        errors.append(f"{owner}: minCount must be a non-negative integer")
     dimensions = {}
     seen_dimensions = set()
     for index, dimension in enumerate(value["dimensions"]):

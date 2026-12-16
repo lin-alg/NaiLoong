@@ -186,11 +186,15 @@ python scripts/migrate_ids_media.py
 
 #### 词表与合集：`data/catalog/`
 
-`facets.json` 登记 `reaction`、`form`、`topic`、`scene` 的可用值。根对象包含 `version: 1` 和按显示顺序排列的 `dimensions`；每个维度有稳定 `id`、中英文 `zh` / `en` 和 `values` 数组。每个值同样有稳定 slug `id` 与中英文名称，可选 `synonyms`（已核实的同义词）及布尔值 `quick`。值键由维度限定；显示名可以修订，键不得复用。加入新词前先确认边界和检索价值，并用反例说明易混词。
+`facets.json` 登记 `reaction`、`form`、`topic`、`scene` 的可用值。根对象包含 `version: 1`、可选的 `minCount`（默认 0）和按显示顺序排列的 `dimensions`；每个维度有稳定 `id`、中英文 `zh` / `en` 和 `values` 数组。每个值同样有稳定 slug `id` 与中英文名称，可选 `synonyms`（已核实的同义词）及布尔值 `quick`。值键由维度限定；显示名可以修订，键不得复用。
+
+筛选器只自动展示当前结果中数量达到 `minCount` 的标准标签；已经选中的标签即使暂时低于阈值也会保留，方便取消筛选。`quick` 只用于高覆盖、边界清楚的主快捷入口。旧角色的 `tags.json` 不参与主分类，选定角色后作为“角色进阶”筛选显示。`aliases` 和 `keywords` 只参与文本搜索；`reaction`、`form`、`topic`、`scene` 才参与结构化筛选。加入新词前先确认边界和检索价值，并用反例说明易混词。
 
 `sets.json` 登记系列或编辑精选，结构为 `{ "version": 1, "sets": [...] }`。每套有 slug `id`、`kind`（`series` 或 `collection`）、非空 `title`、可选 `description`、`members` 和作为成员之一的 `cover`。成员按数组顺序显示，必须引用已有表情 ID 且不能重复；可选 `group` 和 `terms` 描述这张作品在该套中的位置。合集不嵌套。没有实际成员时不要建空套。
 
 新增词键时写明含义、检索用途及易混淆的反例。浏览器差异编辑器只为本轮扫描到的新图或修订图提供 `info` JSON 字段；Tk 编辑器可为选中的条目编辑 `info`。两者都不会创建词表。独立修改旧条目时，由维护者审核最小 JSON 差异 PR。所有写入仍经过 validator。维护者集中整理合集文件，普通单图投稿不需要编辑 `sets.json`。
+
+`python scripts/classify_facets.py` 根据现有人工专题成员和保守的标题规则预览缺失的语义标签；加 `--apply` 后写入。脚本不会覆盖已有 `info.reaction/form/topic/scene`。运行后必须复核抽样结果并执行 `python scripts/validate_data.py`；`tests/test_taxonomy_coverage.py` 会检查实际展示的词键达到 `minCount`，避免重新出现只有一两张图的标签。
 
 专题不以张数作为硬门槛：5～9 张也可以是完整自然的专题，10 张以上只是更容易独立成组。新增或调整专题必须逐成员确认主题，不能按单个汉字或关键词命中硬凑；跨主题成员应拆分，拆后仍自然完整的小专题可以保留。封面要能代表整套，成员顺序应有意义。
 

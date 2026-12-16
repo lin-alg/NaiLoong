@@ -22,17 +22,18 @@
       return search.query(plain ? browsing : source(), state.query, filters);
     }
 
-    function options(filters) {
+    function options(filters, counts) {
       const groups = [
         { key: "role", title: "角色", items: [...index.roles].map(([id, char]) => [id, char.meta.name]) }
       ];
       for (const dim of index.dimensions) {
-        groups.push({ key: dim.id, title: dim.zh, items: dim.values.map(v => [v.id, v.zh]) });
+        const items = search.facetValues(index, dim, counts, filters[dim.id]).map(v => [v.id, v.zh]);
+        groups.push({ key: dim.id, title: dim.zh, items });
       }
       const char = selectedChar(filters);
       if (char) {
         for (const cat of char.tagIndex.cats) {
-          groups.push({ key: "tag:" + cat.key, title: cat.label, items: cat.items.map(i => [String(i.local), i.label]) });
+          groups.push({ key: "tag:" + cat.key, title: "角色进阶 · " + cat.label, items: cat.items.map(i => [String(i.local), i.label]) });
         }
         const extra = [...char.subs].filter(([id, sub]) => id !== search.mediaOf(sub.meta) || search.mediaOf(sub.meta) === "unknown");
         if (extra.length) groups.push({ key: "sub", title: "分类", items: extra.map(([id, sub]) => [id, sub.meta.name]) });
@@ -49,7 +50,7 @@
     }
 
     function drawFilters(target, filters, counts) {
-      const groups = options(filters);
+      const groups = options(filters, counts);
       const expanded = new Set([...target.querySelectorAll("details[open]")].map(node => node.dataset.key));
       const first = !target.childElementCount;
       target.innerHTML = groups.filter(group => group.items.length).map(({ key, title, items }, i) =>
@@ -76,7 +77,7 @@
 
     function drawConditions() {
       const { filters } = state;
-      const groups = options(filters);
+      const groups = options(filters, result.counts);
       groups.push({ key: "media", items: Object.entries(media) });
       const buttons = [];
       for (const [key, values] of Object.entries(filters)) {
@@ -126,7 +127,7 @@
         }).join("");
       } else links.innerHTML = "";
       input.placeholder = set ? "搜这一套" : state.view === "favorites" ? "在收藏里找" : "搜表情、角色或标签";
-      $("quick").innerHTML = index.dimensions.flatMap(dim => dim.values
+      $("quick").innerHTML = index.dimensions.flatMap(dim => search.facetValues(index, dim, result.counts, state.filters[dim.id])
         .filter(v => v.quick && (result.counts[dim.id]?.get(v.id) || state.filters[dim.id]?.includes(v.id)))
         .map(v => choice(state.filters, result.counts, dim.id, v.id, v.zh, false))).join("");
     }

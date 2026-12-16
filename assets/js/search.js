@@ -127,7 +127,7 @@
     return rows;
   }
 
-  function catalog(chars, dimensions = [], sets = []) {
+  function catalog(chars, dimensions = [], sets = [], minCount = 0) {
     const roles = new Map(chars.map(char => [char.meta.id, char]));
     const byId = new Map();
     const terms = new Map(dimensions.map(dim => [dim.id, new Map(dim.values.map(v => [v.id, v]))]));
@@ -183,7 +183,15 @@
       if (members.length) setById.set(set.id, { ...set, rows: members });
     }
     for (const row of rows) row.hay = row.fields.map(values => values.join(" ")).join(" ");
-    return { rows, byId, roles, dimensions, terms, setById };
+    return { rows, byId, roles, dimensions, terms, setById, minCount };
+  }
+
+  function facetValues(index, dimension, counts, selected = []) {
+    const active = new Set(selected);
+    const minimum = Number(index.minCount) || 0;
+    return dimension.values.filter(value =>
+      active.has(value.id) || (counts[dimension.id]?.get(value.id) || 0) >= minimum
+    );
   }
 
   // 给无条件浏览穿插各套作品的封面，始终只展示一次，搜索与系列顺序独立。
@@ -295,6 +303,6 @@
     search,
     tokenize,
     matchedCount,
-    catalog, query, page, mediaOf, related, browseRows
+    catalog, query, page, mediaOf, related, browseRows, facetValues
   };
 })(typeof window !== "undefined" ? window : globalThis);

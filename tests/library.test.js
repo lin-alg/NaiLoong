@@ -19,6 +19,10 @@ const chars = [
   role("other", "其他", tags, { animated: [{ title: "奶海豚摸肚皮", url: "f", tags: [0] }] })
 ];
 const index = search.catalog(chars);
+const thresholdDimension = { id: "reaction", values: [{ id: "laugh" }, { id: "question" }] };
+const thresholdCounts = { reaction: new Map([["laugh", 2], ["question", 1]]) };
+assert.deepEqual(search.facetValues({ minCount: 2 }, thresholdDimension, thresholdCounts).map(value => value.id), ["laugh"]);
+assert.deepEqual(search.facetValues({ minCount: 2 }, thresholdDimension, thresholdCounts, ["question"]).map(value => value.id), ["laugh", "question"]);
 const run = (q, filters = {}) => search.query(index.rows, q, filters);
 assert.equal(run("奶茄").rows[0].subId, "static");
 assert.equal(run("奶海豚").rows[0].charMeta.id, "other");

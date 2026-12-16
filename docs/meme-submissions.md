@@ -50,4 +50,4 @@
 
 ### 我有一个新搜索词，应该填在哪里？
 
-不用在投稿评论里填写数字标签，也不要把尚未登记的词直接写入表情数据。请先阅读[新手教程中的词表小 PR 流程](github-beginner-guide.md#先做一个小-pr登记搜索词)：说明这个词能帮人找到什么，并举一个容易混淆但不应命中的例子。维护者审核并登记后，再由投稿者或维护者通过 `info` 元数据引用这个已登记词。
+不用在投稿评论里填写数字标签。`info.aliases` 和 `info.keywords` 可以直接填写用户确实会输入的叫法和画面词，无需登记词表；`info.reaction`、`info.form`、`info.topic`、`info.scene` 则必须引用 `data/catalog/facets.json` 中已有的词键。可先阅读[给已有表情补一个叫法](github-beginner-guide.md#给已有表情补一个叫法)的流程。

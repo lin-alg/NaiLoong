@@ -377,6 +377,7 @@
 #draftFilters details { padding-bottom: 14px; border-bottom: 1px solid var(--border); }
 #draftFilters summary, #contributeTerm summary { cursor: pointer; padding: 12px 0; font-weight: 800; }
 .drawer-head, .scope-heading { display: flex; align-items: center; justify-content: space-between; padding-block: 10px; }
+.filter-help { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.6; }
 .request-role { padding-top: 8px; font-size: 14px; }
 .filter-choice, .remove-filter {
   display: inline-flex;

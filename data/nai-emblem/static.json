@@ -6,7 +6,15 @@
       2,
       0
     ],
-    "id": "m-8389d80a5c2ecad728f1ed1e"
+    "id": "m-8389d80a5c2ecad728f1ed1e",
+    "info": {
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   },
   {
     "title": "南京农业大学工学院奶徽",
@@ -15,7 +23,15 @@
       2,
       0
     ],
-    "id": "m-60d4bccd37a2dc7c76b7c786"
+    "id": "m-60d4bccd37a2dc7c76b7c786",
+    "info": {
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   },
   {
     "title": "南京农业大学奶校徽",
@@ -24,7 +40,15 @@
       2,
       0
     ],
-    "id": "m-c35140eeac6357e9f4f6cb53"
+    "id": "m-c35140eeac6357e9f4f6cb53",
+    "info": {
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   },
   {
     "title": "南京农业大学奶校徽",
@@ -33,7 +57,15 @@
       2,
       0
     ],
-    "id": "m-a15c4599f28e05ab806b8414"
+    "id": "m-a15c4599f28e05ab806b8414",
+    "info": {
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   },
   {
     "title": "成都理工大学奶校徽",
@@ -42,7 +74,15 @@
       2,
       0
     ],
-    "id": "m-54092df07a95295fbb1dc3a3"
+    "id": "m-54092df07a95295fbb1dc3a3",
+    "info": {
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   },
   {
     "title": "沈阳工业大学深蓝色奶蛙",
@@ -51,7 +91,15 @@
       2,
       1
     ],
-    "id": "m-6aa09cc0113f487b9c97442f"
+    "id": "m-6aa09cc0113f487b9c97442f",
+    "info": {
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   },
   {
     "title": "燕山大学奶校徽",
@@ -60,7 +108,15 @@
       2,
       0
     ],
-    "id": "m-da6788d6d495122e02e8b7f1"
+    "id": "m-da6788d6d495122e02e8b7f1",
+    "info": {
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   },
   {
     "title": "中国民航大学蓝奶蛙",
@@ -69,7 +125,15 @@
       2,
       0
     ],
-    "id": "m-9d45a5dbf704fe4ae50168df"
+    "id": "m-9d45a5dbf704fe4ae50168df",
+    "info": {
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   },
   {
     "title": "慕尼黑工业大学的白蓝奶蛙",
@@ -78,7 +142,15 @@
       2,
       0
     ],
-    "id": "m-b59cc9e11c6bc3e0a9f27590"
+    "id": "m-b59cc9e11c6bc3e0a9f27590",
+    "info": {
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   },
   {
     "title": "广东工业大学红色奶校徽",
@@ -87,7 +159,15 @@
       2,
       0
     ],
-    "id": "m-abd13eae14b99b1f81734566"
+    "id": "m-abd13eae14b99b1f81734566",
+    "info": {
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   },
   {
     "title": "重庆邮电大学奶蛙",
@@ -96,7 +176,15 @@
       2,
       0
     ],
-    "id": "m-48196d2bf0bacb96b2e97108"
+    "id": "m-48196d2bf0bacb96b2e97108",
+    "info": {
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   },
   {
     "title": "重庆邮电大学奶校徽",
@@ -105,7 +193,15 @@
       2,
       0
     ],
-    "id": "m-fd7783e7563641ffa057be57"
+    "id": "m-fd7783e7563641ffa057be57",
+    "info": {
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   },
   {
     "title": "华侨大学奶蛙学士",
@@ -114,7 +210,18 @@
       2,
       0
     ],
-    "id": "m-f60482bc552123de09a27dea"
+    "id": "m-f60482bc552123de09a27dea",
+    "info": {
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ],
+      "form": [
+        "costume"
+      ]
+    }
   },
   {
     "title": "同济大学奶校徽",
@@ -123,7 +230,15 @@
       2,
       0
     ],
-    "id": "m-db9789a38c583f9bde966fa3"
+    "id": "m-db9789a38c583f9bde966fa3",
+    "info": {
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   },
   {
     "title": "同济大学蓝白奶蛙开怀大笑",
@@ -132,7 +247,18 @@
       2,
       0
     ],
-    "id": "m-1c3c3375c4566b1648d38e23"
+    "id": "m-1c3c3375c4566b1648d38e23",
+    "info": {
+      "reaction": [
+        "laugh"
+      ],
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   },
   {
     "title": "东南大学奶校徽",
@@ -141,7 +267,15 @@
       2,
       0
     ],
-    "id": "m-98753684c1be1c23b540c7db"
+    "id": "m-98753684c1be1c23b540c7db",
+    "info": {
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   },
   {
     "title": "湘潭大学奶蛙群招人",
@@ -150,7 +284,15 @@
       2,
       0
     ],
-    "id": "m-342bfb5138d89f683cca01f6"
+    "id": "m-342bfb5138d89f683cca01f6",
+    "info": {
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   },
   {
     "title": "中国科学院大学奶蛙",
@@ -159,7 +301,15 @@
       2,
       0
     ],
-    "id": "m-973738d801112a89cb568f26"
+    "id": "m-973738d801112a89cb568f26",
+    "info": {
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   },
   {
     "title": "暨南大学绿色奶蛙",
@@ -168,7 +318,15 @@
       2,
       0
     ],
-    "id": "m-5e7ccf04124be45887ac45d2"
+    "id": "m-5e7ccf04124be45887ac45d2",
+    "info": {
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   },
   {
     "title": "重庆邮电大学奶蛙",
@@ -177,7 +335,15 @@
       2,
       0
     ],
-    "id": "m-d9ffe77fae2fd8d22b5ececd"
+    "id": "m-d9ffe77fae2fd8d22b5ececd",
+    "info": {
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   },
   {
     "title": "浙江大学的蓝色奶蛙大笑",
@@ -186,6 +352,17 @@
       2,
       0
     ],
-    "id": "m-8e625c58e405e959358b263c"
+    "id": "m-8e625c58e405e959358b263c",
+    "info": {
+      "reaction": [
+        "laugh"
+      ],
+      "topic": [
+        "campus"
+      ],
+      "scene": [
+        "study"
+      ]
+    }
   }
 ]
