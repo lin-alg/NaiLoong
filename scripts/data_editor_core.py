@@ -11,11 +11,16 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import quote, unquote
 
 try:
+    from .migrate_ids_media import persistent_id_for_url
+except ImportError:
+    from migrate_ids_media import persistent_id_for_url
+
+try:
     from .data_editor import load_json, normalize_image_url
-    from .validate_data import validate_data
+    from .validate_data import _pairs_without_duplicates, validate_data
 except ImportError:
     from data_editor import load_json, normalize_image_url
-    from validate_data import validate_data
+    from validate_data import _pairs_without_duplicates, validate_data
 
 
 IMAGE_TYPES = {
@@ -300,6 +305,7 @@ def apply_changes(root: Path, scan: dict, decisions: list[dict]) -> dict:
             continue
         if not decision.get("selected", True):
             continue
+        info_supplied, decision_info = _read_decision_info(decision)
         if item.get("size_bytes", 0) > MAX_IMAGE_BYTES:
             raise EditorError(f"{item['path']} 超过 5 MB 图片上限，请压缩后再扫描。")
 
@@ -338,6 +344,12 @@ def apply_changes(root: Path, scan: dict, decisions: list[dict]) -> dict:
             if source_index is None:
                 raise EditorError("要更新的原条目已不存在，请重新扫描。")
             old_entry = source_entries[source_index]
+            if info_supplied:
+                if decision_info is None:
+                    updated_info = {key: value for key, value in old_entry.items() if key != "info"}
+                    old_entry = updated_info
+                else:
+                    updated["info"] = decision_info
             updated = {**old_entry, **updated}
             if destination == old_record["file"] and role_id == old_record["role_id"]:
                 source_entries[source_index] = updated
@@ -347,6 +359,9 @@ def apply_changes(root: Path, scan: dict, decisions: list[dict]) -> dict:
                 working[destination].append(updated)
                 changed_files.update((old_record["file"], destination))
         else:
+            updated["id"] = persistent_id_for_url(item["url"], root)
+            if info_supplied and decision_info is not None:
+                updated["info"] = decision_info
             working[destination].append(updated)
             changed_files.add(destination)
 
@@ -384,6 +399,31 @@ def with_baseline(root: Path, scan: dict) -> dict:
         for path in data_dir.rglob("*.json") if path.is_file()
     }
     return scan
+
+
+def _read_decision_info(decision: dict) -> tuple[bool, dict | None]:
+    """Return explicit info edits, validating original browser text as JSON."""
+    if "info_text" in decision:
+        raw = decision["info_text"]
+        if not isinstance(raw, str):
+            raise EditorError("info 原始文本必须是字符串。")
+        if not raw.strip():
+            return True, None
+        try:
+            value = json.loads(raw, object_pairs_hook=_pairs_without_duplicates)
+        except (json.JSONDecodeError, ValueError) as exc:
+            raise EditorError(f"info JSON 无效：{exc}") from exc
+        if not isinstance(value, dict):
+            raise EditorError("info 必须是 JSON 对象；仅留空文本可移除全部 info。")
+        return True, value
+    if "info" not in decision:
+        return False, None
+    value = decision["info"]
+    if value is None:
+        return True, None
+    if not isinstance(value, dict):
+        raise EditorError("info 必须是 JSON 对象；仅留空文本可移除全部 info。")
+    return True, value
 
 
 def _record_commit(value: str, root: Path) -> str:

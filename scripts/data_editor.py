@@ -17,8 +17,10 @@ from urllib.parse import urlsplit
 
 try:
     from .validate_data import _pairs_without_duplicates, _validate_url, validate_data
+    from .migrate_ids_media import persistent_id_for_url
 except ImportError:
     from validate_data import _pairs_without_duplicates, _validate_url, validate_data
+    from migrate_ids_media import persistent_id_for_url
 
 
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
@@ -263,11 +265,17 @@ class DataEditor:
         ttk.Label(editor, text="标签说明").grid(row=3, column=0, sticky="nw", padx=(0, 8), pady=8)
         self.tag_help = ttk.Label(editor, text="选择“未知”会写入 null。标签顺序由 tags.json 自动决定。", wraplength=330)
         self.tag_help.grid(row=3, column=1, sticky="w", pady=8)
+        ttk.Label(editor, text="语义信息 JSON").grid(row=4, column=0, sticky="nw", padx=(0, 8), pady=8)
+        self.metadata_text = tk.Text(editor, height=7, wrap="word", undo=True)
+        self.metadata_text.grid(row=4, column=1, sticky="nsew", pady=4)
+        ttk.Label(editor, text="可留空；填写 info 对象，字段和值由完整数据校验。已有 ID 不可修改。", wraplength=330).grid(
+            row=5, column=1, sticky="w", pady=4
+        )
         ttk.Label(editor, textvariable=self.info_var, foreground="#555", wraplength=380).grid(
-            row=4, column=0, columnspan=2, sticky="nw", pady=(14, 8)
+            row=6, column=0, columnspan=2, sticky="nw", pady=(14, 8)
         )
         ttk.Button(editor, text="保存当前记录", command=self.save_entry).grid(
-            row=5, column=0, columnspan=2, sticky="ew", pady=(8, 0)
+            row=7, column=0, columnspan=2, sticky="ew", pady=(8, 0)
         )
 
     def choose_directory(self):
@@ -916,6 +924,9 @@ class DataEditor:
         self.current_index = index
         self.title_var.set(str(entry.get("title", "")))
         self.url_var.set(str(entry.get("url", "")))
+        self.metadata_text.delete("1.0", "end")
+        if isinstance(entry.get("info"), dict):
+            self.metadata_text.insert("1.0", json.dumps(entry["info"], ensure_ascii=False, indent=2))
         for child in self.tags_frame.winfo_children():
             child.destroy()
         self.tag_vars = []
@@ -946,6 +957,7 @@ class DataEditor:
         self.show_entry(index)
         self.title_var.set("")
         self.url_var.set("")
+        self.metadata_text.delete("1.0", "end")
         self.info_var.set("正在编辑新记录。填写标题、固定 commit 的图片 URL 和标签后保存。")
 
     def selected_tag_values(self):
@@ -975,6 +987,18 @@ class DataEditor:
         except ValueError as exc:
             messagebox.showerror("图片 URL 无效", str(exc))
             return
+        info_text = self.metadata_text.get("1.0", "end").strip()
+        if info_text:
+            try:
+                info = json.loads(info_text, object_pairs_hook=_pairs_without_duplicates)
+            except (json.JSONDecodeError, ValueError) as exc:
+                messagebox.showerror("语义信息无效", f"请输入有效 JSON：\n{exc}")
+                return
+            if not isinstance(info, dict):
+                messagebox.showerror("语义信息无效", "语义信息必须是 JSON 对象。")
+                return
+        else:
+            info = None
         old_bytes = self.current_file.read_bytes()
         updated_entry = dict(self.entries[self.current_index])
         updated_entry.update({
@@ -982,6 +1006,16 @@ class DataEditor:
             "url": url,
             "tags": values_to_tags(self.selected_tag_values()),
         })
+        if "id" not in updated_entry:
+            try:
+                updated_entry["id"] = persistent_id_for_url(url, self.data_dir.parent)
+            except ValueError as exc:
+                messagebox.showerror("ID 生成失败", str(exc))
+                return
+        if info is None:
+            updated_entry.pop("info", None)
+        else:
+            updated_entry["info"] = info
         self.entries[self.current_index] = updated_entry
         try:
             dump_json(self.current_file, self.entries)

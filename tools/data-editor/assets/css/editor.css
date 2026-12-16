@@ -1,5 +1,5 @@
 .editor-page { min-height: 100vh; background: var(--bg-subtle); }
-.editor-page input:not([type="checkbox"]), .editor-page select { min-height: 36px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); color: var(--text); font: 13px/1.4 var(--font); }
+.editor-page input:not([type="checkbox"]), .editor-page select, .editor-page textarea { min-height: 36px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); color: var(--text); font: 13px/1.4 var(--font); }
 .editor-page input::placeholder { color: var(--muted); }
 .editor-page input:disabled, .editor-page select:disabled { opacity: .6; }
 .editor-header { position: sticky; top: 0; z-index: 20; }
@@ -89,8 +89,10 @@
 .field { min-width: 0; }
 .field label, .ai-settings label { display: block; margin-bottom: 4px; color: var(--muted); font-size: 11px; font-weight: 600; }
 .field input, .field select { width: 100%; min-width: 0; }
+.field textarea { display: block; width: 100%; min-width: 0; resize: vertical; font-family: var(--mono); font-size: 12px; }
 .field-wide { grid-column: 1 / -1; }
 .field-note { color: var(--muted); font-size: 11px; }
+.field-note.is-error { color: #cf222e; }
 .old-new { display: grid; grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr); align-items: center; gap: 6px; }
 .old-value, .new-value { min-width: 0; padding: 7px 9px; border: 1px solid var(--border-muted); border-radius: 4px; font-size: 12px; overflow-wrap: anywhere; }
 .old-value { color: var(--muted); background: var(--bg-subtle); text-decoration: line-through; text-decoration-color: rgba(207, 34, 46, .6); }

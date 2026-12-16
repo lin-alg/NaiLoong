@@ -184,7 +184,8 @@ class DataEditorCoreTests(unittest.TestCase):
             tags = {"mood": {"0": "平静", "1": "开心"}}
             (data / "naiwa" / "tags.json").write_text(json.dumps(tags), encoding="utf-8")
             old_url = "contributor/" + "a" * 40 + "/assets/memes/old.gif"
-            entries = [{"title": "旧标题", "url": old_url, "tags": [1]}]
+            entries = [{"title": "旧标题", "url": old_url, "tags": [1],
+                        "id": "m-" + "1" * 24, "info": {"caption": "旧说明"}}]
             category = data / "naiwa" / "animated.json"
             category.write_text(json.dumps(entries), encoding="utf-8")
             (data / "naiwa" / "static.json").write_text("[]", encoding="utf-8")
@@ -213,6 +214,105 @@ class DataEditorCoreTests(unittest.TestCase):
             updated = json.loads(category.read_text(encoding="utf-8"))[0]
             self.assertEqual(updated["url"], "contributor/" + "b" * 40 + "/assets/memes/new.gif")
             self.assertEqual(updated["tags"], [None])
+            self.assertEqual(updated["id"], "m-" + "1" * 24)
+            self.assertEqual(updated["info"], {"caption": "旧说明"})
+
+            info_scan = with_baseline(root, {
+                "head": "e" * 40, "metadata": metadata,
+                "changes": [{
+                    "id": "info", "kind": "updated", "url": "contributor/" + "e" * 40 + "/assets/memes/new.gif",
+                    "old_record": {"file": "naiwa/animated.json", "index": 0,
+                                   "role_id": "naiwa", "entry": updated},
+                }],
+            })
+            apply_changes(root, info_scan, [{
+                "id": "info", "selected": True, "role_id": "naiwa", "category_id": "animated",
+                "title": "新标题", "tags": [None], "info": {"caption": "新说明"},
+            }])
+            updated = json.loads(category.read_text(encoding="utf-8"))[0]
+            self.assertEqual(updated["id"], "m-" + "1" * 24)
+            self.assertEqual(updated["info"], {"caption": "新说明"})
+
+            duplicate_info_scan = with_baseline(root, {
+                "head": "2" * 40, "metadata": metadata,
+                "changes": [{
+                    "id": "duplicate-info", "kind": "updated", "url": updated["url"],
+                    "old_record": {"file": "naiwa/animated.json", "index": 0,
+                                   "role_id": "naiwa", "entry": updated},
+                }],
+            })
+            before_duplicate_info = category.read_bytes()
+            with self.assertRaisesRegex(EditorError, "duplicate JSON key 'caption'"):
+                apply_changes(root, duplicate_info_scan, [{
+                    "id": "duplicate-info", "selected": True, "role_id": "naiwa",
+                    "category_id": "animated", "title": "新标题", "tags": [None],
+                    "info": {"caption": "后值"},
+                    "info_text": '{"caption":"先值","caption":"后值"}',
+                }])
+            self.assertEqual(category.read_bytes(), before_duplicate_info)
+
+            null_info_scan = with_baseline(root, {
+                "head": "3" * 40, "metadata": metadata,
+                "changes": [{
+                    "id": "null-info", "kind": "updated", "url": updated["url"],
+                    "old_record": {"file": "naiwa/animated.json", "index": 0,
+                                   "role_id": "naiwa", "entry": updated},
+                }],
+            })
+            with self.assertRaisesRegex(EditorError, "仅留空文本可移除"):
+                apply_changes(root, null_info_scan, [{
+                    "id": "null-info", "selected": True, "role_id": "naiwa",
+                    "category_id": "animated", "title": "新标题", "tags": [None],
+                    "info": None, "info_text": "null",
+                }])
+            self.assertEqual(category.read_bytes(), before_duplicate_info)
+
+            delete_info_scan = with_baseline(root, {
+                "head": "4" * 40, "metadata": metadata,
+                "changes": [{
+                    "id": "delete-info", "kind": "updated", "url": updated["url"],
+                    "old_record": {"file": "naiwa/animated.json", "index": 0,
+                                   "role_id": "naiwa", "entry": updated},
+                }],
+            })
+            apply_changes(root, delete_info_scan, [{
+                "id": "delete-info", "selected": True, "role_id": "naiwa",
+                "category_id": "animated", "title": "新标题", "tags": [None],
+                "info": None, "info_text": "   ",
+            }])
+            updated = json.loads(category.read_text(encoding="utf-8"))[0]
+            self.assertNotIn("info", updated)
+
+            invalid_info_scan = with_baseline(root, {
+                "head": "1" * 40, "metadata": metadata,
+                "changes": [{
+                    "id": "invalid-info", "kind": "updated", "url": "contributor/" + "1" * 40 + "/assets/memes/new.gif",
+                    "old_record": {"file": "naiwa/animated.json", "index": 0,
+                                   "role_id": "naiwa", "entry": updated},
+                }],
+            })
+            before_invalid_info = category.read_bytes()
+            with self.assertRaisesRegex(EditorError, "数据校验失败"):
+                apply_changes(root, invalid_info_scan, [{
+                    "id": "invalid-info", "selected": True, "role_id": "naiwa", "category_id": "animated",
+                    "title": "新标题", "tags": [None], "info": {"unknownField": "不允许"},
+                }])
+            self.assertEqual(category.read_bytes(), before_invalid_info)
+
+            added_scan = with_baseline(root, {
+                "head": "f" * 40, "metadata": metadata,
+                "changes": [{"id": "added", "kind": "added", "url": "contributor/" + "f" * 40 + "/assets/memes/new.png"}],
+            })
+            apply_changes(root, added_scan, [{
+                "id": "added", "selected": True, "role_id": "naiwa", "category_id": "static",
+                "title": "新图片", "tags": [None], "info": {"description": "新增记录说明"},
+            }])
+            new_entry = json.loads((data / "naiwa" / "static.json").read_text(encoding="utf-8"))[0]
+            from scripts.migrate_ids_media import persistent_id_for_url
+            self.assertEqual(new_entry["id"], persistent_id_for_url(
+                "contributor/" + "f" * 40 + "/assets/memes/new.png", root
+            ))
+            self.assertEqual(new_entry["info"], {"description": "新增记录说明"})
 
             large_scan = with_baseline(root, {
                 "head": "d" * 40, "metadata": metadata,
@@ -230,11 +330,11 @@ class DataEditorCoreTests(unittest.TestCase):
 
             broken = with_baseline(root, {
                 "head": "c" * 40, "metadata": metadata,
-                "changes": [{"id": "1", "kind": "added", "url": "contributor/" + "b" * 40 + "/assets/memes/new.gif"}],
+                "changes": [{"id": "1", "kind": "added", "url": "contributor/" + "e" * 40 + "/assets/memes/new.gif"}],
             })
             before = category.read_bytes()
             duplicate = json.loads(before.decode("utf-8"))
-            duplicate.append({"title": "重复", "url": "contributor/" + "b" * 40 + "/assets/memes/new.gif", "tags": [0]})
+            duplicate.append({"title": "重复", "url": "contributor/" + "e" * 40 + "/assets/memes/new.gif", "tags": [0]})
             category.write_text(json.dumps(duplicate), encoding="utf-8")
             self.assertTrue(any("重复" in error for error in validate_data(root)))
             category.write_bytes(before)
@@ -523,8 +623,9 @@ class DataEditorAITests(unittest.TestCase):
 class DataEditorServerTests(unittest.TestCase):
     def test_local_browser_service_serves_tool_and_rejects_cross_origin_posts(self):
         root = Path(__file__).resolve().parents[1]
+        scans = {"scan-info": {"head": "a" * 40}}
         server = ThreadingHTTPServer(
-            ("127.0.0.1", 0), create_handler(root, {}, threading.RLock())
+            ("127.0.0.1", 0), create_handler(root, scans, threading.RLock())
         )
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -543,6 +644,18 @@ class DataEditorServerTests(unittest.TestCase):
                 self.assertEqual(response.status, 200)
             with urlopen(base + "/contribute.html") as response:
                 self.assertIn("gitDiagramContent", response.read().decode("utf-8"))
+
+            decisions = [{"id": "0", "selected": True, "info": {"caption": "浏览器传入"}}]
+            request = Request(
+                base + "/api/apply", data=json.dumps({
+                    "scan_id": "scan-info", "decisions": decisions,
+                }).encode("utf-8"), method="POST",
+                headers={"Content-Type": "application/json", "Origin": base},
+            )
+            with patch("scripts.data_editor_core.apply_changes", return_value={"written_files": []}) as apply:
+                with urlopen(request) as response:
+                    self.assertEqual(response.status, 200)
+            self.assertEqual(apply.call_args.args[2], decisions)
 
             request = Request(
                 base + "/api/apply", data=b"{}", method="POST",

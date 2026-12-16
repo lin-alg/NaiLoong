@@ -89,7 +89,9 @@
     const role = activeRole(item);
     return {
       title: Object.prototype.hasOwnProperty.call(suggestion, "title") ? suggestion.title : (old.title || ""),
-      tags: Object.prototype.hasOwnProperty.call(suggestion, "tags") ? suggestion.tags : tagsToArray(old.tags, role)
+      tags: Object.prototype.hasOwnProperty.call(suggestion, "tags") ? suggestion.tags : tagsToArray(old.tags, role),
+      infoText: Object.prototype.hasOwnProperty.call(suggestion, "info_text") ? suggestion.info_text :
+        (old.info && typeof old.info === "object" ? JSON.stringify(old.info, null, 2) : "")
     };
   }
 
@@ -180,6 +182,10 @@
           '<select data-category-id="' + esc(item.id) + '" id="category-' + esc(item.id) + '"' + (!role ? " disabled" : "") + '>' + categoryOptions(role, categoryId) + '</select></div>' +
         '<div class="field field-wide"><label for="title-' + esc(item.id) + '">标题</label><input data-title-id="' + esc(item.id) + '" id="title-' + esc(item.id) + '" type="text" value="' +
           esc(entry.title) + '" placeholder="输入表情标题"></div>' +
+        '<div class="field field-wide"><label for="info-' + esc(item.id) + '">语义信息（JSON，可留空）</label>' +
+          '<textarea data-info-id="' + esc(item.id) + '" id="info-' + esc(item.id) + '" aria-describedby="info-help-' + esc(item.id) + ' info-error-' + esc(item.id) + '" rows="5" spellcheck="false" placeholder="{&quot;aliases&quot;:[&quot;别名&quot;]}">' +
+          esc(entry.infoText) + '</textarea><span class="field-note" id="info-help-' + esc(item.id) + '">可编辑 aliases、keywords、alsoRoles、reaction、form、topic、scene、caption、description。留空会移除已有 info。</span>' +
+          '<span class="field-note is-error" data-info-error="' + esc(item.id) + '" id="info-error-' + esc(item.id) + '" hidden></span></div>' +
         '<div class="tags-editor" data-tags-for="' + esc(item.id) + '">' +
           (role ? tagOptions(role, item.id, entry.tags) : '<p class="field-note field-wide">选择角色后显示对应标签。</p>') + '</div>' +
         (state.aiSuggested.has(item.id) ? '<p class="field-note field-wide is-ai">已填入 AI 建议，请核对标题和标签。</p>' : "") +
@@ -230,7 +236,7 @@
     const incomplete = selectedItems.filter((item) => {
       const role = activeRole(item);
       const draft = state.suggestions.get(item.id) || {};
-      return !role || !activeEntry(item).title.trim() || !role.categories.some((category) => category.id === (draft.category_id || item.category_id || item.category_hint));
+      return !role || !activeEntry(item).title.trim() || Boolean(draft.info_error) || !role.categories.some((category) => category.id === (draft.category_id || item.category_id || item.category_hint));
     }).length;
     const oversized = selectedItems.filter((item) => item.size_bytes > 5 * 1024 * 1024).length;
     $("applySummary").textContent = selectedCount + " 条图片变更已勾选" + (removeCount ? "，另移除 " + removeCount + " 条记录" : "") +
@@ -245,11 +251,30 @@
       const roleSelect = document.querySelector('[data-role-id="' + item.id + '"]');
       const categorySelect = document.querySelector('[data-category-id="' + item.id + '"]');
       const titleInput = document.querySelector('[data-title-id="' + item.id + '"]');
-      if (!roleSelect || !titleInput) continue;
+      const infoInput = document.querySelector('[data-info-id="' + item.id + '"]');
+      if (!roleSelect || !titleInput || !infoInput) continue;
       let suggestion = state.suggestions.get(item.id) || {};
       suggestion.role_id = roleSelect.value || null;
       suggestion.category_id = categorySelect && categorySelect.value;
       suggestion.title = titleInput.value;
+      suggestion.info_text = infoInput.value;
+      suggestion.info_error = "";
+      if (infoInput.value.trim()) {
+        try {
+          const info = JSON.parse(infoInput.value);
+          if (!info || Array.isArray(info) || typeof info !== "object") throw new Error("必须是 JSON 对象");
+          suggestion.info = info;
+        } catch (error) {
+          suggestion.info_error = error.message;
+        }
+      } else {
+        suggestion.info = null;
+      }
+      const infoError = document.querySelector('[data-info-error="' + item.id + '"]');
+      if (infoError) {
+        infoError.hidden = !suggestion.info_error;
+        infoError.textContent = suggestion.info_error ? "JSON 无效：" + suggestion.info_error : "";
+      }
       const tags = Array.from(document.querySelectorAll('[data-tags-for="' + item.id + '"] [data-tag-index]'))
         .map((select) => select.value === "" ? null : Number(select.value));
       suggestion.tags = tags;
@@ -409,7 +434,9 @@
         category_id: suggestion.category_id || item.category_id || item.category_hint || "",
         title: suggestion.title !== undefined ? suggestion.title : ((item.entry && item.entry.title) || ""),
         tags: Array.isArray(suggestion.tags) ? suggestion.tags :
-          (Array.isArray(item.entry && item.entry.tags) ? item.entry.tags : Array(role ? Object.keys(role.tags).length : 0).fill(null))
+          (Array.isArray(item.entry && item.entry.tags) ? item.entry.tags : Array(role ? Object.keys(role.tags).length : 0).fill(null)),
+        ...(Object.prototype.hasOwnProperty.call(suggestion, "info") ? { info: suggestion.info } : {}),
+        ...(Object.prototype.hasOwnProperty.call(suggestion, "info_text") ? { info_text: suggestion.info_text } : {})
       };
     });
   }
