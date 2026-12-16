@@ -266,13 +266,8 @@ h1, h2, h3, p, dl, dd, ol, ul {
 }
 
 :focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 3px;
-}
-
-main:focus,
-[tabindex="-1"]:focus {
-  outline: none;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 ::selection {
@@ -535,8 +530,8 @@ code {
 }
 
 .search-field:focus-within {
-  border-color: var(--text);
-  box-shadow: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 12px var(--focus-ring);
 }
 
 .search-submit {
@@ -1011,9 +1006,9 @@ code {
 }
 
 .page-size-select:focus {
-  border-color: var(--text);
+  border-color: var(--accent);
   outline: none;
-  box-shadow: none;
+  box-shadow: 0 0 12px var(--focus-ring);
 }
 
 /* ---------- Masonry grid ---------- */
@@ -1110,7 +1105,7 @@ code {
 }
 
 .card-open:focus-visible {
-  outline: 2px solid var(--text);
+  outline: 2px solid var(--accent);
   outline-offset: -3px;
 }
 
@@ -2614,7 +2609,7 @@ code {
   }
 
   .mobile-nav-toggle:focus-visible {
-    outline: 2px solid var(--text);
+    outline: 2px solid var(--accent);
     outline-offset: -2px;
   }
 

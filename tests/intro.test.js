@@ -103,4 +103,18 @@ const html = fs.readFileSync("index.html", "utf8");
 assert.ok(!html.includes("intro-projectile"));
 assert.ok(!html.includes("playIntro"));
 assert.equal((html.match(/class="hero-tile /g) || []).length, 4);
+const frogTag = (html.match(/<button\b[^>]*\bid="talkToFrog"[^>]*>/) || [""])[0];
+assert.ok(frogTag, "homepage Naiwa illustration must stay in the document");
+assert.ok(!/\shidden(?:\s|=|>)/.test(frogTag), "homepage Naiwa illustration must not be hidden");
+const petToggleTag = (html.match(/<button\b[^>]*\bid="petToggle"[^>]*>/) || [""])[0];
+assert.match(petToggleTag, /aria-pressed="true"/, "pet default state must match the initial button state");
+const libraryCss = fs.readFileSync("assets/css/library.css", "utf8");
+assert.match(
+  libraryCss,
+  /:root\.home-page \.hero-inner\s*\{[^}]*grid-template-columns:\s*1\.02fr 1fr/s,
+  "desktop hero must keep its two-column composition"
+);
+const petSource = fs.readFileSync("assets/js/pet.js", "utf8");
+assert.match(petSource, /localStorage\.removeItem\("nai-pet-off"\)/, "showing the pet must clear the persisted off state");
+assert.match(petSource, /if \(stored === "1"\)/, "pet must remain visible by default");
 console.log("portal performance cues and reduced motion passed");

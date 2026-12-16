@@ -610,7 +610,7 @@
       localStorage.setItem("nai-pet-off", "1");
     } catch (err) {
     }
-    closeMenu(true);
+    closeMenu();
     if (node) node.hidden = true;
     applyTransform();
     if (frameId) {
@@ -618,11 +618,14 @@
       frameId = 0;
     }
     if (typeof config.onHide === "function") config.onHide();
+    const toggle = Array.from(document.querySelectorAll("[data-pet-toggle]")).find(node => node.getClientRects().length) ||
+      document.getElementById("mobileMenuToggle");
+    toggle?.focus({ preventScroll: true });
   }
 
   function show() {
     try {
-      localStorage.setItem("nai-pet-off", "0");
+      localStorage.removeItem("nai-pet-off");
     } catch (err) {
     }
     if (!node) return;
@@ -764,7 +767,7 @@
       stored = localStorage.getItem("nai-pet-off");
     } catch (err) {
     }
-    if (stored !== "0") {
+    if (stored === "1") {
       node.hidden = true;
       if (typeof config.onHide === "function") config.onHide();
       return;

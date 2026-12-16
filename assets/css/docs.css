@@ -193,10 +193,12 @@ body.docs-page .prose th {
 
 .prose a {
   color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: .18em;
 }
 
 .prose a:hover {
-  text-decoration: underline;
+  text-decoration-thickness: 2px;
 }
 
 .prose strong {
