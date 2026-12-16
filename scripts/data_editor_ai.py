@@ -11,15 +11,17 @@ import subprocess
 import sys
 import tempfile
 import time
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 try:
     from .data_editor_core import EditorError, git
+    from .validate_data import _loads_strict
 except ImportError:
     from data_editor_core import EditorError, git
+    from validate_data import _loads_strict
 
 
 DEFAULT_MODELS = {
@@ -35,7 +37,14 @@ FRAME_SIGNATURE_BYTES = 32 * 32 * 3
 
 
 def _find_ffmpeg() -> str:
-    executable = shutil.which("ffmpeg")
+    def trusted(candidate):
+        if not candidate:
+            return None
+        path_type = PureWindowsPath if sys.platform == "win32" else Path
+        path = path_type(candidate)
+        return candidate if path.is_absolute() else None
+
+    executable = trusted(shutil.which("ffmpeg"))
     if executable:
         return executable
     if sys.platform == "win32":
@@ -56,7 +65,7 @@ def _find_ffmpeg() -> str:
             except OSError:
                 continue
         if paths:
-            executable = shutil.which("ffmpeg", path=";".join(paths))
+            executable = trusted(shutil.which("ffmpeg", path=";".join(paths)))
             if executable:
                 return executable
     raise EditorError(
@@ -102,9 +111,12 @@ def _run_ffmpeg(source: Path, directory: Path, extract_frames: bool = True) -> t
         subprocess.run(
             [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", str(source),
              "-vf", "scale='min(768,iw)':'min(768,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1",
-             "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(mp4)],
+             "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+             "-fs", str(MAX_MEDIA_BYTES), str(mp4)],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True, timeout=90,
         )
+        if mp4.stat().st_size > MAX_MEDIA_BYTES:
+            raise EditorError("动画转换结果超过 5 MB，请缩短片段后重试。")
         if not extract_frames:
             return mp4.read_bytes(), []
         metadata = subprocess.run(
@@ -152,11 +164,17 @@ def _run_ffmpeg(source: Path, directory: Path, extract_frames: bool = True) -> t
 
 def _media_parts(root: Path, scan: dict, item: dict, provider: str) -> list[tuple[str, str, bytes]]:
     path = item["path"]
+    try:
+        blob_size = int(git(root, "cat-file", "-s", f"{scan['head']}:{path}"))
+    except ValueError:
+        blob_size = 0
+    except EditorError as exc:
+        raise EditorError(f"无法从 image 分支读取图片：{path}") from exc
+    if blob_size > MAX_MEDIA_BYTES:
+        raise EditorError(f"{path} 超过 5 MB，无法发送给视觉模型。")
     content = git(root, "show", f"{scan['head']}:{path}", binary=True)
     if not content:
         raise EditorError(f"无法从 image 分支读取图片：{path}")
-    if len(content) > MAX_MEDIA_BYTES:
-        raise EditorError(f"{path} 超过 5 MB，无法发送给视觉模型。")
     extension = Path(path).suffix.lower()
     if item.get("media_type") == "animated" or extension in {".mp4", ".webm", ".mov"}:
         with tempfile.TemporaryDirectory(prefix="nailoong-ai-") as temporary:
@@ -323,7 +341,7 @@ def _request(provider: str, api_key: str, model: str, prompt: str,
     request = Request(url, data=raw, headers={"Content-Type": "application/json", **headers}, method="POST")
     try:
         with urlopen(request, timeout=120) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+            payload = _loads_strict(response.read().decode("utf-8"))
     except HTTPError as exc:
         detail = exc.read().decode("utf-8", "replace")[:1000]
         raise EditorError(f"AI 服务返回 HTTP {exc.code}: {detail}") from exc
@@ -380,7 +398,7 @@ def _upload_google_video(api_key: str, label: str, content: bytes) -> tuple[dict
     )
     try:
         with urlopen(upload, timeout=120) as response:
-            result = json.loads(response.read().decode("utf-8"))
+            result = _loads_strict(response.read().decode("utf-8"))
     except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
         raise EditorError("Gemini 视频上传失败。") from exc
     file = result.get("file", result)
@@ -400,7 +418,7 @@ def _upload_google_video(api_key: str, label: str, content: bytes) -> tuple[dict
         try:
             status_request = Request(status_url, headers={"x-goog-api-key": api_key})
             with urlopen(status_request, timeout=30) as response:
-                status = json.loads(response.read().decode("utf-8"))
+                status = _loads_strict(response.read().decode("utf-8"))
         except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
             _delete_google_file(api_key, name)
             raise EditorError("Gemini 视频状态读取失败。") from exc
@@ -430,8 +448,8 @@ def _parse_response(text: str) -> dict:
     if text.startswith("```"):
         text = text.partition("\n")[2].rsplit("```", 1)[0].strip()
     try:
-        result = json.loads(text)
-    except json.JSONDecodeError as exc:
+        result = _loads_strict(text)
+    except (json.JSONDecodeError, ValueError) as exc:
         raise EditorError(f"AI 返回内容不是有效 JSON：{exc}") from exc
     if not isinstance(result, dict) or not isinstance(result.get("items"), list):
         raise EditorError("AI 返回 JSON 缺少 items 数组。")

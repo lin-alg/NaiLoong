@@ -522,6 +522,6 @@ git switch -c meme/next-submission upstream/main
 
 图片 404 时，检查 Fork 是否公开、用户名、40 位 SHA 和路径是否正确。可以打开完整地址核对：`https://github.com/你的用户名/NaiLoong/blob/<图片SHA>/assets/memes/meme.gif`。
 
-本地页面无法加载数据时，在仓库根目录运行 `python -m http.server 8080`，浏览器访问 <http://localhost:8080>，不要直接双击 `index.html`。
+本地页面无法加载数据时，在仓库根目录运行 `python -m http.server 8080 --bind 127.0.0.1`，浏览器访问 <http://localhost:8080>，不要直接双击 `index.html`。
 
 仍有问题时，在 PR 中贴出错误信息，请维护者协助；发出前遮住私人信息。

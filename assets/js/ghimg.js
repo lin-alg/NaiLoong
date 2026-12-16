@@ -18,7 +18,7 @@
   const assetUrls = new Map();
 
   function repoPath() {
-    const match = /^https?:\/\/github\.com\/([^/?#]+)\/([^/?#]+)/.exec(config.repo);
+    const match = /^https?:\/\/github\.com(?::443)?\/([^/?#]+)\/([^/?#]+)/.exec(config.repo);
     return match ? match[1] + "/" + match[2].replace(/\.git$/, "") : null;
   }
 
@@ -29,12 +29,12 @@
     if (match) {
       return "https://raw.githubusercontent.com/" + match[1].toLowerCase() + "/NaiLoong/" + match[2].toLowerCase() + "/" + match[3];
     }
-    match = /^https?:\/\/github\.com\/([^/?#]+)\/([^/?#]+)\/(?:blob|raw)\/([^/?#]+)\/(.+)$/.exec(clean);
+    match = /^https?:\/\/github\.com(?::443)?\/([^/?#]+)\/([^/?#]+)\/(?:blob|raw)\/([^/?#]+)\/(.+)$/i.exec(clean);
     if (match) {
       const ref = /^[0-9a-f]{40}$/i.test(match[3]) ? match[3].toLowerCase() : match[3];
       return "https://raw.githubusercontent.com/" + match[1].toLowerCase() + "/" + match[2] + "/" + ref + "/" + match[4];
     }
-    match = /^https?:\/\/raw\.githubusercontent\.com\/([^/?#]+)\/([^/?#]+)\/([^/?#]+)\/(.+)$/.exec(clean);
+    match = /^https?:\/\/raw\.githubusercontent\.com(?::443)?\/([^/?#]+)\/([^/?#]+)\/([^/?#]+)\/(.+)$/.exec(clean);
     if (match) {
       const ref = /^[0-9a-f]{40}$/i.test(match[3]) ? match[3].toLowerCase() : match[3];
       return "https://raw.githubusercontent.com/" + match[1].toLowerCase() + "/" + match[2] + "/" + ref + "/" + match[4];
@@ -54,12 +54,12 @@
       return "https://cdn.jsdelivr.net/gh/" + match[1].toLowerCase() + "/NaiLoong@" +
         match[2].toLowerCase() + "/" + match[3];
     }
-    match = /^https?:\/\/github\.com\/([^/?#]+)\/([^/?#]+)\/(?:blob|raw)\/([^/?#]+)\/(.+)$/.exec(clean);
+    match = /^https?:\/\/github\.com(?::443)?\/([^/?#]+)\/([^/?#]+)\/(?:blob|raw)\/([^/?#]+)\/(.+)$/i.exec(clean);
     if (match) {
       return "https://cdn.jsdelivr.net/gh/" + match[1].toLowerCase() + "/" + match[2] + "@" +
         match[3] + "/" + match[4];
     }
-    match = /^https?:\/\/raw\.githubusercontent\.com\/([^/?#]+)\/([^/?#]+)\/([^/?#]+)\/(.+)$/.exec(clean);
+    match = /^https?:\/\/raw\.githubusercontent\.com(?::443)?\/([^/?#]+)\/([^/?#]+)\/([^/?#]+)\/(.+)$/.exec(clean);
     if (match) {
       return "https://cdn.jsdelivr.net/gh/" + match[1].toLowerCase() + "/" + match[2] + "@" +
         match[3] + "/" + match[4];
@@ -85,11 +85,11 @@
     const clean = url.trim().split(/[?#]/)[0];
     let match = /^([A-Za-z0-9-]+)\/([0-9a-f]{40})\/(.+)$/i.exec(clean);
     if (match) return { owner: match[1], repo: "NaiLoong", commit: match[2].toLowerCase(), path: match[3] };
-    match = /^https?:\/\/github\.com\/([^/?#]+)\/([^/?#]+)\/(?:blob|raw)\/([^/?#]+)\/(.+)$/.exec(clean);
+    match = /^https?:\/\/github\.com(?::443)?\/([^/?#]+)\/([^/?#]+)\/(?:blob|raw)\/([^/?#]+)\/(.+)$/i.exec(clean);
     if (match && /^[0-9a-f]{40}$/i.test(match[3])) {
       return { owner: match[1], repo: match[2], commit: match[3].toLowerCase(), path: match[4] };
     }
-    match = /^https?:\/\/raw\.githubusercontent\.com\/([^/?#]+)\/([^/?#]+)\/([^/?#]+)\/(.+)$/.exec(clean);
+    match = /^https?:\/\/raw\.githubusercontent\.com(?::443)?\/([^/?#]+)\/([^/?#]+)\/([^/?#]+)\/(.+)$/.exec(clean);
     if (match && /^[0-9a-f]{40}$/i.test(match[3])) {
       return { owner: match[1], repo: match[2], commit: match[3].toLowerCase(), path: match[4] };
     }
@@ -119,11 +119,24 @@
     }
   }
 
+  function previewSegment(value) {
+    let decoded;
+    try {
+      decoded = decodeURIComponent(value);
+    } catch (err) {
+      decoded = value;
+    }
+    if (/[\u0000-\u001f\u007f]/.test(decoded) || decoded === "." || decoded === "..") return null;
+    return decoded.replace(/%/g, "%25").replace(/\//g, "%2F").replace(/\\/g, "%5C");
+  }
+
   function previewPath(url, roleId, categoryId, legacy) {
     const source = sourceParts(url);
     if (!source || !roleId || !categoryId) return null;
-    const parts = source.path.split("/");
-    const filename = parts.pop() || "image";
+    const rawParts = source.path.split("/");
+    const filename = previewSegment(rawParts.pop() || "image");
+    const parts = rawParts.map(previewSegment);
+    if (filename === null || parts.some((part) => part === null)) return null;
     const dot = filename.lastIndexOf(".");
     const stem = dot > 0 ? filename.slice(0, dot) : filename;
     const compact = /^([A-Za-z0-9-]+)\/([0-9a-f]{40})\//i.test(url.trim());
@@ -135,8 +148,12 @@
       owner,
       source.commit
     ].concat(parts, (legacy ? (stem || "image") : filename) + ".webp");
-    return "https://cdn.jsdelivr.net/gh/" + repoPath() + "@" + config.previewRef + "/" +
-      path.map(encodePathPart).join("/");
+    try {
+      return "https://cdn.jsdelivr.net/gh/" + repoPath() + "@" + config.previewRef + "/" +
+        path.map(encodeURIComponent).join("/");
+    } catch (err) {
+      return null;
+    }
   }
 
   function preview(url, roleId, categoryId) {

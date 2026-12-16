@@ -8,6 +8,12 @@ on:
   schedule:
     - cron: "0 18 * * *"
   workflow_dispatch:
+    inputs:
+      bootstrap:
+        description: "Create the initial hash cache only when no cache exists"
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: meme-hash-queue-${{ github.repository }}
@@ -21,6 +27,51 @@ permissions:
   pull-requests: write
 
 jobs:
+  bootstrap:
+    if: github.event_name == 'workflow_dispatch' && inputs.bootstrap
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout trusted default-branch code
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Create cache key
+        id: cache-key
+        run: echo "key=meme-hash-state-$(date -u +%Y%m%d%H%M%S)-${GITHUB_JOB}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
+      - name: Check for an existing hash cache
+        id: cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/meme-hash
+          key: ${{ steps.cache-key.outputs.key }}
+          restore-keys: |
+            meme-hash-state-
+
+      - name: Create initial hash cache
+        id: bootstrap-cache
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/meme_hash.py bootstrap-cache
+
+      - name: Save initial hash cache
+        if: steps.bootstrap-cache.outputs.created == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/meme-hash
+          key: ${{ steps.cache-key.outputs.key }}
+
   process:
     if: >-
       github.event_name == 'pull_request_target' ||
@@ -40,6 +91,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: main
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -48,7 +100,7 @@ jobs:
 
       - name: Create cache key
         id: cache-key
-        run: echo "key=meme-hash-state-$(date -u +%Y%m%d%H%M%S)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+        run: echo "key=meme-hash-state-$(date -u +%Y%m%d%H%M%S)-${GITHUB_JOB}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
 
       - name: Restore latest hash cache
         id: cache-restore
@@ -59,7 +111,7 @@ jobs:
           restore-keys: |
             meme-hash-state-
 
-      - name: Initialize hash cache
+      - name: Verify restored hash cache
         id: init-cache
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -70,25 +122,33 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/meme_hash.py "${{ github.event_name }}"
 
+      - name: Verify hash cache before saving
+        id: verify-cache
+        if: always()
+        run: python scripts/meme_hash.py verify-cache
+
       - name: Save latest hash cache
         id: cache-save
         if: >-
           always() && steps.cache-restore.outcome == 'success' &&
-          steps.init-cache.outcome == 'success'
+          steps.init-cache.outcome == 'success' && steps.verify-cache.outcome == 'success'
         uses: actions/cache/save@v4
         with:
           path: .cache/meme-hash
           key: ${{ steps.cache-key.outputs.key }}
 
       - name: Delete previous hash cache
-        if: success() && steps.cache-save.outcome == 'success'
+        if: always() && steps.cache-save.outcome == 'success'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MEME_HASH_CACHE_KEY: ${{ steps.cache-key.outputs.key }}
         run: python scripts/meme_hash.py cleanup-cache
 
   archive:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: bootstrap
+    if: >-
+      always() && !cancelled() && needs.bootstrap.result != 'failure' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     cache-mode: write
@@ -102,6 +162,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: main
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -110,7 +171,7 @@ jobs:
 
       - name: Create cache key
         id: cache-key
-        run: echo "key=meme-hash-state-$(date -u +%Y%m%d%H%M%S)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+        run: echo "key=meme-hash-state-$(date -u +%Y%m%d%H%M%S)-${GITHUB_JOB}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
 
       - name: Restore latest hash cache
         id: cache-restore
@@ -121,7 +182,7 @@ jobs:
           restore-keys: |
             meme-hash-state-
 
-      - name: Initialize hash cache
+      - name: Verify restored hash cache
         id: init-cache
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -132,18 +193,23 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/meme_hash.py "${{ github.event_name }}"
 
+      - name: Verify hash cache before saving
+        id: verify-cache
+        if: always()
+        run: python scripts/meme_hash.py verify-cache
+
       - name: Save latest hash cache
         id: cache-save
         if: >-
           always() && steps.cache-restore.outcome == 'success' &&
-          steps.init-cache.outcome == 'success'
+          steps.init-cache.outcome == 'success' && steps.verify-cache.outcome == 'success'
         uses: actions/cache/save@v4
         with:
           path: .cache/meme-hash
           key: ${{ steps.cache-key.outputs.key }}
 
       - name: Delete previous hash cache
-        if: success() && steps.cache-save.outcome == 'success'
+        if: always() && steps.cache-save.outcome == 'success'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MEME_HASH_CACHE_KEY: ${{ steps.cache-key.outputs.key }}

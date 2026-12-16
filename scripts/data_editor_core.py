@@ -17,10 +17,10 @@ except ImportError:
 
 try:
     from .data_editor import load_json, normalize_image_url
-    from .validate_data import _pairs_without_duplicates, validate_data
+    from .validate_data import _loads_strict, validate_data
 except ImportError:
     from data_editor import load_json, normalize_image_url
-    from validate_data import _pairs_without_duplicates, validate_data
+    from validate_data import _loads_strict, validate_data
 
 
 IMAGE_TYPES = {
@@ -52,6 +52,38 @@ def git(repo: Path, *args: str, binary: bool = False):
     return result.stdout if binary else result.stdout.decode("utf-8", "replace").strip()
 
 
+def safe_data_path(data_dir: Path, relative) -> Path:
+    if not isinstance(relative, str) or not relative.strip():
+        raise EditorError("数据路径必须是非空字符串")
+    posix_path = PurePosixPath(relative)
+    if posix_path.is_absolute() or ".." in posix_path.parts or "\\" in relative:
+        raise EditorError(f"数据路径越界：{relative!r}")
+    base = data_dir.resolve()
+    path = (base / Path(*posix_path.parts)).resolve()
+    try:
+        path.relative_to(base)
+    except ValueError as exc:
+        raise EditorError(f"数据路径越界：{relative!r}") from exc
+    return path
+
+
+def atomic_write(path: Path, content: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    temporary_path = Path(temporary)
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if path.exists():
+            os.chmod(temporary_path, path.stat().st_mode)
+        os.replace(temporary_path, path)
+    finally:
+        if temporary_path.exists():
+            temporary_path.unlink()
+
+
 def repository_owner(remote: str) -> str:
     remote = remote.strip()
     match = re.search(r"(?:github\.com[:/])([^/]+)/NaiLoong(?:\.git)?/?$", remote, re.IGNORECASE)
@@ -70,7 +102,14 @@ def image_path_from_url(value: str, owner: str, root: Path) -> str | None:
     parts = compact.split("/", 2)
     if len(parts) != 3 or parts[0].casefold() != owner.casefold() or not SHA1.fullmatch(parts[1]):
         return None
-    return PurePosixPath(unquote(parts[2])).as_posix()
+    # Decode each URL segment independently, then re-encode characters that
+    # could otherwise change segment identity or become path separators. This
+    # matches generate_previews._preview_segment and keeps %2F distinct from
+    # the literal percent sequence %252F.
+    return "/".join(
+        unquote(segment).replace("%", "%25").replace("/", "%2F").replace("\\", "%5C")
+        for segment in parts[2].split("/")
+    )
 
 
 def media_category(root: Path, ref: str, path: str) -> str:
@@ -104,12 +143,12 @@ def project_metadata(root: Path) -> dict:
     roles = []
     for role in manifest:
         role_id = role["id"]
-        tags_path = data_dir / role.get("tags", f"{role_id}/tags.json")
+        tags_path = safe_data_path(data_dir, role.get("tags", f"{role_id}/tags.json"))
         tags = load_json(tags_path)
         categories = []
         examples = []
         for category in role.get("subcategories", []):
-            category_path = data_dir / category["file"]
+            category_path = safe_data_path(data_dir, category["file"])
             entries = load_json(category_path)
             categories.append({
                 "id": category["id"], "name": category["name"], "file": category["file"],
@@ -136,7 +175,7 @@ def _entries_for_paths(root: Path, owner: str, paths: set[str]) -> dict[str, dic
     metadata = project_metadata(root)
     for role in metadata["roles"]:
         for category in role["categories"]:
-            file_path = root / "data" / category["file"]
+            file_path = safe_data_path(root / "data", category["file"])
             entries = load_json(file_path)
             if not isinstance(entries, list):
                 continue
@@ -286,7 +325,7 @@ def apply_changes(root: Path, scan: dict, decisions: list[dict]) -> dict:
         raise EditorError("数据文件在扫描后发生了变化。请重新扫描，避免覆盖其他修改。")
     current_bytes = {name: current_baseline[name] for name in category_files}
 
-    working = {name: json.loads(content.decode("utf-8")) for name, content in current_bytes.items()}
+    working = {name: _loads_strict(content.decode("utf-8")) for name, content in current_bytes.items()}
     changed_files = set()
     for decision in decisions:
         item = changes_by_id.get(str(decision.get("id")))
@@ -366,27 +405,24 @@ def apply_changes(root: Path, scan: dict, decisions: list[dict]) -> dict:
             changed_files.add(destination)
 
     backups = {name: current_bytes[name] for name in changed_files}
-    temporary_files = []
+    targets = {name: safe_data_path(root / "data", name) for name in changed_files}
     try:
-        for name in changed_files:
-            target = root / "data" / name
+        for name, target in targets.items():
             content = (json.dumps(working[name], ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-            with tempfile.NamedTemporaryFile(dir=target.parent, prefix=target.name + ".", suffix=".tmp", delete=False) as handle:
-                handle.write(content)
-                temporary_files.append(Path(handle.name))
-        for name, temporary in zip(changed_files, temporary_files):
-            os.replace(temporary, root / "data" / name)
+            atomic_write(target, content)
         errors = validate_data(root)
         if errors:
             raise EditorError("数据校验失败：\n" + "\n".join(errors[:15]))
-    except Exception:
+    except BaseException as exc:
+        rollback_errors = []
         for name, content in backups.items():
-            (root / "data" / name).write_bytes(content)
+            try:
+                atomic_write(targets[name], content)
+            except OSError as rollback_error:
+                rollback_errors.append(f"{name}: {rollback_error}")
+        if rollback_errors:
+            raise EditorError("写入失败且回滚不完整：" + "；".join(rollback_errors)) from exc
         raise
-    finally:
-        for temporary in temporary_files:
-            if temporary.exists():
-                temporary.unlink()
     return {"written_files": sorted(changed_files), "entry_count": sum(
         len(working[name]) for name in changed_files
     )}
@@ -410,7 +446,7 @@ def _read_decision_info(decision: dict) -> tuple[bool, dict | None]:
         if not raw.strip():
             return True, None
         try:
-            value = json.loads(raw, object_pairs_hook=_pairs_without_duplicates)
+            value = _loads_strict(raw)
         except (json.JSONDecodeError, ValueError) as exc:
             raise EditorError(f"info JSON 无效：{exc}") from exc
         if not isinstance(value, dict):

@@ -1,18 +1,47 @@
 name: Data Linter
 
 on:
-  pull_request:
+  pull_request_target:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: data-linter-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - name: Checkout code
+      - name: Checkout trusted default-branch code
         uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Checkout pull request data only
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: pr-data
+          sparse-checkout: data
+          persist-credentials: false
+
+      - name: Validate pull request data with trusted tooling
+        run: |
+          if [ -L pr-data/data ] || find pr-data/data -type l -print -quit | grep -q .; then
+            echo "Symbolic links are not allowed in data/" >&2
+            exit 1
+          fi
+          rsync -a --delete pr-data/data/ data/
+          if find data -type l -print -quit | grep -q .; then
+            echo "Symbolic links are not allowed in data/" >&2
+            exit 1
+          fi
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -22,7 +51,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20.x"
+          node-version: "24.x"
 
       - name: Test data validator
         run: python -m unittest discover -s tests -v

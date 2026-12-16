@@ -8,18 +8,20 @@ for local role, category, and tag-structure maintenance.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 from pathlib import PurePosixPath
 from urllib.parse import urlsplit
 
 try:
-    from .validate_data import _pairs_without_duplicates, _validate_url, validate_data
+    from .validate_data import _loads_strict, _validate_url, validate_data
     from .migrate_ids_media import persistent_id_for_url
 except ImportError:
-    from validate_data import _pairs_without_duplicates, _validate_url, validate_data
+    from validate_data import _loads_strict, _validate_url, validate_data
     from migrate_ids_media import persistent_id_for_url
 
 
@@ -40,14 +42,49 @@ def _load_tkinter():
 
 
 def load_json(path: Path):
-    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_pairs_without_duplicates)
+    return _loads_strict(path.read_text(encoding="utf-8"))
+
+
+def atomic_write_bytes(path: Path, content: bytes) -> None:
+    if path.is_symlink():
+        raise ValueError(f"拒绝写入符号链接：{path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    temporary_path = Path(temporary)
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if path.exists():
+            os.chmod(temporary_path, path.stat().st_mode)
+        os.replace(temporary_path, path)
+    finally:
+        if temporary_path.exists():
+            temporary_path.unlink()
 
 
 def dump_json(path: Path, value) -> None:
-    path.write_text(
-        json.dumps(value, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
+    atomic_write_bytes(
+        path,
+        (json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8"),
     )
+
+
+def safe_data_path(data_dir: Path, relative) -> Path:
+    """Resolve a manifest path without allowing it to escape data/."""
+    if not isinstance(relative, str) or not relative.strip():
+        raise ValueError("数据路径必须是非空字符串")
+    posix_path = PurePosixPath(relative)
+    if posix_path.is_absolute() or ".." in posix_path.parts or "\\" in relative:
+        raise ValueError(f"数据路径越界：{relative!r}")
+    base = data_dir.resolve()
+    path = (base / Path(*posix_path.parts)).resolve()
+    try:
+        path.relative_to(base)
+    except ValueError as exc:
+        raise ValueError(f"数据路径越界：{relative!r}") from exc
+    return path
 
 
 def tag_dimensions(tags):
@@ -284,18 +321,46 @@ class DataEditor:
             self.load_directory(Path(selected))
 
     def load_directory(self, data_dir: Path):
-        data_dir = data_dir.expanduser().resolve()
+        data_dir = data_dir.expanduser()
+        if data_dir.is_symlink():
+            messagebox.showerror("无法打开", "data 目录不能是符号链接。")
+            return
+        data_dir = data_dir.resolve()
         manifest_path = data_dir / "manifest.json"
         if not data_dir.is_dir() or not manifest_path.is_file():
             messagebox.showerror("无法打开", "所选文件夹中没有 manifest.json，请选择仓库的 data 文件夹。")
             return
         try:
+            if manifest_path.is_symlink():
+                raise ValueError("manifest.json 不能是符号链接")
             manifest = load_json(manifest_path)
         except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
             messagebox.showerror("读取失败", f"manifest.json 无法读取：\n{exc}")
             return
         if not isinstance(manifest, list):
             messagebox.showerror("数据格式错误", "manifest.json 必须是数组。")
+            return
+        try:
+            if data_dir.name != "data":
+                raise ValueError("请选择仓库中的 data 文件夹")
+            if any(path.is_symlink() for path in data_dir.rglob("*")):
+                raise ValueError("data/ 中不允许符号链接")
+            for role in manifest:
+                if not isinstance(role, dict) or not isinstance(role.get("id"), str) or not SLUG.fullmatch(role["id"]):
+                    raise ValueError("manifest 中的角色 ID 必须是小写字母、数字和连字符")
+                categories = role.get("subcategories")
+                if not isinstance(categories, list) or not categories:
+                    raise ValueError(f"角色 {role['id']} 必须至少有一个分类")
+                for category in categories:
+                    if not isinstance(category, dict):
+                        raise ValueError(f"角色 {role['id']} 的分类格式无效")
+                    safe_data_path(data_dir, category.get("file"))
+                if role.get("tags"):
+                    safe_data_path(data_dir, role["tags"])
+                if role.get("voice"):
+                    safe_data_path(data_dir, role["voice"])
+        except ValueError as exc:
+            messagebox.showerror("数据格式错误", str(exc))
             return
         self.data_dir = data_dir
         self.manifest = manifest
@@ -359,28 +424,37 @@ class DataEditor:
         return self.data_dir / "tag-translations.json"
 
     def snapshot_data_tree(self):
-        return {
-            path: path.read_bytes()
-            for path in self.data_dir.rglob("*")
-            if path.is_file()
-        }
+        snapshot = {}
+        for path in self.data_dir.rglob("*"):
+            if path.is_symlink():
+                raise ValueError(f"data/ 中不允许符号链接：{path}")
+            if path.is_file():
+                snapshot[path] = path.read_bytes()
+        return snapshot
 
     def restore_data_tree(self, snapshot):
         for path in sorted(self.data_dir.rglob("*"), reverse=True):
             if path.is_file() and path not in snapshot:
                 path.unlink()
         for path, content in snapshot.items():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(content)
+            if path.is_symlink():
+                path.unlink()
+            atomic_write_bytes(path, content)
 
     def apply_data_change(self, description, action):
-        snapshot = self.snapshot_data_tree()
+        try:
+            snapshot = self.snapshot_data_tree()
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("保存失败", f"{description}未保存：\n{exc}")
+            return False
         try:
             action()
             errors = validate_data(self.data_dir.parent)
-        except (OSError, UnicodeError, ValueError, json.JSONDecodeError) as exc:
+        except BaseException as exc:
             self.restore_data_tree(snapshot)
             self.load_directory(self.data_dir)
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
             messagebox.showerror("保存失败", f"{description}未保存：\n{exc}")
             return False
         if errors:
@@ -397,14 +471,14 @@ class DataEditor:
         for category in role.get("subcategories", []):
             if not isinstance(category, dict) or not category.get("file"):
                 continue
-            paths.append(self.data_dir / Path(*str(category["file"]).replace("\\", "/").split("/")))
+            paths.append(safe_data_path(self.data_dir, category["file"]))
         return paths
 
     def role_tags_path(self, role):
         relative = role.get("tags")
         if relative:
-            return self.data_dir / Path(*str(relative).replace("\\", "/").split("/"))
-        return self.data_dir / str(role.get("id")) / "tags.json"
+            return safe_data_path(self.data_dir, relative)
+        return safe_data_path(self.data_dir, str(role.get("id")) + "/tags.json")
 
     def manage_roles(self):
         if not self.data_dir:
@@ -490,10 +564,10 @@ class DataEditor:
 
                 def add():
                     self.manifest.append(role_value)
-                    role_dir = self.data_dir / role_id
+                    role_dir = safe_data_path(self.data_dir, role_id)
                     role_dir.mkdir(parents=True, exist_ok=True)
-                    dump_json(role_dir / f"{category_id}.json", [])
-                    dump_json(role_dir / "tags.json", {})
+                    dump_json(safe_data_path(self.data_dir, f"{role_id}/{category_id}.json"), [])
+                    dump_json(safe_data_path(self.data_dir, f"{role_id}/tags.json"), {})
                     dump_json(self.manifest_path(), self.manifest)
 
                 if self.apply_data_change("新增角色", add):
@@ -517,8 +591,8 @@ class DataEditor:
                     else:
                         target.pop(key, None)
                 if role_id != old_id:
-                    old_dir = self.data_dir / old_id
-                    new_dir = self.data_dir / role_id
+                    old_dir = safe_data_path(self.data_dir, old_id)
+                    new_dir = safe_data_path(self.data_dir, role_id)
                     if old_dir.exists():
                         old_dir.rename(new_dir)
                     for category in target.get("subcategories", []):
@@ -544,7 +618,7 @@ class DataEditor:
             return
 
         def delete():
-            role_dir = self.data_dir / str(role["id"])
+            role_dir = safe_data_path(self.data_dir, str(role["id"]))
             if role_dir.exists():
                 shutil.rmtree(role_dir)
             self.manifest.pop(index)
@@ -615,7 +689,7 @@ class DataEditor:
 
                 def add():
                     role["subcategories"].append(category_value)
-                    path = self.data_dir / role["id"] / f"{category_id}.json"
+                    path = safe_data_path(self.data_dir, f"{role['id']}/{category_id}.json")
                     path.parent.mkdir(parents=True, exist_ok=True)
                     dump_json(path, [])
                     dump_json(self.manifest_path(), self.manifest)
@@ -625,14 +699,14 @@ class DataEditor:
                     form.destroy()
             else:
                 old_file = str(role["subcategories"][index].get("file", ""))
-                old_path = self.data_dir / Path(*old_file.replace("\\", "/").split("/"))
+                old_path = safe_data_path(self.data_dir, old_file)
                 new_file = f"{role['id']}/{category_id}.json"
 
                 def edit():
                     role["subcategories"][index]["id"] = category_id
                     role["subcategories"][index]["name"] = name
                     role["subcategories"][index]["file"] = new_file
-                    new_path = self.data_dir / Path(*new_file.split("/"))
+                    new_path = safe_data_path(self.data_dir, new_file)
                     if old_path != new_path and old_path.is_file():
                         new_path.parent.mkdir(parents=True, exist_ok=True)
                         old_path.rename(new_path)
@@ -655,7 +729,7 @@ class DataEditor:
             return
 
         def delete():
-            path = self.data_dir / Path(*str(category["file"]).replace("\\", "/").split("/"))
+            path = safe_data_path(self.data_dir, category["file"])
             if path.is_file():
                 path.unlink()
             role["subcategories"].pop(index)
@@ -666,7 +740,7 @@ class DataEditor:
 
     def role_entry_files(self, role):
         return [
-            self.data_dir / Path(*str(category["file"]).replace("\\", "/").split("/"))
+            safe_data_path(self.data_dir, category["file"])
             for category in role.get("subcategories", [])
             if isinstance(category, dict) and category.get("file")
         ]
@@ -857,14 +931,14 @@ class DataEditor:
         category = self.categories.get(category_id)
         if not category:
             return None
-        return (self.data_dir / Path(*str(category["file"]).replace("\\", "/").split("/"))).resolve()
+        return safe_data_path(self.data_dir, category["file"])
 
     def tags_path(self):
         role_id = self.role_options.get(self.role_var.get(), self.role_var.get())
         role = self.roles.get(role_id, {})
         relative = role.get("tags")
         if relative:
-            return self.data_dir / Path(*str(relative).replace("\\", "/").split("/"))
+            return safe_data_path(self.data_dir, relative)
         category_path = self.category_path()
         return category_path.parent / "tags.json" if category_path else None
 
@@ -990,7 +1064,7 @@ class DataEditor:
         info_text = self.metadata_text.get("1.0", "end").strip()
         if info_text:
             try:
-                info = json.loads(info_text, object_pairs_hook=_pairs_without_duplicates)
+                info = _loads_strict(info_text)
             except (json.JSONDecodeError, ValueError) as exc:
                 messagebox.showerror("语义信息无效", f"请输入有效 JSON：\n{exc}")
                 return
@@ -1020,12 +1094,14 @@ class DataEditor:
         try:
             dump_json(self.current_file, self.entries)
             errors = validate_data(self.data_dir.parent)
-        except (OSError, UnicodeError) as exc:
-            self.current_file.write_bytes(old_bytes)
+        except BaseException as exc:
+            atomic_write_bytes(self.current_file, old_bytes)
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
             messagebox.showerror("保存失败", str(exc))
             return
         if errors:
-            self.current_file.write_bytes(old_bytes)
+            atomic_write_bytes(self.current_file, old_bytes)
             self.entries = load_json(self.current_file)
             self.refresh_tree()
             self.show_entry(self.current_index)
@@ -1045,13 +1121,15 @@ class DataEditor:
         try:
             dump_json(self.current_file, self.entries)
             errors = validate_data(self.data_dir.parent)
-        except (OSError, UnicodeError) as exc:
-            self.current_file.write_bytes(old_bytes)
+        except BaseException as exc:
+            atomic_write_bytes(self.current_file, old_bytes)
             self.entries.insert(self.current_index, deleted)
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
             messagebox.showerror("删除失败", str(exc))
             return
         if errors:
-            self.current_file.write_bytes(old_bytes)
+            atomic_write_bytes(self.current_file, old_bytes)
             self.entries.insert(self.current_index, deleted)
             self.refresh_tree()
             messagebox.showerror("数据校验失败", "删除已撤销：\n\n" + "\n".join(errors[:12]))

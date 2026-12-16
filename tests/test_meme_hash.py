@@ -1,5 +1,6 @@
 import base64
 import copy
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -30,6 +31,38 @@ from scripts.meme_hash import (
     strip_status_block,
     validate_image_payload,
 )
+
+
+class WorkflowTests(unittest.TestCase):
+    def test_bootstrap_miss_is_retryable_and_archive_waits_for_it(self):
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/meme-hash.yml").read_text(
+            encoding="utf-8"
+        )
+        bootstrap = workflow.split("  bootstrap:\n", 1)[1].split("  process:\n", 1)[0]
+        archive = workflow.split("  archive:\n", 1)[1]
+        self.assertNotIn("fail-on-cache-miss: true", bootstrap)
+        self.assertIn("id: bootstrap-cache", bootstrap)
+        self.assertIn("steps.bootstrap-cache.outputs.created == 'true'", bootstrap)
+        self.assertIn("needs: bootstrap", archive)
+        self.assertIn("always() && !cancelled()", archive)
+        self.assertIn("needs.bootstrap.result != 'failure'", archive)
+        self.assertEqual(workflow.count("${GITHUB_JOB}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"), 3)
+
+    def test_bootstrap_command_reports_whether_it_created_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "github-output"
+            with patch.object(meme_hash, "ROOT", root), patch.dict(
+                "os.environ", {"GITHUB_OUTPUT": str(output), "GITHUB_TOKEN": "test-token"}
+            ):
+                self.assertEqual(meme_hash.main(["bootstrap-cache"]), 0)
+                self.assertEqual(output.read_text(encoding="utf-8"), "created=true\n")
+                self.assertTrue((root / meme_hash.STATE_PATH).is_file())
+                self.assertEqual(meme_hash.main(["bootstrap-cache"]), 0)
+                self.assertEqual(
+                    output.read_text(encoding="utf-8"),
+                    "created=true\ncreated=false\n",
+                )
 
 
 class MemeHashTests(unittest.TestCase):
@@ -263,6 +296,63 @@ class MemeHashTests(unittest.TestCase):
         self.assertEqual(state["comments"], {})
         self.assertEqual(state["pull_requests"], {})
 
+    def test_state_normalization_rejects_truncated_and_unknown_section_sets(self):
+        for value in (
+            {"version": 1},
+            {"version": 1, "reserved": {}},
+            {"ingested": [], "comments": {}},
+            {**meme_hash.empty_state(), "unexpected": {}},
+        ):
+            with self.subTest(value=value), self.assertRaisesRegex(meme_hash.BotError, "sections"):
+                normalize_state(value)
+
+    def test_state_normalization_accepts_only_explicit_legacy_shapes(self):
+        digest = "a" * 64
+        for value in (
+            {"ingested": [digest]},
+            {"version": 1, "ingested": [digest]},
+            {"ingested": [digest], "reserved": {}, "comments": {}, "pull_requests": {}},
+        ):
+            with self.subTest(value=value):
+                state = normalize_state(value)
+                self.assertEqual(state["version"], 1)
+                self.assertEqual(state["ingested"], [digest])
+                self.assertEqual(state["reserved"], {})
+                self.assertEqual(state["comments"], {})
+                self.assertEqual(state["pull_requests"], {})
+
+    def test_state_normalization_validates_reservation_comment_and_pr_fields(self):
+        digest = "a" * 64
+        valid = meme_hash.empty_state()
+        valid["reserved"][digest] = {
+            "kind": "issue_comment", "comment_id": "31", "claim_code": None, "pr_number": 7,
+        }
+        valid["comments"]["31"] = {
+            "hashes": [digest], "status": "processing", "pr_number": 7, "claim_code": None,
+        }
+        valid["pull_requests"]["7"] = {
+            "hashes": [digest], "head_sha": "c" * 40, "issue_comment_ids": ["31"],
+            "issue_comment_id": "31", "claim_links": [], "claim_codes": [], "claim_code": None,
+        }
+        self.assertEqual(normalize_state(valid), valid)
+
+        invalid_states = []
+        invalid = copy.deepcopy(valid)
+        invalid["reserved"][digest]["pr_number"] = "7"
+        invalid_states.append(invalid)
+        invalid = copy.deepcopy(valid)
+        invalid["comments"]["31"]["status"] = "unknown"
+        invalid_states.append(invalid)
+        invalid = copy.deepcopy(valid)
+        invalid["pull_requests"]["7"]["head_sha"] = "not-a-sha"
+        invalid_states.append(invalid)
+        invalid = copy.deepcopy(valid)
+        invalid["pull_requests"]["7"]["issue_comment_ids"] = ["31", "not-an-id"]
+        invalid_states.append(invalid)
+        for value in invalid_states:
+            with self.subTest(value=value), self.assertRaises(meme_hash.BotError):
+                normalize_state(value)
+
     def test_status_block_replacement_preserves_comment_body(self):
         body = (
             "<!-- nai-meme-hash-status:start -->\n"
@@ -333,6 +423,28 @@ class MemeHashTests(unittest.TestCase):
                 meme_hash.fetch_image_bytes("https://raw.githubusercontent.com/a/b/c")
         download.assert_called_once()
         sleep.assert_not_called()
+
+    def test_attachment_download_requires_https_before_opening_url(self):
+        with patch.object(meme_hash, "urlopen") as download:
+            with self.assertRaisesRegex(meme_hash.BotError, "HTTPS"):
+                meme_hash.fetch_image_bytes(
+                    "http://github.com/user-attachments/assets/secret-token", attachment=True
+                )
+        download.assert_not_called()
+
+    def test_attachment_errors_and_logs_redact_capability_token(self):
+        token = "secret-capability-token"
+        url = f"https://github.com/user-attachments/assets/{token}"
+        self.assertNotIn(token, meme_hash.redact_url(url))
+        self.assertIn("[redacted]", meme_hash.redact_url(url))
+        with patch.object(meme_hash, "MAX_DOWNLOAD_RETRIES", 1), patch.object(
+            meme_hash, "urlopen", side_effect=meme_hash.URLError(f"failed {url}")
+        ), patch.object(meme_hash.time, "sleep"), patch("builtins.print") as log:
+            with self.assertRaises(meme_hash.BotError) as raised:
+                meme_hash.fetch_image_bytes(url, attachment=True)
+        self.assertNotIn(token, str(raised.exception))
+        self.assertNotIn(token, str(log.call_args_list))
+        self.assertIn("[redacted]", str(raised.exception))
 
 
 class DataEditorDataTests(unittest.TestCase):
@@ -497,6 +609,78 @@ class HashLifecycleTests(unittest.TestCase):
         self.assertEqual(github.state["ingested"], [digest])
         self.assertEqual(github.calls, [])
 
+    def test_merged_close_reuses_hashes_for_the_checked_head_sha(self):
+        state, digest = self.submission_state()
+        state["pull_requests"]["7"]["head_sha"] = "c" * 40
+        github = MemoryGitHub(state)
+        current = {
+            "number": 7, "merged": True,
+            "base": {"ref": "main", "sha": "b" * 40},
+            "head": {"sha": "c" * 40},
+        }
+        with patch.object(meme_hash, "pr_data_changes") as changes, patch.object(
+            meme_hash, "hash_fork_urls"
+        ) as hashing:
+            meme_hash.close_pull_request(github, current)
+        changes.assert_not_called()
+        hashing.assert_not_called()
+        self.assertEqual(github.state["ingested"], [digest])
+        self.assertNotIn("7", github.state["pull_requests"])
+
+    def test_failed_pr_status_fetch_persists_a_retryable_close(self):
+        state, _digest = self.submission_state()
+        github = MemoryGitHub(state)
+        github.get_pull_request = Mock(side_effect=meme_hash.BotError("network"))
+        with self.assertRaisesRegex(meme_hash.BotError, "network"):
+            meme_hash.close_pull_request(github, {"number": 7, "merged": False})
+        self.assertTrue(github.state["pull_requests"]["7"]["close_pending"])
+
+    def test_scheduled_retry_finishes_a_pending_close(self):
+        state, digest = self.submission_state()
+        state["pull_requests"]["7"]["close_pending"] = True
+        github = MemoryGitHub(state)
+        github.get_pull_request = Mock(return_value={"number": 7, "merged": True})
+        meme_hash.retry_pending_closes(github)
+        github.get_pull_request.assert_called_once_with(7)
+        self.assertNotIn("7", github.state["pull_requests"])
+        self.assertEqual(github.state["ingested"], [digest])
+
+    def test_scheduled_retry_keeps_claim_when_pr_was_reopened(self):
+        state, _digest = self.submission_state()
+        state["pull_requests"]["7"].update(close_pending=True, close_error="temporary")
+        github = MemoryGitHub(state)
+        expected = copy.deepcopy(github.state)
+        expected["pull_requests"]["7"].pop("close_pending")
+        expected["pull_requests"]["7"].pop("close_error")
+        github.get_pull_request = Mock(return_value={
+            "number": 7, "state": "open", "merged": False,
+        })
+        meme_hash.retry_pending_closes(github)
+        github.get_pull_request.assert_called_once_with(7)
+        self.assertEqual(github.state, expected)
+
+    def test_failed_final_head_check_persists_a_retryable_close(self):
+        state, digest = self.submission_state()
+        state["pull_requests"]["7"]["head_sha"] = "c" * 40
+        github = MemoryGitHub(state)
+        current = {
+            "number": 7, "merged": True,
+            "base": {"ref": "main", "sha": "b" * 40},
+            "head": {"sha": "d" * 40, "repo": {"full_name": "owner/NaiLoong"}},
+        }
+        with patch.object(meme_hash, "pr_data_changes", side_effect=meme_hash.BotError("network")):
+            with self.assertRaisesRegex(meme_hash.BotError, "network"):
+                meme_hash.close_pull_request(github, current)
+        self.assertTrue(github.state["pull_requests"]["7"]["close_pending"])
+        self.assertIn("7", github.state["pull_requests"])
+
+        with patch.object(meme_hash, "pr_data_changes", return_value={"urls": ["one"]}), patch.object(
+            meme_hash, "hash_fork_urls", return_value=[digest]
+        ):
+            meme_hash.close_pull_request(github, current)
+        self.assertNotIn("7", github.state["pull_requests"])
+        self.assertEqual(github.state["ingested"], [digest])
+
     def test_unmerged_issue_pr_retains_pending_issue_reservation(self):
         state, digest = self.submission_state()
         github = MemoryGitHub(state)
@@ -504,6 +688,54 @@ class HashLifecycleTests(unittest.TestCase):
         self.assertIsNone(github.state["reserved"][digest]["pr_number"])
         self.assertEqual(github.state["comments"]["31"]["status"], "unprocessed")
         self.assertEqual(meme_hash.pr_duplicate_errors([digest], github.state, set(), 8, "31"), [])
+
+    def test_close_ignores_comment_links_not_owned_by_the_pr(self):
+        state, _digest = self.submission_state()
+        state["comments"]["32"] = {
+            "hashes": [], "status": "unprocessed", "pr_number": None, "note": "leave me",
+        }
+        github = MemoryGitHub(state)
+        body = (
+            f"{meme_hash.issue_comment_url(31)}\n{meme_hash.issue_comment_url(32)}\n"
+            "https://github.com/another/project/issues/1#issuecomment-33"
+        )
+        meme_hash.close_pull_request(github, {"number": 7, "merged": False, "body": body})
+        self.assertEqual(github.state["comments"]["31"]["status"], "unprocessed")
+        self.assertEqual(
+            github.state["comments"]["32"],
+            {"hashes": [], "status": "unprocessed", "pr_number": None, "note": "leave me"},
+        )
+        self.assertFalse(any(call[:2] == ("edit", "32") for call in github.calls))
+
+    def test_close_uses_body_link_when_state_confirms_pr_ownership(self):
+        state, digest = self.submission_state()
+        state["pull_requests"].clear()
+        github = MemoryGitHub(state)
+        meme_hash.close_pull_request(github, {
+            "number": 7, "merged": False, "body": meme_hash.issue_comment_url(31),
+        })
+        self.assertIsNone(github.state["reserved"][digest]["pr_number"])
+        self.assertEqual(github.state["comments"]["31"]["status"], "unprocessed")
+
+    def test_close_filters_cached_comment_ids_owned_by_another_pr(self):
+        state, digest_a = self.submission_state()
+        digest_b = "b" * 64
+        state["comments"]["32"] = {
+            "hashes": [digest_b], "status": "processing", "pr_number": 8,
+        }
+        state["reserved"][digest_b] = {
+            "kind": "issue_comment", "comment_id": "32", "pr_number": 8,
+        }
+        state["pull_requests"]["7"]["issue_comment_ids"] = ["31", "32"]
+        github = MemoryGitHub(state)
+        other_comment = copy.deepcopy(github.state["comments"]["32"])
+        other_reservation = copy.deepcopy(github.state["reserved"][digest_b])
+        meme_hash.close_pull_request(github, {"number": 7, "merged": False})
+        self.assertEqual(github.state["comments"]["31"]["status"], "unprocessed")
+        self.assertIsNone(github.state["reserved"][digest_a]["pr_number"])
+        self.assertEqual(github.state["comments"]["32"], other_comment)
+        self.assertEqual(github.state["reserved"][digest_b], other_reservation)
+        self.assertFalse(any(call[:2] == ("edit", "32") for call in github.calls))
 
     def test_deleted_unclaimed_comment_releases_hash_reservation(self):
         state, digest = self.submission_state()
@@ -955,8 +1187,15 @@ class HashRevisionTests(unittest.TestCase):
                 "kind": "issue_comment", "comment_id": "31", "pr_number": None,
             }
         body = f"投稿说明\n![one]({self.url_a})"
+        remaining = [{"hash": self.digest_a, "markdown": f"![one]({self.url_a})"}]
         if two_images:
-            body += f'\n<img width="120" src="{self.url_b}">\n尾部说明'
+            html_image = f'<img width="120" src="{self.url_b}">'
+            body += f"\n{html_image}\n尾部说明"
+            remaining.append({"hash": self.digest_b, "markdown": html_image})
+        state["comments"]["31"]["remaining_images"] = remaining
+        state["comments"]["31"]["content_fingerprint"] = meme_hash.sha256_bytes(
+            meme_hash.strip_status_block(body).encode("utf-8")
+        )
         return MemoryGitHub(state, body)
 
     def process(self, github, hashes, number=7, body="", removed_hashes=None):
@@ -1167,6 +1406,59 @@ class HashRevisionTests(unittest.TestCase):
         self.assertIn(f"[one]({self.url_a})", github.comment["body"])
         self.assertEqual(github.state["comments"]["31"]["status"], "unprocessed")
         self.assertIsNone(github.state["reserved"][self.digest_b]["pr_number"])
+
+    def test_merged_pr_missing_takeover_image_restores_comment_and_reservation(self):
+        github = self.pending_comment()
+        self.process(github, [self.digest_a])
+        current = {
+            "number": 7, "merged": True,
+            "base": {"ref": "main", "sha": "b" * 40},
+            "head": {"sha": "d" * 40, "repo": {"full_name": "owner/NaiLoong"}},
+        }
+        with patch.object(meme_hash, "pr_data_changes", return_value={"urls": []}), patch.object(
+            meme_hash, "hash_fork_urls", return_value=[]
+        ):
+            meme_hash.close_pull_request(github, current)
+        self.assertEqual(github.state["ingested"], [])
+        self.assertNotIn("7", github.state["pull_requests"])
+        self.assertCountEqual(
+            meme_hash.parse_issue_image_urls(github.comment["body"]), [self.url_a, self.url_b]
+        )
+        self.assertIsNone(github.state["reserved"][self.digest_a]["pr_number"])
+        self.assertEqual(github.state["comments"]["31"]["status"], "unprocessed")
+
+    def test_merged_pr_missing_direct_claim_image_keeps_comment_retryable(self):
+        state = meme_hash.empty_state()
+        hashes = [self.digest_a, self.digest_b]
+        markdown = [f"![one]({self.url_a})", f"![two]({self.url_b})"]
+        state["comments"]["31"] = {
+            "hashes": hashes, "remaining_images": [
+                {"hash": digest, "markdown": syntax} for digest, syntax in zip(hashes, markdown)
+            ],
+            "status": "processing", "pr_number": 7,
+        }
+        state["pull_requests"]["7"] = {
+            "hashes": hashes, "head_sha": "c" * 40, "issue_comment_ids": ["31"],
+        }
+        for digest in hashes:
+            state["reserved"][digest] = {"kind": "issue_comment", "comment_id": "31", "pr_number": 7}
+        github = MemoryGitHub(state, "\n".join(markdown))
+        current = {
+            "number": 7, "merged": True,
+            "base": {"ref": "main", "sha": "b" * 40},
+            "head": {"sha": "d" * 40, "repo": {"full_name": "owner/NaiLoong"}},
+        }
+        with patch.object(meme_hash, "pr_data_changes", return_value={"urls": ["one"]}), patch.object(
+            meme_hash, "hash_fork_urls", return_value=[self.digest_a]
+        ):
+            meme_hash.close_pull_request(github, current)
+        self.assertEqual(github.state["ingested"], [self.digest_a])
+        self.assertNotIn("7", github.state["pull_requests"])
+        self.assertEqual(github.state["comments"]["31"]["hashes"], [self.digest_b])
+        self.assertEqual(github.state["comments"]["31"]["status"], "unprocessed")
+        self.assertIsNone(github.state["reserved"][self.digest_b]["pr_number"])
+        self.assertEqual(meme_hash.parse_issue_image_urls(github.comment["body"]), [self.url_b])
+        self.assertIn(f"[one]({self.url_a})", github.comment["body"])
 
     def test_full_takeover_merge_folds_comment_and_close_retry_is_idempotent(self):
         github = self.pending_comment()

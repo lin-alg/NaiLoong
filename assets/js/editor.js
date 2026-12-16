@@ -2,17 +2,32 @@
   "use strict";
 
   const state = { scan: null, roles: [], items: [], suggestions: new Map(), aiSuggested: new Set(), busy: false, dirty: false };
+  const tokenMeta = document.querySelector('meta[name="nai-editor-token"]');
+  let sessionToken = tokenMeta ? tokenMeta.content : "";
+  try {
+    if (!sessionToken) sessionToken = sessionStorage.getItem("nai-editor-token") || "";
+    if (tokenMeta) sessionStorage.setItem("nai-editor-token", sessionToken);
+  } catch (err) {
+  }
+  if (sessionToken && location.search) {
+    const clean = new URL(location.href);
+    clean.search = "";
+    history.replaceState(null, "", clean.pathname + clean.hash);
+  }
   const $ = (id) => document.getElementById(id);
   const esc = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (char) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[char]);
+  const shellQuote = (value) => "'" + String(value == null ? "" : value).replace(/'/g, "'\\''") + "'";
   const typeLabels = { added: "新增", updated: "更新", deleted: "已删除" };
   const modelDefaults = { openai: "gpt-6-astra", anthropic: "claude-sonnet-5-5", google: "gemini-2.5-flash" };
 
   async function api(path, body) {
+    const headers = body ? { "Content-Type": "application/json" } : {};
+    if (sessionToken) headers["X-NaiLoong-Editor-Token"] = sessionToken;
     const response = await fetch(path, {
       method: body ? "POST" : "GET",
-      headers: body ? { "Content-Type": "application/json" } : {},
+      headers,
       body: body ? JSON.stringify(body) : undefined,
       cache: "no-store"
     });
@@ -157,8 +172,8 @@
         '</div><div><strong>删除后</strong><span>image 分支上已不存在此文件</span></div></div>' +
         '<div class="delete-warning"><p>这张图片在本次提交中被删除。若是误删，请先回到 image 分支恢复文件，再重新扫描。</p>' +
         '<p>先停止编辑器并运行 <code>git switch image</code>，然后：<br><code>git pull --ff-only origin image</code><br>' +
-        '<code>git restore --source=' + esc(item.restore_ref || (state.scan && state.scan.base)) + ' -- &quot;' + esc(item.path) +
-        '&quot;</code><br><code>git add &quot;' + esc(item.path) + '&quot;</code><br>' +
+        '<code>git restore --source=' + esc(shellQuote(item.restore_ref || (state.scan && state.scan.base))) + ' -- ' + esc(shellQuote(item.path)) +
+        '</code><br><code>git add ' + esc(shellQuote(item.path)) + '</code><br>' +
         '<code>git commit -m &quot;fix: 恢复误删图片&quot;</code> 和 <code>git push</code>。完成后切回投稿工作分支并更新本地 image。' +
         '也可打开 <a href="https://github.com/' + esc(state.scan.owner) + '/NaiLoong/blob/' +
         esc(item.restore_ref || state.scan.base) + '/' + encodeURIComponent(item.path).replace(/%2F/g, "/") +
@@ -395,6 +410,7 @@
         if (item.kind === "updated") tags = previous.tags || tagsToArray(item.entry && item.entry.tags, role);
         const category = categoryForMedia(role, item.media_type);
         state.suggestions.set(item.id, {
+          ...previous,
           title: suggestion.title || previous.title || (item.entry && item.entry.title) || "",
           role_id: suggestedRole,
           category_id: role && role.id === previous.role_id && previous.category_id ? previous.category_id : (item.kind === "updated" ? item.category_id : (category ? category.id : "")),
@@ -469,7 +485,6 @@
       $("emptyReview").hidden = true;
       $("applySuccess").hidden = false;
       $("writtenFiles").textContent = result.result.written_files.join("、") || "所选删除记录已处理。";
-      const shellQuote = (value) => "'" + value.replace(/'/g, "'\\''") + "'";
       $("nextCommands").textContent = "git status\ngit add -- " + result.result.written_files.map((file) => shellQuote("data/" + file)).join(" ") +
         '\ngit diff --staged\ngit commit -m "feat: 添加表情记录"\ngit push -u origin ' + shellQuote(state.scan.work_branch);
       $("applySuccess").scrollIntoView({ behavior: "smooth", block: "center" });

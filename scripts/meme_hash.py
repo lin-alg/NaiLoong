@@ -13,6 +13,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import time
 from collections import Counter
 from html.parser import HTMLParser
@@ -22,9 +23,9 @@ from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 try:
-    from .validate_data import _pairs_without_duplicates, _validate_url
+    from .validate_data import _loads_strict, _validate_url
 except ImportError:
-    from validate_data import _pairs_without_duplicates, _validate_url
+    from validate_data import _loads_strict, _validate_url
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -103,20 +104,151 @@ def empty_state():
 
 
 def normalize_state(value):
-    state = value if isinstance(value, dict) else empty_state()
+    if not isinstance(value, dict) or not value:
+        raise BotError("hash state must be a non-empty JSON object")
+
+    state_keys = {"version", "ingested", "reserved", "comments", "pull_requests"}
+    legacy_key_sets = {
+        frozenset({"ingested"}),
+        frozenset({"version", "ingested"}),
+        frozenset({"ingested", "reserved", "comments", "pull_requests"}),
+    }
+    keys = frozenset(value)
+    if keys != state_keys and keys not in legacy_key_sets:
+        raise BotError("hash state has missing or unknown state sections")
+    if "version" in value and (type(value.get("version")) is not int or value.get("version") != 1):
+        raise BotError(f"unsupported hash state version: {value.get('version')!r}")
+
+    state = copy.deepcopy(value)
     state.setdefault("version", 1)
-    state.setdefault("ingested", [])
     state.setdefault("reserved", {})
     state.setdefault("comments", {})
     state.setdefault("pull_requests", {})
-    if not isinstance(state["ingested"], list):
-        state["ingested"] = []
+    if (not isinstance(state["ingested"], list)
+            or any(not isinstance(item, str) or not HASH_PATTERN.fullmatch(item) for item in state["ingested"])):
+        raise BotError("hash state ingested must be a list of SHA-256 digests")
+
+    id_pattern = re.compile(r"^[1-9][0-9]*$")
+    sha_pattern = re.compile(r"^[0-9a-f]{40}$")
+
+    def hash_list(items):
+        return isinstance(items, list) and all(
+            isinstance(item, str) and HASH_PATTERN.fullmatch(item) for item in items
+        )
+
+    def image_list(items):
+        return isinstance(items, list) and all(
+            isinstance(item, dict) and isinstance(item.get("hash"), str)
+            and HASH_PATTERN.fullmatch(item["hash"]) and isinstance(item.get("markdown"), str)
+            for item in items
+        )
+
+    def comment_id(value):
+        return ((type(value) is int and value > 0)
+                or (isinstance(value, str) and bool(id_pattern.fullmatch(value))))
+
+    def optional_comment_id(value):
+        return value is None or comment_id(value)
+
+    def optional_pr_number(value):
+        return value is None or (type(value) is int and value > 0)
+
+    def optional_claim_code(value):
+        return value is None or (isinstance(value, str) and bool(CLAIM_PATTERN.fullmatch(value)))
+
     if not isinstance(state["reserved"], dict):
-        state["reserved"] = {}
-    if not isinstance(state["comments"], dict):
-        state["comments"] = {}
-    if not isinstance(state["pull_requests"], dict):
-        state["pull_requests"] = {}
+        raise BotError("hash state reserved must be an object")
+    for digest, reservation in state["reserved"].items():
+        if not isinstance(digest, str) or not HASH_PATTERN.fullmatch(digest) or not isinstance(reservation, dict):
+            raise BotError("hash state contains an invalid reservation")
+        if reservation.get("kind") not in {"issue_comment", "pull_request"}:
+            raise BotError(f"hash state reservation {digest} has an invalid kind")
+        if "comment_id" not in reservation or "pr_number" not in reservation:
+            raise BotError(f"hash state reservation {digest} is missing ownership fields")
+        if not optional_comment_id(reservation["comment_id"]) or not optional_pr_number(reservation["pr_number"]):
+            raise BotError(f"hash state reservation {digest} has invalid ownership fields")
+        if not optional_claim_code(reservation.get("claim_code")):
+            raise BotError(f"hash state reservation {digest} has an invalid claim_code")
+        if reservation["kind"] == "issue_comment" and reservation["comment_id"] is None:
+            raise BotError(f"hash state reservation {digest} has no issue comment")
+        if reservation["kind"] == "pull_request" and (
+                reservation["pr_number"] is None or reservation["comment_id"] is not None):
+            raise BotError(f"hash state reservation {digest} has invalid pull request ownership")
+
+    for field in ("comments", "pull_requests"):
+        if not isinstance(state[field], dict):
+            raise BotError(f"hash state {field} must be an object")
+        for key, record in state[field].items():
+            if not isinstance(key, str) or not id_pattern.fullmatch(key) or not isinstance(record, dict):
+                raise BotError(f"hash state {field} contains an invalid record")
+            for hash_field in ("hashes", "returned_hashes"):
+                if hash_field in record and not hash_list(record[hash_field]):
+                    raise BotError(f"hash state {field} record {key} has invalid {hash_field}")
+            if "remaining_images" in record and not image_list(record["remaining_images"]):
+                raise BotError(f"hash state {field} record {key} has invalid remaining_images")
+            if "takeovers" in record:
+                if not isinstance(record["takeovers"], list):
+                    raise BotError(f"hash state {field} record {key} has invalid takeovers")
+                for transfer in record["takeovers"]:
+                    if (not isinstance(transfer, dict)
+                            or transfer.get("phase") not in {"processing", "released", "ingested"}
+                            or type(transfer.get("pr_number")) is not int
+                            or transfer["pr_number"] <= 0
+                            or not image_list(transfer.get("images"))):
+                        raise BotError(f"hash state {field} record {key} has an invalid takeover")
+                    if "pending" in transfer and type(transfer["pending"]) is not bool:
+                        raise BotError(f"hash state {field} record {key} has an invalid takeover pending flag")
+                    if "deleted" in transfer and type(transfer["deleted"]) is not bool:
+                        raise BotError(f"hash state {field} record {key} has an invalid takeover deleted flag")
+
+            if field == "comments":
+                if record.get("status") not in {
+                        "unprocessed", "processing", "ingested", "oversize", "duplicate", "transferred"}:
+                    raise BotError(f"hash state comments record {key} has an invalid status")
+                if "pr_number" in record and not optional_pr_number(record["pr_number"]):
+                    raise BotError(f"hash state comments record {key} has an invalid pr_number")
+                if "claim_code" in record and not optional_claim_code(record["claim_code"]):
+                    raise BotError(f"hash state comments record {key} has an invalid claim_code")
+                if "content_fingerprint" in record and (
+                        not isinstance(record["content_fingerprint"], str)
+                        or not HASH_PATTERN.fullmatch(record["content_fingerprint"])):
+                    raise BotError(f"hash state comments record {key} has an invalid content_fingerprint")
+                for flag in ("deleted", "comment_update_pending"):
+                    if flag in record and type(record[flag]) is not bool:
+                        raise BotError(f"hash state comments record {key} has an invalid {flag} flag")
+                if "links_to_archive" in record and (
+                        not isinstance(record["links_to_archive"], list)
+                        or any(not isinstance(item, str) for item in record["links_to_archive"])):
+                    raise BotError(f"hash state comments record {key} has invalid links_to_archive")
+                if "note" in record and record["note"] is not None and not isinstance(record["note"], str):
+                    raise BotError(f"hash state comments record {key} has an invalid note")
+            else:
+                if "hashes" not in record or not hash_list(record["hashes"]):
+                    raise BotError(f"hash state pull_requests record {key} has invalid hashes")
+                if "head_sha" in record and record["head_sha"] is not None and (
+                        not isinstance(record["head_sha"], str) or not sha_pattern.fullmatch(record["head_sha"])):
+                    raise BotError(f"hash state pull_requests record {key} has an invalid head_sha")
+                if "issue_comment_ids" in record and (
+                        not isinstance(record["issue_comment_ids"], list)
+                        or any(item is not None and not comment_id(item) for item in record["issue_comment_ids"])):
+                    raise BotError(f"hash state pull_requests record {key} has invalid issue_comment_ids")
+                if "issue_comment_id" in record and not optional_comment_id(record["issue_comment_id"]):
+                    raise BotError(f"hash state pull_requests record {key} has an invalid issue_comment_id")
+                if "claim_links" in record and (
+                        not isinstance(record["claim_links"], list)
+                        or any(not isinstance(item, str) for item in record["claim_links"])):
+                    raise BotError(f"hash state pull_requests record {key} has invalid claim_links")
+                if "claim_codes" in record and (
+                        not isinstance(record["claim_codes"], list)
+                        or any(not isinstance(item, str) or not CLAIM_PATTERN.fullmatch(item)
+                               for item in record["claim_codes"])):
+                    raise BotError(f"hash state pull_requests record {key} has invalid claim_codes")
+                if "claim_code" in record and not optional_claim_code(record["claim_code"]):
+                    raise BotError(f"hash state pull_requests record {key} has an invalid claim_code")
+                if "close_pending" in record and type(record["close_pending"]) is not bool:
+                    raise BotError(f"hash state pull_requests record {key} has an invalid close_pending flag")
+                if "close_error" in record and not isinstance(record["close_error"], str):
+                    raise BotError(f"hash state pull_requests record {key} has an invalid close_error")
     return state
 
 
@@ -134,6 +266,21 @@ def parse_hash_file(text: str) -> set[str]:
 
 def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    temporary_path = Path(temporary)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary_path, path)
+    finally:
+        if temporary_path.exists():
+            temporary_path.unlink()
 
 
 def find_duplicates(hashes, known_hashes):
@@ -162,6 +309,24 @@ class _ArchivedImageParser(HTMLParser):
             self.url = dict(attrs).get("src")
 
 
+class _IssueImageParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.urls = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() == "img":
+            url = dict(attrs).get("src")
+            if url:
+                self.urls.append(url)
+
+
+def parse_rendered_issue_image_urls(body_html: str) -> list[str]:
+    parser = _IssueImageParser()
+    parser.feed(body_html or "")
+    return parser.urls
+
+
 def archive_comment_images(body: str) -> str:
     body = MARKDOWN_IMAGE_PATTERN.sub(lambda match: match.group(0)[1:], body)
     body = re.sub(r"(?<!\\)!\[((?:\\.|[^\]\\])*)\]", r"[\1]", body)
@@ -182,8 +347,6 @@ def is_supported_image(data: bytes, content_type: str) -> bool:
         return data[8:12] == b"WEBP"
     if any(data.startswith(signature) for signature in IMAGE_SIGNATURES if signature != b"RIFF"):
         return True
-    if content_type.split(";", 1)[0].strip().lower() == "image/svg+xml":
-        return b"<svg" in data[:8192].lower()
     return False
 
 
@@ -274,7 +437,7 @@ class GitHub:
         except HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")
             raise GitHubAPIError(exc.code, f"GitHub API {method} {path}: {detail}") from exc
-        except URLError as exc:
+        except (URLError, TimeoutError, OSError, http.client.HTTPException) as exc:
             raise BotError(f"GitHub API request failed: {exc}") from exc
         if not data:
             return {}
@@ -342,11 +505,11 @@ class GitHub:
     def load_state(self):
         state_path = ROOT / STATE_PATH
         if not state_path.is_file():
-            return empty_state(), None
+            raise BotError("hash cache state is missing")
         try:
-            return normalize_state(json.loads(state_path.read_text(encoding="utf-8"))), None
-        except (OSError, json.JSONDecodeError) as exc:
-            raise BotError(f"{STATE_PATH} is invalid JSON") from exc
+            return normalize_state(_loads_strict(state_path.read_text(encoding="utf-8"))), None
+        except (OSError, UnicodeError, ValueError) as exc:
+            raise BotError(f"{STATE_PATH} is invalid JSON or state data") from exc
 
     def mutate_state(self, mutator):
         current, _ = self.load_state()
@@ -355,9 +518,9 @@ class GitHub:
         if updated != current:
             state_path = ROOT / STATE_PATH
             state_path.parent.mkdir(parents=True, exist_ok=True)
-            state_path.write_text(
-                json.dumps(updated, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
-                encoding="utf-8",
+            atomic_write_text(
+                state_path,
+                json.dumps(updated, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n",
             )
         return outcome
 
@@ -396,18 +559,24 @@ class GitHub:
     def get_issue_comments(self, issue_number):
         return self.paginated(f"/repos/{self.repository}/issues/{issue_number}/comments")
 
+    def get_pull_request(self, number):
+        return self.request("GET", f"/repos/{self.repository}/pulls/{number}")
+
     def get_pr_files(self, number, expected_head_sha=None):
         endpoint = f"/repos/{self.repository}/pulls/{number}"
 
         def check_head():
-            if expected_head_sha:
-                current = self.request("GET", endpoint)
-                if (current.get("head") or {}).get("sha") != expected_head_sha:
-                    raise BotError(f"PR #{number} changed while checking; retry the latest PR event")
+            current = self.request("GET", endpoint)
+            if expected_head_sha and (current.get("head") or {}).get("sha") != expected_head_sha:
+                raise BotError(f"PR #{number} changed while checking; retry the latest PR event")
+            return current
 
         check_head()
         files = self.paginated(endpoint + "/files")
-        check_head()
+        current = check_head()
+        changed_files = current.get("changed_files")
+        if isinstance(changed_files, int) and len(files) < changed_files:
+            raise BotError(f"PR #{number} changed {changed_files} files, but GitHub only returned {len(files)}")
         return files
 
     def paginated(self, path):
@@ -436,10 +605,7 @@ class GitHub:
         if item.get("encoding") != "base64":
             raise BotError(f"Could not read PR file as base64: {path}")
         try:
-            parsed = json.loads(
-                base64.b64decode(item.get("content", "")),
-                object_pairs_hook=_pairs_without_duplicates,
-            )
+            parsed = _loads_strict(base64.b64decode(item.get("content", "")).decode("utf-8"))
         except (ValueError, json.JSONDecodeError) as exc:
             raise BotError(f"PR file is invalid JSON: {path}") from exc
         if not isinstance(parsed, list) or any(not isinstance(entry, dict) for entry in parsed):
@@ -453,7 +619,7 @@ class GitHub:
         if item.get("encoding") != "base64":
             raise BotError(f"Could not read PR file blob as base64: {blob_sha}")
         try:
-            parsed = json.loads(base64.b64decode(item.get("content", "")))
+            parsed = _loads_strict(base64.b64decode(item.get("content", "")).decode("utf-8"))
         except (ValueError, json.JSONDecodeError) as exc:
             raise BotError(f"PR file blob is invalid JSON: {blob_sha}") from exc
         if not isinstance(parsed, list):
@@ -483,7 +649,9 @@ class GitHub:
 
     def find_marked_comment(self, issue_number, marker):
         for comment in self.get_issue_comments(issue_number):
-            if marker in (comment.get("body") or ""):
+            body = comment.get("body") or ""
+            user = comment.get("user")
+            if (not user or user.get("type") == "Bot") and body.startswith(marker):
                 return comment
         return None
 
@@ -500,7 +668,7 @@ class GitHub:
             return self.edit_issue_comment(existing["id"], full_body)
         return self.issue_comment(issue_number, full_body)
 
-    def minimize_comment(self, node_id, classifier="SPAM"):
+    def minimize_comment(self, node_id, classifier="RESOLVED"):
         query = (
             "mutation($id: ID!) { minimizeComment(input: {subjectId: $id, "
             f"classifier: {classifier}" + "}) { minimizedComment { isMinimized } } }"
@@ -517,9 +685,28 @@ class GitHub:
         return self.upsert_marked_comment(number, marker, body, comment_id)
 
 
+def redact_url(url: str) -> str:
+    try:
+        parsed = urlsplit(url)
+        host = parsed.hostname or ""
+        port = parsed.port
+    except (TypeError, ValueError):
+        return "[invalid image URL]"
+    if port:
+        host += f":{port}"
+    path = parsed.path or ""
+    parts = path.split("/")
+    if any(part.lower() == "user-attachments" for part in parts):
+        index = next(index for index, part in enumerate(parts) if part.lower() == "user-attachments")
+        path = "/".join(parts[:index + 1]) + "/[redacted]"
+    return f"{parsed.scheme}://{host}{path}" if parsed.scheme else host + path
+
+
 def fetch_image_bytes(url: str, attachment=False) -> bytes:
     parsed = urlsplit(url)
     host = (parsed.hostname or "").lower()
+    if parsed.scheme.lower() != "https":
+        raise BotError("Image URLs must use HTTPS")
     if attachment:
         if host not in ATTACHMENT_HOSTS:
             raise BotError(f"Unsupported issue image host: {host or '(missing)'}")
@@ -552,14 +739,15 @@ def fetch_image_bytes(url: str, attachment=False) -> bytes:
             raise
         except (HTTPError, URLError, TimeoutError, OSError, http.client.HTTPException) as exc:
             retryable = not isinstance(exc, HTTPError) or exc.code in {408, 425, 429} or exc.code >= 500
+            detail = f"HTTP {exc.code}" if isinstance(exc, HTTPError) else type(exc).__name__
             if not retryable or attempt == max_attempts:
-                raise BotError(f"Could not download image from {url}: {exc}") from exc
+                raise BotError(f"Could not download image from {redact_url(url)}: {detail}") from exc
             print(
                 f"::warning::Image download from {host} failed (attempt {attempt}/"
-                f"{max_attempts}); retrying ({attempt}/{MAX_DOWNLOAD_RETRIES}): {exc}"
+                f"{max_attempts}); retrying ({attempt}/{MAX_DOWNLOAD_RETRIES}): {detail}"
             )
             time.sleep(DOWNLOAD_RETRY_BASE_SECONDS * (2 ** (attempt - 1)))
-    raise BotError(f"Could not download image from {url}")
+    raise BotError(f"Could not download image from {redact_url(url)}")
 
 
 def hash_attachment_urls(urls):
@@ -631,6 +819,8 @@ def pr_data_changes(github: GitHub, pull_request):
     if not head_sha:
         raise BotError("The PR head commit SHA is unavailable")
     files = github.get_pr_files(number, expected_head_sha=head_sha)
+    if any(item.get("filename") == "hash.txt" or item.get("previous_filename") == "hash.txt" for item in files):
+        raise BotError("hash.txt is maintained by the trusted archive workflow and cannot be changed in a PR")
     changes = {"files": files, "urls": [], "removed_urls": [], "categories": [], "head_sha": head_sha}
     if not any(item.get("filename", "").startswith("data/") and
                item.get("filename", "").endswith(".json") for item in files):
@@ -800,6 +990,7 @@ def reset_issue_comment_after_pr(state, comment_id):
         return
     record["status"] = "unprocessed"
     record["pr_number"] = None
+    record["comment_update_pending"] = True
     if record.get("returned_hashes"):
         record["hashes"] = sorted(set(record.get("hashes", [])) | set(record.pop("returned_hashes")))
     if record.get("takeovers"):
@@ -848,7 +1039,7 @@ def handle_issue_comment(github: GitHub, event):
     full_comment = github.get_issue_comment(comment["id"])
     comment_body = full_comment.get("body", comment.get("body", ""))
     html_body = full_comment.get("body_html") or ""
-    urls = parse_issue_image_urls(html_body or comment_body)
+    urls = parse_rendered_issue_image_urls(html_body) if html_body else parse_issue_image_urls(comment_body)
     initial_state, _ = github.load_state()
     previous = initial_state["comments"].get(str(comment["id"]), {})
     if previous.get("status") == "transferred":
@@ -858,6 +1049,8 @@ def handle_issue_comment(github: GitHub, event):
         issue_comment_reply(github, comment["id"], initial_state, "ingested")
         return
     if previous.get("status") == "processing":
+        if event.get("action") == "edited":
+            raise BotError(f"Issue comment {comment['id']} was edited while a PR was processing it; manual review required")
         print(f"Issue comment {comment['id']} is already claimed or ingested; leaving its status unchanged.")
         return
     if not urls:
@@ -957,6 +1150,7 @@ def handle_issue_comment(github: GitHub, event):
             "claim_code": code,
             "status": "unprocessed",
             "pr_number": None,
+            "content_fingerprint": sha256_bytes(strip_status_block(comment_body).encode("utf-8")),
         }
         matches = list(IMAGE_LINK_PATTERN.finditer(comment_body))
         if len(matches) == len(hashes):
@@ -984,7 +1178,7 @@ def handle_issue_comment(github: GitHub, event):
             "这条评论中的图片与已入库或已认领的图片重复，机器人已折叠原评论。"
             "请移除重复图片后编辑评论或重新投稿。",
         )
-        github.minimize_comment(comment["node_id"])
+        github.minimize_comment(comment["node_id"], classifier="RESOLVED")
 
 
 def _current_state(github):
@@ -1022,6 +1216,26 @@ def pull_request_comment_ids(record):
         return [str(comment_id) for comment_id in ids if comment_id is not None]
     old_id = record.get("issue_comment_id")
     return [str(old_id)] if old_id is not None else []
+
+
+def comment_is_owned_by_pr(state, comment_id, number):
+    """Return whether current cache ownership links a comment to this PR."""
+    comment = state["comments"].get(str(comment_id))
+    if not comment:
+        return False
+    comment_pr = comment.get("pr_number")
+    if comment_pr is not None:
+        return comment_pr == number
+    if any(
+        transfer.get("phase") == "processing" and transfer.get("pr_number") == number
+        for transfer in comment.get("takeovers", [])
+    ):
+        return True
+    return any(
+        reservation.get("comment_id") == str(comment_id)
+        and reservation.get("pr_number") == number
+        for reservation in state["reserved"].values()
+    )
 
 
 def pr_duplicate_errors(hashes, state, main_hashes, number, allowed_comment_ids=None,
@@ -1088,7 +1302,8 @@ def prepare_comment_takeovers(github, state, hashes, allowed_comment_ids):
             continue
         body = comment.get("body", "")
         urls = parse_issue_image_urls(body)
-        download_urls = parse_issue_image_urls(comment.get("body_html") or body)
+        rendered = comment.get("body_html") or ""
+        download_urls = parse_rendered_issue_image_urls(rendered) if rendered else parse_issue_image_urls(body)
         if len(urls) != len(download_urls):
             raise BotError("Issue comment image rendering changed; retry after editing the comment")
         image_hashes = hash_attachment_urls(download_urls)
@@ -1168,6 +1383,7 @@ def settle_comment_takeovers(state, number, merged=False, keep_hashes=None):
 
 def sync_comment_takeovers(github, number=None):
     """Retry comment edits after their intended state has reached the cache."""
+    failures = []
     for comment_id, record in _current_state(github)["comments"].items():
         transfers = [item for item in record.get("takeovers", [])
                      if item.get("pending") and (number is None or item["pr_number"] == number)]
@@ -1177,8 +1393,11 @@ def sync_comment_takeovers(github, number=None):
             current = github.get_issue_comment(comment_id)
         except GitHubAPIError as exc:
             if exc.status != 404:
-                raise
+                print(f"::warning::Could not sync issue comment {comment_id}: {exc}")
+                failures.append(exc)
+                continue
             current = None
+        synced_body = None
         if current:
             body = strip_status_block(current.get("body", ""))
             for transfer in transfers:
@@ -1194,16 +1413,29 @@ def sync_comment_takeovers(github, number=None):
                         link = archive_comment_images(syntax)
                         if link not in body:
                             body = body.rstrip() + "\n\n" + link
-            for syntax in record.get("links_to_archive", []):
-                body = body.replace(syntax, archive_comment_images(syntax), 1)
             active = [item for item in record.get("takeovers", []) if item["phase"] == "processing"]
             pr_number = record.get("pr_number") or (active[0]["pr_number"] if active else number)
             status = "processing" if record["status"] == "transferred" else record["status"]
+            links_to_archive = list(record.get("links_to_archive", []))
+            if status == "ingested" and not record.get("takeovers") and not links_to_archive:
+                links_to_archive = [match.group(0) for match in IMAGE_LINK_PATTERN.finditer(body)]
+            for syntax in links_to_archive:
+                body = body.replace(syntax, archive_comment_images(syntax), 1)
             text = issue_status_body(status, claim_code=record.get("claim_code"),
                                      pr_number=pr_number, comment_id=comment_id, note=record.get("note"))
             updated = f"{STATUS_START}\n{text}\n{STATUS_END}\n\n{body}"
+            synced_body = strip_status_block(updated)
             if updated != current.get("body"):
-                github.edit_issue_comment(comment_id, updated)
+                try:
+                    latest = github.get_issue_comment(comment_id)
+                    if latest.get("body") != current.get("body"):
+                        print(f"::warning::Issue comment {comment_id} changed during sync; retrying on the next run")
+                        continue
+                    github.edit_issue_comment(comment_id, updated)
+                except BotError as exc:
+                    print(f"::warning::Could not update issue comment {comment_id}: {exc}")
+                    failures.append(exc)
+                    continue
             if status == "ingested" and current.get("node_id"):
                 github.minimize_comment(current["node_id"], classifier="RESOLVED")
 
@@ -1218,12 +1450,16 @@ def sync_comment_takeovers(github, number=None):
                                   if item["phase"] != "released" or item.get("pending")]
             saved.pop("links_to_archive", None)
             saved.pop("comment_update_pending", None)
+            if synced_body is not None and "content_fingerprint" in saved:
+                saved["content_fingerprint"] = sha256_bytes(synced_body.encode("utf-8"))
             if saved.get("deleted") and not saved.get("pr_number") and not any(
                 item["phase"] == "processing" for item in saved["takeovers"]
             ):
                 state["comments"].pop(comment_id, None)
 
         github.mutate_state(finish)
+    if number is not None and failures:
+        raise failures[0]
 
 
 def duplicate_pr_message(duplicates):
@@ -1358,9 +1594,18 @@ def pr_check_message(summary, passed=True, detail=None):
 
 def process_pull_request(github: GitHub, pull_request):
     number = int(pull_request["number"])
-    if (pull_request.get("base") or {}).get("ref") != "main":
+    fetcher = getattr(github, "get_pull_request", None)
+    current = fetcher(number) if fetcher else pull_request
+    if current.get("state") == "closed":
+        close_pull_request(github, current)
+        return
+    if (current.get("base") or {}).get("ref") != "main":
+        comment_ids = release_pull_request_state(github, number)
+        for comment_id in comment_ids:
+            issue_comment_reply(github, comment_id, _current_state(github), "unprocessed")
         print(f"PR #{number} does not target main; hash check is skipped.")
         return
+    pull_request = current
     summary = "### 本次 PR 变更摘要\n\n数据读取失败，暂时无法生成摘要。"
     try:
         changes = pr_data_changes(github, pull_request)
@@ -1446,7 +1691,11 @@ def _process_pull_request(github, pull_request, changes, summary):
                 release_previous()
                 result.update(ok=False, reason="One of the issue submissions is already merged.")
                 return
-            if issue_record.get("status") == "transferred" and not issue_record.get("hashes"):
+            own_transfers = [
+                item for item in issue_record.get("takeovers", [])
+                if item.get("phase") == "processing" and item.get("pr_number") == number
+            ]
+            if issue_record.get("status") == "transferred" and not issue_record.get("hashes") and not own_transfers:
                 release_previous()
                 result.update(ok=False, reason="All images in one of the issue comments are already being processed by PRs.")
                 return
@@ -1455,10 +1704,47 @@ def _process_pull_request(github, pull_request, changes, summary):
                 result.update(ok=False, reason="One of the issue submissions is already claimed by another PR.")
                 return
             comment_hashes = issue_record.get("hashes")
+            if "remaining_images" in issue_record:
+                expected_current_hashes = [image["hash"] for image in issue_record.get("remaining_images", [])]
+            else:
+                expected_current_hashes = comment_hashes
+            if own_transfers:
+                comment_hashes = sorted(
+                    set(expected_current_hashes or [])
+                    | {
+                        image["hash"]
+                        for item in own_transfers
+                        for image in item.get("images", [])
+                        if image["hash"] in set(hashes)
+                    }
+                )
             if not comment_hashes:
                 release_previous()
                 result.update(ok=False, reason="One of the issue submissions has no images available to claim.")
                 return
+            try:
+                current_comment = github.get_issue_comment(issue_comment_id)
+            except GitHubAPIError as exc:
+                if exc.status != 404:
+                    raise
+                release_previous()
+                result.update(ok=False, reason="One of the issue submissions no longer exists.")
+                return
+            current_text = strip_status_block(current_comment.get("body", ""))
+            fingerprint = issue_record.get("content_fingerprint")
+            if fingerprint and sha256_bytes(current_text.encode("utf-8")) != fingerprint:
+                release_previous()
+                result.update(ok=False, reason="One of the issue submissions changed after it was reserved; recheck the comment first.")
+                return
+            if "remaining_images" in issue_record:
+                rendered = current_comment.get("body_html") or ""
+                current_urls = (parse_rendered_issue_image_urls(rendered) if rendered
+                                else parse_issue_image_urls(current_comment.get("body", "")))
+                if Counter(hash_attachment_urls(current_urls)) != Counter(expected_current_hashes):
+                    release_previous()
+                    result.update(ok=False, reason="One of the issue submissions changed after it was reserved; recheck the comment first.")
+                    return
+
             required_hashes.update(comment_hashes)
 
         pr_hashes = set(hashes)
@@ -1518,7 +1804,7 @@ def _process_pull_request(github, pull_request, changes, summary):
         release_pr_reservations(state, number, set(state["reserved"]) - current_hashes)
         for issue_comment_id in issue_comment_ids:
             issue_record = state["comments"][issue_comment_id]
-            issue_record.update(status="processing", pr_number=number)
+            issue_record.update(status="processing", pr_number=number, comment_update_pending=True)
         # Restoring a withdrawn takeover must leave the required images intact.
         settle_comment_takeovers(state, number, keep_hashes=current_hashes)
 
@@ -1541,6 +1827,7 @@ def _process_pull_request(github, pull_request, changes, summary):
 
         state["pull_requests"][pr_key] = {
             "hashes": sorted(current_hashes),
+            "head_sha": changes.get("head_sha") or (pull_request.get("head") or {}).get("sha"),
             "issue_comment_ids": issue_comment_ids,
             "claim_links": [link for _, link in unique_claim_links],
             "claim_codes": [claim_code] if claim_code else [],
@@ -1564,14 +1851,6 @@ def _process_pull_request(github, pull_request, changes, summary):
             )
         raise BotError(detail)
 
-    for issue_comment_id in result.get("issue_comment_ids", []):
-        issue_state = _current_state(github)
-        issue_comment_reply(
-            github,
-            issue_comment_id,
-            issue_state,
-            "processing",
-        )
     sync_comment_takeovers(github, number)
     github.pr_status_comment(
         number,
@@ -1585,36 +1864,104 @@ def _process_pull_request(github, pull_request, changes, summary):
     print(f"Image hash check passed for PR #{number} ({len(set(hashes))} new image(s)).")
 
 
+def mark_close_pending(github: GitHub, number: int, error: Exception):
+    """Persist enough state for the scheduled archive job to retry a close."""
+    def update(state):
+        record = state["pull_requests"].get(str(number))
+        if record is not None:
+            record["close_pending"] = True
+            record["close_error"] = f"{type(error).__name__}: {error}"
+    github.mutate_state(update)
+
+
+def clear_close_pending(github: GitHub, number: int):
+    def update(state):
+        record = state["pull_requests"].get(str(number))
+        if record is not None:
+            record.pop("close_pending", None)
+            record.pop("close_error", None)
+    github.mutate_state(update)
+
+
+def retry_pending_closes(github: GitHub):
+    state, _ = github.load_state()
+    pending = sorted(int(number) for number, record in state["pull_requests"].items()
+                     if record.get("close_pending"))
+    for number in pending:
+        try:
+            close_pull_request(github, {"number": number})
+        except BotError as exc:
+            print(f"::warning::Could not finish closing PR #{number}: {exc}")
+
+
 def close_pull_request(github: GitHub, pull_request):
     number = int(pull_request["number"])
-    merged = bool(pull_request.get("merged"))
+    fetcher = getattr(github, "get_pull_request", None)
+    try:
+        current = fetcher(number) if fetcher else pull_request
+    except BotError as exc:
+        mark_close_pending(github, number, exc)
+        raise
+    if current.get("state") == "open":
+        clear_close_pending(github, number)
+        print(f"PR #{number} is open again; keeping its hash claim and clearing the pending close.")
+        return
+    base_ref = (current.get("base") or {}).get("ref")
+    merged = bool(current.get("merged")) and base_ref in (None, "main")
+    initial_state, _ = github.load_state()
+    initial_record = initial_state["pull_requests"].get(str(number), {})
+    actual_hashes = None
+    head_repo = ((current.get("head") or {}).get("repo") or {}).get("full_name")
+    current_head_sha = (current.get("head") or {}).get("sha")
+    cached_head_sha = initial_record.get("head_sha")
+    if merged and cached_head_sha and current_head_sha == cached_head_sha:
+        # The successful check at this exact commit already downloaded and
+        # validated every image. Reuse those hashes when closing the PR.
+        actual_hashes = set(initial_record.get("hashes", []))
+    elif merged and head_repo and (current.get("base") or {}).get("sha"):
+        try:
+            changes = pr_data_changes(github, current)
+            actual_hashes = set(hash_fork_urls(changes["urls"]))
+        except BotError as exc:
+            mark_close_pending(github, number, exc)
+            raise
+    elif merged and ("head" in current or "base" in current):
+        error = BotError("Cannot verify the final merged PR head; refusing to ingest cached hashes")
+        mark_close_pending(github, number, error)
+        raise error
     result = {}
 
     def update(state):
         result.clear()
         pr_key = str(number)
         record = state["pull_requests"].get(pr_key)
-        if not record:
-            result["found"] = False
-            if merged:
-                result["comment_ids"] = []
-                for comment_id, comment in state["comments"].items():
-                    if comment.get("status") == "ingested" and comment.get("pr_number") == number:
-                        result["comment_ids"].append(comment_id)
-            return
-
-        comment_ids = pull_request_comment_ids(record)
-        hashes = set(record.get("hashes", []))
-        for digest in hashes:
-            reservation = state["reserved"].get(digest)
-            if not reservation or str(reservation.get("pr_number")) != pr_key:
+        comment_ids = [
+            comment_id for comment_id in pull_request_comment_ids(record or {})
+            if comment_is_owned_by_pr(state, comment_id, number)
+        ]
+        repository = REPOSITORY.lower()
+        for match in COMMENT_LINK_PATTERN.finditer(current.get("body") or ""):
+            owner, repo, issue_number, comment_id = match.groups()
+            if f"{owner}/{repo}".lower() != repository or issue_number != str(ISSUE_NUMBER):
                 continue
-            if merged:
-                state["ingested"] = sorted(set(state["ingested"]) | {digest})
-                state["reserved"].pop(digest, None)
-        if not merged:
-            release_pr_reservations(state, number)
-
+            comment = state["comments"].get(str(comment_id))
+            if not comment or comment.get("status") == "ingested":
+                continue
+            if comment_is_owned_by_pr(state, comment_id, number):
+                comment_ids.append(str(comment_id))
+        comment_ids = list(dict.fromkeys(comment_ids))
+        hashes = actual_hashes if actual_hashes is not None else set((record or {}).get("hashes", []))
+        if merged:
+            state["ingested"] = sorted(set(state["ingested"]) | hashes)
+            for digest in hashes:
+                reservation = state["reserved"].get(digest)
+                if not reservation or str(reservation.get("pr_number")) == pr_key:
+                    state["reserved"].pop(digest, None)
+        release_pr_reservations(state, number, set(state["reserved"]) - hashes if merged else None)
+        if merged:
+            # Restore images that disappeared from the final PR before
+            # settling the images that are actually present in main.
+            settle_comment_takeovers(state, number, merged=False, keep_hashes=hashes)
         settle_comment_takeovers(state, number, merged=merged)
 
         for comment_id in comment_ids:
@@ -1628,22 +1975,33 @@ def close_pull_request(github: GitHub, pull_request):
                         refresh_transferred_comment(issue_record)
                     else:
                         state["comments"].pop(str(comment_id), None)
-                elif issue_record.get("takeovers") or issue_record.get("returned_hashes"):
+                elif (issue_record.get("takeovers") or issue_record.get("returned_hashes")
+                      or set(issue_record.get("hashes", [])) - hashes):
+                    remaining_images = issue_record.get("remaining_images", [])
                     issue_record["links_to_archive"] = [
-                        image["markdown"] for image in issue_record.get("remaining_images", [])
+                        image["markdown"] for image in remaining_images
                         if image["hash"] in hashes
                     ]
-                    issue_record["hashes"] = sorted(set(issue_record.pop("returned_hashes", [])) - hashes)
+                    if "remaining_images" in issue_record:
+                        issue_record["remaining_images"] = [
+                            image for image in remaining_images if image["hash"] not in hashes
+                        ]
+                    remaining_hashes = (
+                        set(issue_record.get("hashes", []))
+                        | set(issue_record.pop("returned_hashes", []))
+                    ) - hashes
+                    issue_record["hashes"] = sorted(remaining_hashes)
                     issue_record["pr_number"] = None
                     issue_record["comment_update_pending"] = True
                     refresh_transferred_comment(issue_record)
                 else:
                     issue_record["status"] = "ingested"
                     issue_record["pr_number"] = number
+                    issue_record["comment_update_pending"] = True
             else:
                 reset_issue_comment_after_pr(state, comment_id)
         state["pull_requests"].pop(pr_key, None)
-        result.update(found=True, comment_ids=comment_ids, hashes=sorted(hashes))
+        result.update(found=bool(record or hashes or comment_ids), comment_ids=comment_ids, hashes=sorted(hashes))
 
     github.mutate_state(update)
     status = "ingested" if merged else "unprocessed"
@@ -1667,7 +2025,10 @@ def release_pull_request_state(github: GitHub, number: int):
         record = state["pull_requests"].pop(str(number), None)
         if not record:
             return
-        result["comment_ids"] = pull_request_comment_ids(record)
+        result["comment_ids"] = [
+            comment_id for comment_id in pull_request_comment_ids(record)
+            if comment_is_owned_by_pr(state, comment_id, number)
+        ]
         release_pr_reservations(state, number)
         settle_comment_takeovers(state, number)
         for comment_id in result.get("comment_ids", []):
@@ -1681,6 +2042,7 @@ def release_pull_request_state(github: GitHub, number: int):
 
 
 def archive_ingested_hashes(github: GitHub):
+    retry_pending_closes(github)
     sync_comment_takeovers(github)
     state, _ = github.load_state()
     batch = set(state["ingested"])
@@ -1751,16 +2113,31 @@ def handle_event(github: GitHub, event_name: str, event):
 def main(argv=None):
     argv = argv or sys.argv[1:]
     if len(argv) != 1:
-        print("Usage: python scripts/meme_hash.py <event|init-cache|cleanup-cache>", file=sys.stderr)
+        print("Usage: python scripts/meme_hash.py <event|init-cache|verify-cache|bootstrap-cache|cleanup-cache>", file=sys.stderr)
         return 2
-    if argv[0] == "init-cache":
+    if argv[0] in {"init-cache", "verify-cache"}:
+        if not (ROOT / STATE_PATH).is_file():
+            print("::error::hash cache state is missing; restore it or run bootstrap-cache explicitly", file=sys.stderr)
+            return 1
+        GitHub().load_state()
+        print("Hash cache state is present and valid.")
+        return 0
+    if argv[0] == "bootstrap-cache":
         state_path = ROOT / STATE_PATH
-        state_path.parent.mkdir(parents=True, exist_ok=True)
-        if not state_path.is_file():
-            state_path.write_text(
+        created = not state_path.exists()
+        if not created:
+            GitHub().load_state()
+            print("Hash cache state already exists.")
+        else:
+            atomic_write_text(
+                state_path,
                 json.dumps(empty_state(), ensure_ascii=False, sort_keys=True, indent=2) + "\n",
-                encoding="utf-8",
             )
+            print("Created an empty hash cache state.")
+        output_path = os.environ.get("GITHUB_OUTPUT")
+        if output_path:
+            with open(output_path, "a", encoding="utf-8") as output:
+                output.write(f"created={'true' if created else 'false'}\n")
         return 0
     if argv[0] == "cleanup-cache":
         GitHub().cleanup_meme_caches(os.environ.get("MEME_HASH_CACHE_KEY", ""))

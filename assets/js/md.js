@@ -52,8 +52,13 @@
   }
 
   function hasUnsafeScheme(value) {
-    return /^[a-z][a-z0-9+.-]*:/i.test(String(value).trim()) &&
-      !/^(?:https?:|mailto:)/i.test(String(value).trim());
+    const text = String(value);
+    // Browsers strip leading C0 controls before parsing a URL. Reject them
+    // anywhere in the target so "\u0001javascript:..." cannot bypass the
+    // scheme check below.
+    if (/[\u0000-\u0020\u007f-\u009f]/.test(text)) return true;
+    return /^[a-z][a-z0-9+.-]*:/i.test(text.trim()) &&
+      !/^(?:https?:|mailto:)/i.test(text.trim());
   }
 
   // options: { base, resolveDoc, repoUrl }

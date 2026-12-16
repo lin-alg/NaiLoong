@@ -211,6 +211,9 @@
         return records;
       }
 
+      if (storageBlocked) {
+        storageBlocked = false;
+      }
       if (sawV2) {
         records = [];
         lastStorageRaw = null;

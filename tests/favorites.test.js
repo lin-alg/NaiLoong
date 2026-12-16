@@ -98,7 +98,9 @@ const second = row("m-222222222222222222222222", "https://example.test/b", "B");
   favorites.toggle(first);
   assert.equal(storage.getItem("nai-favorites-v2"), bad);
   assert.equal(favorites.has(first), true);
-  assert.match(favorites.exportText(), /m-111111111111111111111111/);
+  const exported = JSON.parse(favorites.exportText());
+  assert.equal(exported.version, 2);
+  assert.deepEqual(exported.items.map(item => item.id), [first.item.id]);
 }
 
 {
@@ -136,6 +138,9 @@ const second = row("m-222222222222222222222222", "https://example.test/b", "B");
   local.toggle(first);
   writable = false;
   local.toggle(second);
+  const exported = JSON.parse(local.exportText());
+  assert.equal(exported.version, 2);
+  assert.deepEqual(exported.items.map(item => item.id), [first.item.id, second.item.id]);
   const otherTab = create(storage, [first, second], canonical);
   writable = true;
   const third = row("m-333333333333333333333333", "https://example.test/c", "C");

@@ -136,20 +136,40 @@ class MigrationTests(unittest.TestCase):
         entry = json.loads((self.root / "data/naiwa/static.json").read_text(encoding="utf-8"))[0]
         self.assertNotIn("id", entry)
 
+    def test_atomic_write_uses_original_fd_and_preserves_permissions(self):
+        from scripts import migrate_ids_media
+
+        path = self.root / "data" / "mode.json"
+        path.write_bytes(b"old")
+        original_mode = path.stat().st_mode
+        with patch.object(
+            migrate_ids_media.os, "fdopen", wraps=migrate_ids_media.os.fdopen,
+        ) as fdopen, patch.object(
+            migrate_ids_media.os, "close",
+            side_effect=AssertionError("descriptor must remain open for fdopen"),
+        ):
+            migrate_ids_media._atomic_write(path, b"new")
+        self.assertEqual(path.read_bytes(), b"new")
+        self.assertEqual(path.stat().st_mode, original_mode)
+        fdopen.assert_called_once()
+        self.assertEqual(fdopen.call_args.args[1], "wb")
+
     def test_keyboard_interrupt_during_write_restores_every_original_byte(self):
         changes = plan_migration(self.root)
         originals = {path: path.read_bytes() for path in changes}
         interrupted_path = next(reversed(changes))
-        original_write_bytes = Path.write_bytes
+        from scripts import migrate_ids_media
+
+        original_atomic_write = migrate_ids_media._atomic_write
         state = {"interrupted": False}
 
         def interrupt_once(path, content):
             if path == interrupted_path and not state["interrupted"]:
                 state["interrupted"] = True
                 raise KeyboardInterrupt()
-            return original_write_bytes(path, content)
+            return original_atomic_write(path, content)
 
-        with patch.object(Path, "write_bytes", interrupt_once):
+        with patch("scripts.migrate_ids_media._atomic_write", interrupt_once):
             with self.assertRaises(KeyboardInterrupt):
                 apply_migration(self.root)
         self.assertTrue(state["interrupted"])

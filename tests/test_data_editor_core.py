@@ -9,8 +9,11 @@ from unittest.mock import MagicMock, patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from scripts import data_editor_ai
-from scripts.data_editor_core import MAX_IMAGE_BYTES, EditorError, apply_changes, repository_owner, scan_image_branch, with_baseline
+from scripts import data_editor, data_editor_ai, data_editor_server
+from scripts.data_editor_core import (
+    MAX_IMAGE_BYTES, EditorError, apply_changes, image_path_from_url, repository_owner,
+    scan_image_branch, with_baseline,
+)
 from scripts.data_editor_ai import (
     DEFAULT_MODELS, FRAME_SIGNATURE_BYTES, _distinct_frame_indices, _parse_response, _request, _run_ffmpeg,
     _schema, _upload_google_video, annotate,
@@ -25,6 +28,34 @@ class DataEditorCoreTests(unittest.TestCase):
         self.assertEqual(repository_owner("git@github.com:Contributor/NaiLoong.git"), "Contributor")
         with self.assertRaises(EditorError):
             repository_owner("https://example.com/user/NaiLoong.git")
+
+    def test_image_path_segment_encoding_matches_preview_rules(self):
+        commit = "a" * 40
+        cases = {
+            "assets/memes/a%2Fb.png": "assets/memes/a%2Fb.png",
+            "assets/memes/a%252Fb.png": "assets/memes/a%252Fb.png",
+            "assets/memes/a%25b.png": "assets/memes/a%25b.png",
+            "assets/memes/a%5Cb.png": "assets/memes/a%5Cb.png",
+            "assets/memes/a/b.png": "assets/memes/a/b.png",
+            "assets/memes/%E7%8C%AB%20A.gif": "assets/memes/猫 A.gif",
+        }
+        mapped = {}
+        for url_path, expected in cases.items():
+            with self.subTest(url_path=url_path):
+                result = image_path_from_url(f"Owner/{commit}/{url_path}", "owner", Path("."))
+                self.assertEqual(result, expected)
+                mapped[url_path] = result
+        self.assertNotEqual(mapped["assets/memes/a%2Fb.png"], mapped["assets/memes/a%252Fb.png"])
+
+    def test_tk_editor_rejects_data_root_symlink_before_resolving(self):
+        editor = object.__new__(data_editor.DataEditor)
+        with patch.object(Path, "is_symlink", return_value=True), \
+                patch.object(Path, "resolve") as resolve, \
+                patch.object(data_editor, "messagebox", create=True) as messagebox:
+            editor.load_directory(Path("data"))
+        resolve.assert_not_called()
+        messagebox.showerror.assert_called_once()
+        self.assertIn("符号链接", messagebox.showerror.call_args.args[1])
 
     def test_scan_uses_image_ref_and_requires_meme_work_branch(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -431,9 +462,25 @@ class DataEditorAITests(unittest.TestCase):
         self.assertEqual(selected, sorted(set(selected)))
 
     def test_ffmpeg_prefers_current_process_path(self):
-        with patch.object(data_editor_ai.shutil, "which", return_value="/tools/ffmpeg") as which:
-            self.assertEqual(data_editor_ai._find_ffmpeg(), "/tools/ffmpeg")
+        executable = str(Path.cwd() / "tools" / "ffmpeg")
+        with patch.object(data_editor_ai.shutil, "which", return_value=executable) as which:
+            self.assertEqual(data_editor_ai._find_ffmpeg(), executable)
         which.assert_called_once_with("ffmpeg")
+
+    def test_ffmpeg_rejects_windows_drive_relative_paths(self):
+        registry = MagicMock()
+        registry.OpenKey.side_effect = OSError("registry unavailable")
+        with patch.object(data_editor_ai.sys, "platform", "win32"), \
+                patch.dict("sys.modules", {"winreg": registry}), \
+                patch.object(data_editor_ai.shutil, "which", return_value=r"C:ffmpeg.exe"), \
+                self.assertRaisesRegex(EditorError, "未找到 ffmpeg"):
+            data_editor_ai._find_ffmpeg()
+
+    def test_ffmpeg_accepts_explicit_windows_absolute_paths(self):
+        executable = r"C:\tools\ffmpeg.exe"
+        with patch.object(data_editor_ai.sys, "platform", "win32"), \
+                patch.object(data_editor_ai.shutil, "which", return_value=executable):
+            self.assertEqual(data_editor_ai._find_ffmpeg(), executable)
 
     def test_ffmpeg_reads_saved_windows_paths_when_process_path_is_stale(self):
         registry = MagicMock()
@@ -621,6 +668,37 @@ class DataEditorAITests(unittest.TestCase):
 
 
 class DataEditorServerTests(unittest.TestCase):
+    def test_serve_rejects_data_root_symlink_before_resolving(self):
+        with patch.object(Path, "is_symlink", return_value=True), \
+                patch.object(Path, "resolve") as resolve, \
+                patch.object(data_editor_server, "ThreadingHTTPServer") as server:
+            with self.assertRaisesRegex(EditorError, "data 目录不能是符号链接"):
+                data_editor_server.serve(Path("data"))
+        resolve.assert_not_called()
+        server.assert_not_called()
+
+    def test_data_directory_validation_rejects_manifest_symlink(self):
+        with patch.object(
+            Path, "is_symlink", autospec=True,
+            side_effect=lambda path: path.name == "manifest.json",
+        ):
+            with self.assertRaisesRegex(EditorError, "manifest.json 不能是符号链接"):
+                data_editor_server._validate_data_dir(Path("data"))
+
+    def test_data_directory_validation_rejects_descendant_symlink(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            data_dir = Path(temporary) / "data"
+            data_dir.mkdir()
+            (data_dir / "manifest.json").write_text("[]", encoding="utf-8")
+            linked_path = data_dir / "linked.json"
+            with patch.object(Path, "rglob", return_value=[linked_path]), \
+                    patch.object(
+                        Path, "is_symlink", autospec=True,
+                        side_effect=lambda path: path == linked_path,
+                    ):
+                with self.assertRaisesRegex(EditorError, "data/ 中不允许符号链接"):
+                    data_editor_server._validate_data_dir(data_dir)
+
     def test_local_browser_service_serves_tool_and_rejects_cross_origin_posts(self):
         root = Path(__file__).resolve().parents[1]
         scans = {"scan-info": {"head": "a" * 40}}

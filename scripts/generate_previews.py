@@ -3,13 +3,14 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import subprocess
 import tempfile
 from collections import Counter
 from pathlib import Path, PurePosixPath
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote_to_bytes, urlsplit
 
 try:
     from .meme_hash import (
@@ -42,10 +43,14 @@ MAX_PREVIEW_BYTES = 10 * 1024
 IMAGE_CONVERTER = os.environ.get("IMAGE_CONVERTER", "convert")
 
 
-def _canonical_entry_url(value):
+def _canonical_entry_url(value, strict=False):
     errors = []
     canonical = _validate_url(value, "PR image URL", ROOT, errors)
-    if errors or not canonical or canonical.startswith("assets/placeholders/"):
+    if errors or not canonical:
+        if strict:
+            raise BotError("; ".join(errors) or f"invalid image URL: {value!r}")
+        return None
+    if canonical.startswith("assets/placeholders/"):
         return None
     return canonical
 
@@ -126,6 +131,22 @@ def new_preview_entries(github: GitHub, pull_request):
     return result
 
 
+def _preview_segment(part: str) -> str:
+    raw = unquote_to_bytes(part)
+    if any(byte < 0x20 or byte == 0x7f for byte in raw):
+        raise BotError("Image path contains control characters")
+    try:
+        decoded = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise BotError("Image path is not valid UTF-8") from exc
+    if decoded in {".", ".."}:
+        raise BotError("Image path contains a dot segment")
+    # An encoded slash is part of the source identity, not a directory
+    # separator. Keep it as literal text in the preview filename so two
+    # distinct sources cannot collapse onto the same preview path.
+    return decoded.replace("%", "%25").replace("/", "%2F").replace("\\", "%5C")
+
+
 def _source_parts(url: str):
     raw_url = github_image_url(url)
     if not raw_url:
@@ -138,7 +159,7 @@ def _source_parts(url: str):
     return {
         "owner": parts[0].lower(),
         "commit": parts[2].lower(),
-        "path": [unquote(part) for part in parts[3:]],
+        "path": [_preview_segment(part) for part in parts[3:]],
     }
 
 
@@ -163,6 +184,10 @@ def preview_relative_path(role_id: str, category_id: str, url: str) -> str:
 def _convert_once(source_path: Path, output_path: Path, side: int, quality: int):
     command = [
         IMAGE_CONVERTER,
+        "-y",
+        "-limit", "memory", "256MiB",
+        "-limit", "map", "512MiB",
+        "-limit", "disk", "1GiB",
         f"{source_path}[0]",
         "-auto-orient",
         "-thumbnail",
@@ -174,7 +199,12 @@ def _convert_once(source_path: Path, output_path: Path, side: int, quality: int)
         str(quality),
         str(output_path),
     ]
-    return subprocess.run(command, check=True, capture_output=True, text=True)
+    env = {
+        key: os.environ[key]
+        for key in ("PATH", "HOME", "TMPDIR", "TEMP", "TMP", "SYSTEMROOT", "WINDIR", "LANG", "LC_ALL")
+        if key in os.environ
+    }
+    return subprocess.run(command, check=True, capture_output=True, text=True, timeout=30, env=env)
 
 
 def convert_to_preview(data: bytes) -> bytes:
@@ -200,7 +230,6 @@ def convert_to_preview(data: bytes) -> bytes:
         1,
     ]
     qualities = [85, 75, 65, 55, 45, 35, 25, 15, 8, 3]
-    last_error = None
     with tempfile.TemporaryDirectory(prefix="nailoong-preview-") as directory:
         source_path = Path(directory) / "source-image"
         output_path = Path(directory) / "preview.webp"
@@ -210,13 +239,16 @@ def convert_to_preview(data: bytes) -> bytes:
                 try:
                     _convert_once(source_path, output_path, side, quality)
                     result = output_path.read_bytes()
+                except subprocess.TimeoutExpired as exc:
+                    raise BotError("ImageMagick conversion timed out") from exc
                 except (OSError, subprocess.CalledProcessError) as exc:
-                    last_error = exc
-                    continue
+                    detail = getattr(exc, "stderr", "") or str(exc)
+                    if isinstance(detail, bytes):
+                        detail = detail.decode("utf-8", "replace")
+                    raise BotError(f"ImageMagick could not decode the image: {detail.strip()}") from exc
                 if len(result) < MAX_PREVIEW_BYTES:
                     return result
-        detail = f": {last_error}" if last_error else ""
-        raise BotError(f"ImageMagick could not create a preview below 10 KiB{detail}")
+        raise BotError("ImageMagick could not create a preview below 10 KiB")
 
 
 def ensure_preview_branch(github: GitHub):
@@ -242,11 +274,17 @@ def current_previews(root: Path) -> dict[str, str]:
     for role in json.loads((data / "manifest.json").read_text(encoding="utf-8")):
         for category in role["subcategories"]:
             entries = json.loads((data / category["file"]).read_text(encoding="utf-8"))
-            for entry in entries:
-                url = entry["url"]
+            for entry_index, entry in enumerate(entries):
+                original_url = entry.get("url")
+                try:
+                    url = _canonical_entry_url(original_url, strict=True)
+                except BotError as exc:
+                    raise BotError(f"{role['id']}/{category['id']} entry #{entry_index}: {exc}") from exc
+                if not url:
+                    continue
                 path = preview_relative_path(role["id"], category["id"], url)
                 if path:
-                    wanted[path] = url
+                    wanted[path] = original_url
     return wanted
 
 
@@ -254,8 +292,15 @@ def _git(*args, stdin=None, index=None):
     env = os.environ.copy()
     if index is not None:
         env["GIT_INDEX_FILE"] = str(index)
+    if args and args[0] == "push" and os.environ.get("GITHUB_TOKEN"):
+        credentials = base64.b64encode(
+            f"x-access-token:{os.environ['GITHUB_TOKEN']}".encode("utf-8")
+        ).decode("ascii")
+        env["GIT_CONFIG_COUNT"] = "1"
+        env["GIT_CONFIG_KEY_0"] = "http.https://github.com/.extraheader"
+        env["GIT_CONFIG_VALUE_0"] = "AUTHORIZATION: basic " + credentials
     result = subprocess.run(
-        ["git", *args], cwd=ROOT, env=env, input=stdin, stdout=subprocess.PIPE, check=True,
+        ["git", *args], cwd=ROOT, env=env, input=stdin, stdout=subprocess.PIPE, check=True, timeout=120,
     )
     return result.stdout.decode("utf-8")
 

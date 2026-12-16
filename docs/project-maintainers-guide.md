@@ -1,6 +1,6 @@
 # 项目结构与开发指南
 
-本文供修改前端、数据规则、脚本、测试、GitHub Actions 或文档的贡献者使用。网站是零构建的静态站点，直接由 GitHub Pages 发布。
+本文供修改前端、数据规则、脚本、测试、GitHub Actions 或文档的贡献者使用。网站是零构建的静态站点，检查通过后由 GitHub Actions 触发 Cloudflare Pages 发布。
 
 ## 从哪里改
 
@@ -35,7 +35,7 @@
 
 ## 本地预览和检查
 
-数据校验需要 Python 3.9 或更新版本，JavaScript 测试使用 Node.js（CI 使用 Node 20）。本地预览无需安装前端依赖。在仓库根目录运行：
+数据校验需要 Python 3.9 或更新版本，JavaScript 测试使用 Node.js（CI 使用 Node 24 LTS）。本地预览无需安装前端依赖。在仓库根目录运行：
 
 ```bash
 python -m http.server 8080 --bind 127.0.0.1
@@ -65,7 +65,7 @@ node tests/resources.test.js
 node tests/stats.test.js
 ```
 
-数据、脚本或页面逻辑改动请运行相关检查；只改文档时，检查链接、示例和操作顺序即可。上述项目检查使用 Python 标准库和 Node 内置断言，不请求网络。数据投稿者运行 `python scripts/data_editor.py data` 会启动只监听 `127.0.0.1` 的本地浏览器差异编辑器；`python scripts/data_editor.py --tk data` 保留旧 Tk 编辑器。浏览器工具调用本机 Git 和校验器，不执行 PR 分支代码。可选 AI 标注经本地服务请求用户选择的官方 API，密钥不持久化；Google 视频上传完成识别后会尝试删除临时文件。AI 输出不得绕过人工复核与完整数据校验。动画转成 MP4 时保留完整时长；OpenAI / Anthropic 输入按全片取最多 160 个候选帧，用 32×32 RGB 画面去掉近似重复和循环画面，再按时间顺序上传最多 12 张代表帧及其时间位置。Gemini 使用完整 MP4，不额外抽取用不到的帧。
+数据、脚本或页面逻辑改动请运行相关检查；只改文档时，检查链接、示例和操作顺序即可。上述项目检查使用 Python 标准库和 Node 内置断言，不请求网络。数据投稿者运行 `python scripts/data_editor.py data` 会启动只监听 `127.0.0.1` 的本地浏览器差异编辑器，并使用启动时打印的一次性会话地址；浏览器工具调用本机 Git 和校验器，不执行 PR 分支代码。本地图片接口只返回 `assets/memes/` 下已验证的栅格图片，不提供任意 Git blob 或 SVG/HTML。`python scripts/data_editor.py --tk data` 保留旧 Tk 编辑器；角色和分类路径必须留在 `data/` 内。可选 AI 标注经本地服务请求用户选择的官方 API，密钥不持久化；Google 视频上传完成识别后会尝试删除临时文件。AI 输出不得绕过人工复核与完整数据校验。动画转成 MP4 时保留完整时长；OpenAI / Anthropic 输入按全片取最多 160 个候选帧，用 32×32 RGB 画面去掉近似重复和循环画面，再按时间顺序上传最多 12 张代表帧及其时间位置。Gemini 使用完整 MP4，不额外抽取用不到的帧。
 
 投稿前可用[本地相似图工具](../tools/meme-similarity/README.md)，将待投稿目录与主仓库 `preview` 分支的 `previews/` 全量比对。用 `fetch + worktree` 下载并展开预览，无需推送到 Fork。工具单独依赖 Pillow，64 位 pHash / dHash 任一距离不超过阈值就生成同名提示文件和离线对照报告，不改原图；默认阈值为 14 / 12，候选需人工判断。动图只比首帧，预览尚未生成的条目不在比对范围内，不改变工作流的 SHA-256 去重规则。
 
@@ -277,9 +277,9 @@ https://github.com/<owner>/NaiLoong/raw/<commit>/assets/memes/laugh.png
 https://raw.githubusercontent.com/<owner>/NaiLoong/<commit>/assets/memes/laugh.png
 ```
 
-不能使用 `blob/image/...` 等分支地址、Issue 附件地址或其他图床。已有的本地 `assets/placeholders/` 文件作为占位资源保留。
+不能使用 `blob/image/...` 等分支地址、Issue 附件地址或其他图床。SVG/SVGZ 暂不支持；如以后需要，再单独引入安全的转换流程。已有的本地 `assets/placeholders/` 文件作为占位资源保留。
 
-同一图片 URL 在数据集中只能出现一次；紧凑、blob 与 RAW 写法归一后也算重复，owner 和 commit 大小写不影响归一结果，文件路径保留大小写。单张原图不超过 **5 MB**，建议小于 2 MB；视频仅收录转换为 GIF 的极短片段。
+同一图片 URL 在数据集中只能出现一次；紧凑、blob 与 RAW 写法归一后也算重复，owner 和 commit 大小写不影响归一结果，文件路径保留大小写。路径按 UTF-8 百分号编码归一，因此字面中文与等价百分号写法视为同一来源；编码斜线 `%2F` 仍属于单个路径段，与真实 `/` 分隔符不同，预览路径也会保留这一区别。owner 只接受 GitHub 用户名字符，不接受百分号编码。单张原图不超过 **5 MB**，建议小于 2 MB；视频仅收录转换为 GIF 的极短片段。
 
 ## 新增角色或分类
 
@@ -293,16 +293,16 @@ https://raw.githubusercontent.com/<owner>/NaiLoong/<commit>/assets/memes/laugh.p
 
 | 工作流 | 触发条件 | 作用 |
 | :--- | :--- | :--- |
-| `pr-check.yml`（Data Linter） | PR 或手动运行 | 运行本地检查中的四条命令。 |
+| `pr-check.yml`（Data Linter） | PR 或手动运行 | 用受信任主分支工具检查 PR 数据，并运行本地检查中的全部命令。 |
 | `meme-hash.yml`（Meme Image Hash Check） | 在投稿评论创建、编辑或删除，PR，定时或手动时运行 | 下载图片，检查 5 MB 上限和 SHA-256 重复，更新投稿状态；网络临时错误最多重试 4 次；每天北京时间 02:00 归档已入库哈希。 |
 | `generate-previews.yml`（Generate Meme Previews） | 合并到 `main` 的 PR | 优先生成本次投稿的 WebP，再补齐当前图库缺失的预览图，分批写入主仓库 `preview` 分支。 |
-| `deploy.yml` | `main` 更新或手动运行 | 四条检查全部通过后触发 Cloudflare Pages 的 `main` 部署；从非 `main` 分支手动运行只执行检查，不部署。 |
+| `deploy.yml` | `main` 更新或手动运行 | 全部本地检查通过后触发 Cloudflare Pages 的 `main` 部署；从非 `main` 分支手动运行只执行检查，不部署。 |
 
 Cloudflare Pages 使用 Git 集成读取仓库，但须关闭自动生产部署和所有预览分支部署；GitHub Actions 检查通过后请求绑定 `main` 的 Deploy Hook。仓库只需配置 Secret `CLOUDFLARE_DEPLOY_HOOK_URL`，不保存 Cloudflare API Token。Deploy Hook URL 仅能触发其绑定项目和分支的部署；若泄露，应在 Cloudflare 删除并重新创建 Hook，再更新仓库 Secret。
 
 `validate_data.py` 只检查 URL 结构和数据中的重复 URL，不下载图片。图片下载、体积检查和内容去重由独立的哈希工作流执行。哈希工作流和预览图工作流使用主仓库脚本，不执行 PR 分支代码。`data_editor.py`、浏览器差异扫描和本地 HTTP 服务只使用 Python 标准库，写入前调用同一套 `validate_data()`，并在失败时恢复本次数据修改。
 
-`hash.txt` 每行保存一个已归档的 SHA-256。尚未归档的已入库哈希和待处理图片哈希保存在 Actions Cache；哈希成功写入 `hash.txt` 后会从 `ingested` 临时记录中清除，并移除已入库评论记录中冗余的哈希数组。缓存恢复或初始化失败时不会保存新缓存；业务步骤失败时仍保存已经完成的状态释放或入库变更，避免旧认领永久卡住。只有整项任务成功时才删除旧缓存；这些状态由工作流维护。
+`hash.txt` 每行保存一个已归档的 SHA-256。尚未归档的已入库哈希和待处理图片哈希保存在 Actions Cache；哈希成功写入 `hash.txt` 后会从 `ingested` 临时记录中清除，并移除已入库评论记录中冗余的哈希数组。缓存是关键状态，恢复失败、状态缺失或结构损坏时工作流会失败，不会静默初始化为空状态；保存前还会重新校验状态 JSON。业务步骤失败时仍保存已经完成的状态释放或入库变更，避免旧认领永久卡住；当前缓存确认保存成功后，即使业务步骤失败也会清理旧缓存。首次部署或缓存确实丢失时，由维护者在 Actions 中手动运行 **Meme Image Hash Check** 并勾选 `bootstrap`；该入口只允许在没有任何旧缓存时创建初始状态，已有缓存时会拒绝覆盖。不要用清空缓存代替恢复。
 
 哈希检查把已入库哈希命中与既有条目的来源 URL 更换分开处理：只要 PR 删除了旧 URL、加入了同一图片内容的新固定 commit URL，哈希不因索引变化而阻断；新增加的重复条目仍会失败。检查会下载被移除的旧 URL，按哈希逐一抵消同内容的新引用；旧图片无法下载时仍会失败，需要恢复来源后重试。预占位的优先级为 PR 高于未被 PR 认领的评论；PR 对 PR、评论对评论继续按先到先得。PR 接管评论图片时，机器人从评论中移除被接管的图片链接，保留说明和其他图片，并把缓存预占位转给 PR；PR 撤回图片或未合并关闭时恢复图片链接和评论预占位，合并后补回普通附件链接供追溯。评论 API 更新失败时，接管意图保存在缓存中，后续运行会继续处理。
 

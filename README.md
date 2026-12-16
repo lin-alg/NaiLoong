@@ -61,7 +61,7 @@ NaiLoong/
 这是一个无需构建的静态网站。在仓库根目录运行：
 
 ```bash
-python -m http.server 8080
+python -m http.server 8080 --bind 127.0.0.1
 ```
 
 然后在浏览器访问 <http://localhost:8080>。不要直接打开 `index.html`，否则可能有CORS问题。

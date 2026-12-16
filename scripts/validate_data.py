@@ -4,10 +4,11 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import sys
 from pathlib import Path, PurePosixPath
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, quote_from_bytes, unquote_to_bytes, urlsplit
 
 if __package__:
     from .new_data_contract import validate_facets, validate_new_contract
@@ -34,6 +35,26 @@ def _pairs_without_duplicates(pairs):
     return result
 
 
+def _reject_json_constant(value):
+    raise ValueError(f"non-standard JSON constant {value!r}")
+
+
+def _finite_json_float(value):
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError(f"non-finite JSON number {value!r}")
+    return number
+
+
+def _loads_strict(text: str):
+    return json.loads(
+        text,
+        object_pairs_hook=_pairs_without_duplicates,
+        parse_constant=_reject_json_constant,
+        parse_float=_finite_json_float,
+    )
+
+
 def _display_path(path: Path, root: Path) -> str:
     try:
         return path.relative_to(root).as_posix()
@@ -55,6 +76,8 @@ def validate_data(root: Path | str) -> list[str]:
     data_dir = root / "data"
     errors: list[str] = []
 
+    if data_dir.is_symlink():
+        return ["data/: symbolic links are not allowed"]
     if not data_dir.is_dir():
         return ["data/: directory not found"]
 
@@ -65,9 +88,15 @@ def validate_data(root: Path | str) -> list[str]:
     loaded = {}
     for path in json_files:
         relative = _display_path(path, root)
+        if path.is_symlink() or not path.is_file():
+            errors.append(f"{relative}: symbolic links and non-regular files are not allowed")
+            continue
         try:
+            if path.stat().st_size > 10 * 1024 * 1024:
+                errors.append(f"{relative}: JSON file exceeds the 10 MiB safety limit")
+                continue
             text = path.read_text(encoding="utf-8")
-            value = json.loads(text, object_pairs_hook=_pairs_without_duplicates)
+            value = _loads_strict(text)
         except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
             errors.append(f"{relative}: invalid JSON: {exc}")
             continue
@@ -126,7 +155,7 @@ def validate_data(root: Path | str) -> list[str]:
         except ValueError:
             errors.append(f"{owner}: {field} must stay inside data/: {value!r}")
             return None
-        if path.suffix.lower() != ".json":
+        if path.suffix != ".json":
             errors.append(f"{owner}: {field} must reference a .json file: {value!r}")
             return None
         return path
@@ -214,6 +243,7 @@ def validate_data(root: Path | str) -> list[str]:
             referenced_entries.add(entry_path)
             entries = loaded.get(entry_path, INVALID)
             if entries is INVALID:
+                errors.append(f"{_display_path(entry_path, root)}: referenced JSON was not loaded")
                 continue
             if not isinstance(entries, list):
                 errors.append(f"{_display_path(entry_path, root)}: expected a JSON array")
@@ -259,12 +289,16 @@ def validate_data(root: Path | str) -> list[str]:
                     )
                 else:
                     referenced_entries.add(voice_path)
-                    _validate_voice_entries(
-                        loaded.get(voice_path, INVALID),
-                        _display_path(voice_path, root),
-                        root,
-                        errors,
-                    )
+                    voice_value = loaded.get(voice_path, INVALID)
+                    if voice_value is INVALID:
+                        errors.append(f"{_display_path(voice_path, root)}: referenced JSON was not loaded")
+                    else:
+                        _validate_voice_entries(
+                            voice_value,
+                            _display_path(voice_path, root),
+                            root,
+                            errors,
+                        )
 
         if role_id and category_paths:
             tags_value = role.get("tags")
@@ -278,6 +312,7 @@ def validate_data(root: Path | str) -> list[str]:
                 else:
                     tag_definitions = loaded.get(tags_path, INVALID)
                     if tag_definitions is INVALID:
+                        errors.append(f"{_display_path(tags_path, root)}: referenced JSON was not loaded")
                         continue
                     local_ids, labels = _validate_tag_definitions(
                         tag_definitions, _display_path(tags_path, root), errors
@@ -371,7 +406,28 @@ def _validate_url(value, owner, root, errors):
         ):
             errors.append(f'{owner}: compact image URL has an invalid owner, commit, or path')
             return None
-        return f"https://github.com/{owner_name.lower()}/NaiLoong/blob/{commit.lower()}/{PurePosixPath(compact_path).as_posix()}"
+        normalized_segments = []
+        for part in file_parts:
+            if re.search(r"%(?![0-9A-Fa-f]{2})", part):
+                errors.append(f'{owner}: image path contains malformed percent encoding')
+                return None
+            raw = unquote_to_bytes(part)
+            if any(byte < 0x20 or byte == 0x7f for byte in raw):
+                errors.append(f'{owner}: image path contains control characters')
+                return None
+            try:
+                decoded = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                errors.append(f'{owner}: image path is not valid UTF-8')
+                return None
+            if decoded in {".", ".."}:
+                errors.append(f'{owner}: image path must stay inside the fork image commit')
+                return None
+            if decoded.lower().endswith((".svg", ".svgz")):
+                errors.append(f'{owner}: SVG images are not accepted')
+                return None
+            normalized_segments.append(quote_from_bytes(raw, safe="!$&'()*+,;=:@-._~"))
+        return f"https://github.com/{owner_name.lower()}/NaiLoong/blob/{commit.lower()}/{'/'.join(normalized_segments)}"
 
     if value.startswith("assets/placeholders/"):
         local_path = PurePosixPath(value)
@@ -436,7 +492,7 @@ def _validate_url(value, owner, root, errors):
         )
         return None
 
-    if not owner_name or not repo_name or repo_name.lower() != "nailoong":
+    if not re.fullmatch(r"[A-Za-z0-9-]+", owner_name) or not repo_name or repo_name.lower() != "nailoong":
         errors.append(f'{owner}: "url" must point to a NaiLoong fork')
         return None
 
@@ -448,20 +504,41 @@ def _validate_url(value, owner, root, errors):
     commit = ref_parts[0].lower()
     file_parts = ref_parts[1:]
 
-    parts = PurePosixPath("/".join(file_parts))
     if (
         not file_parts
-        or parts.is_absolute()
         or any(part in {"", ".", ".."} for part in file_parts)
         or any("\\" in part for part in file_parts)
     ):
         errors.append(f'{owner}: image path must stay inside the fork image commit')
         return None
+    normalized_segments = []
+    for part in file_parts:
+        if re.search(r"%(?![0-9A-Fa-f]{2})", part):
+            errors.append(f'{owner}: image path contains malformed percent encoding')
+            return None
+        raw = unquote_to_bytes(part)
+        if any(byte < 0x20 or byte == 0x7f for byte in raw):
+            errors.append(f'{owner}: image path contains control characters')
+            return None
+        try:
+            decoded = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            errors.append(f'{owner}: image path is not valid UTF-8')
+            return None
+        if decoded in {".", ".."}:
+            errors.append(f'{owner}: image path must stay inside the fork image commit')
+            return None
+        if decoded.lower().endswith((".svg", ".svgz")):
+            errors.append(f'{owner}: SVG images are not accepted')
+            return None
+        # Keep encoded separators inside a segment distinct from real path
+        # separators, matching the stable-ID source-key rules.
+        normalized_segments.append(quote_from_bytes(raw, safe="!$&'()*+,;=:@-._~"))
     if owner_name.lower() == "lin-alg":
         errors.append(f'{owner}: image URL must point to a fork, not the source repository')
         return None
 
-    return f"https://github.com/{owner_name.lower()}/NaiLoong/blob/{commit}/{parts.as_posix()}"
+    return f"https://github.com/{owner_name.lower()}/NaiLoong/blob/{commit}/{'/'.join(normalized_segments)}"
 
 
 def _validate_pet(value, root, errors):
@@ -576,10 +653,11 @@ def _validate_voice_entries(value, owner, root, errors):
         if not isinstance(source, str) or not source.strip():
             errors.append(f'{entry_owner}: "src" must be a non-empty path inside assets/audio/')
             continue
-        if source in seen_sources:
+        source_key = PurePosixPath(source).as_posix()
+        if source_key in seen_sources:
             errors.append(f"{entry_owner}: duplicate voice src {source!r}")
             continue
-        seen_sources.add(source)
+        seen_sources.add(source_key)
         _validate_asset_src(source, entry_owner, root, errors, "src", "assets/audio/")
 
 
@@ -630,7 +708,14 @@ def _validate_tag_definitions(value, owner, errors):
                 continue
             if label in dimension_labels.values():
                 errors.append(f"{owner}: {dimension!r} has duplicate label {label!r}")
-            local_number = int(local_id)
+            try:
+                local_number = int(local_id)
+            except ValueError:
+                errors.append(f"{owner}: {dimension!r} has invalid local tag id {local_id!r}")
+                continue
+            if local_number > 9007199254740991:
+                errors.append(f"{owner}: {dimension!r} tag id exceeds JavaScript safe integer range")
+                continue
             dimension_ids.add(local_number)
             dimension_labels[local_number] = label
     return local_ids, labels

@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import sys
@@ -14,11 +15,9 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import quote_from_bytes, unquote_to_bytes
 
 try:
-    from .validate_data import _validate_url
-    from .validate_data import validate_data
+    from .validate_data import _loads_strict, _validate_url, validate_data
 except ImportError:  # pragma: no cover - direct script execution
-    from validate_data import _validate_url
-    from validate_data import validate_data
+    from validate_data import _loads_strict, _validate_url, validate_data
 
 
 ID_PATTERN = re.compile(r"m-[0-9a-f]{24}\Z")
@@ -31,7 +30,24 @@ class MigrationError(ValueError):
 
 
 def _load_json(path: Path):
-    return json.loads(path.read_text(encoding="utf-8"))
+    return _loads_strict(path.read_text(encoding="utf-8"))
+
+
+def _atomic_write(path: Path, content: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    temporary_path = Path(temporary)
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if path.exists():
+            os.chmod(temporary_path, path.stat().st_mode)
+        os.replace(temporary_path, path)
+    finally:
+        if temporary_path.exists():
+            temporary_path.unlink()
 
 
 def _source_key(url: str, owner: str, root: Path) -> str:
@@ -64,7 +80,13 @@ def plan_migration(root: Path | str) -> dict[Path, object]:
     """Return changed JSON values without writing any files."""
     root = Path(root).resolve()
     data_dir = root / "data"
+    if data_dir.is_symlink():
+        raise MigrationError("data/ must be a regular directory, not a symbolic link")
+    if any(path.is_symlink() for path in data_dir.rglob("*")):
+        raise MigrationError("data/ must not contain symbolic links")
     manifest_path = data_dir / "manifest.json"
+    if manifest_path.is_symlink():
+        raise MigrationError("data/manifest.json must be a regular file, not a symbolic link")
     manifest = _load_json(manifest_path)
     if not isinstance(manifest, list):
         raise MigrationError("data/manifest.json: expected an array")
@@ -83,7 +105,10 @@ def plan_migration(root: Path | str) -> dict[Path, object]:
             subcategory.setdefault("media", MEDIA_BY_SUBCATEGORY.get(subcategory.get("id"), "unknown"))
             if subcategory["media"] not in MEDIA_VALUES:
                 raise MigrationError(f"data/manifest.json: role #{role_index} subcategory #{sub_index} has invalid media")
-            path = (data_dir / subcategory["file"]).resolve()
+            raw_path = data_dir / subcategory["file"]
+            if raw_path.is_symlink():
+                raise MigrationError(f"{subcategory['file']}: symbolic links are not supported")
+            path = raw_path.resolve()
             try:
                 path.relative_to(data_dir.resolve())
             except ValueError as exc:
@@ -129,13 +154,13 @@ def validate_planned_data(root: Path | str, changes: dict[Path, object]) -> None
         return
     with tempfile.TemporaryDirectory(prefix="nailoong-migration-") as temporary:
         validation_root = Path(temporary)
-        shutil.copytree(root / "data", validation_root / "data")
+        shutil.copytree(root / "data", validation_root / "data", symlinks=True)
         if (root / "assets").is_dir():
             shutil.copytree(root / "assets", validation_root / "assets")
         for path, value in changes.items():
             staged_path = validation_root / path.relative_to(root)
             staged_path.write_text(
-                json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+                json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8"
             )
         validation_errors = validate_data(validation_root)
     if validation_errors:
@@ -154,7 +179,7 @@ def apply_migration(root: Path | str) -> int:
     original_bytes = {path: path.read_bytes() for path in changes}
     try:
         for path, value in changes.items():
-            path.write_bytes((json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+            _atomic_write(path, (json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8"))
         validation_errors = validate_data(root)
         if validation_errors:
             raise MigrationError(
@@ -164,7 +189,7 @@ def apply_migration(root: Path | str) -> int:
         restore_errors = []
         for path, content in original_bytes.items():
             try:
-                path.write_bytes(content)
+                _atomic_write(path, content)
             except OSError as restore_error:  # pragma: no cover - filesystem failure
                 restore_errors.append(f"{path}: {restore_error}")
         if restore_errors:
@@ -191,7 +216,7 @@ def main(argv: list[str] | None = None) -> int:
             print("Offline data validation passed.")
             for path in changes:
                 print(path.relative_to(Path(args.root).resolve()).as_posix())
-    except (OSError, json.JSONDecodeError, MigrationError) as exc:
+    except (OSError, UnicodeError, ValueError) as exc:
         print(f"Migration failed: {exc}", file=sys.stderr)
         return 1
     return 0

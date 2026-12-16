@@ -80,7 +80,8 @@
     if (state.page > 1) params.set("page", state.page);
     if (state.batches > 1) params.set("batches", state.batches);
     if (state.pageSize !== 16) params.set("size", state.pageSize);
-    return "#" + path + (params.size ? "?" + params : "");
+    const query = params.toString();
+    return "#" + path + (query ? "?" + query : "");
   }
 
   global.LibraryRoute = { entry, parse, format, sizes };
