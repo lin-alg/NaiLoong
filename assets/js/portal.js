@@ -18,6 +18,26 @@
     return [[onsetMs, parts[0]], [beatMs, parts[1]]];
   }
 
+  const LOOK_X = 10;
+  const LOOK_Y = 7;
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  function gazeFromPointer(box, clientX, clientY) {
+    const dx = clientX - (box.left + box.width / 2);
+    const dy = clientY - (box.top + box.height / 2);
+    const reachX = box.width / 2 + 220;
+    const reachY = box.height / 2 + 160;
+    return {
+      x: clamp(dx / reachX * LOOK_X, -LOOK_X, LOOK_X),
+      y: clamp(dy / reachY * LOOK_Y, -LOOK_Y, LOOK_Y)
+    };
+  }
+  function randomGaze(random = Math.random) {
+    return {
+      x: (random() * 2 - 1) * LOOK_X,
+      y: (random() * 2 - 1) * LOOK_Y
+    };
+  }
+
   let portrait;
   let frame = 0;
   const timers = new Set();
@@ -226,16 +246,57 @@
       document.getElementById("contribute")];
     pages.forEach(page => sizes.observe(page));
     setupPaging(pages, motion);
-    portrait.addEventListener("pointermove", event => {
-      if (motion.matches) return;
-      const box = portrait.getBoundingClientRect();
-      portrait.style.setProperty("--look-x", (event.clientX - box.left) / box.width * 12 - 6 + "px");
-      portrait.style.setProperty("--look-y", (event.clientY - box.top) / box.height * 12 - 6 + "px");
-    });
-    portrait.addEventListener("pointerleave", () => {
+    let gazeTimer = 0;
+    let pointerInside = false;
+    const setGaze = ({ x, y }) => {
+      portrait.style.setProperty("--look-x", x + "px");
+      portrait.style.setProperty("--look-y", y + "px");
+    };
+    const clearGaze = () => {
       portrait.style.removeProperty("--look-x");
       portrait.style.removeProperty("--look-y");
+    };
+    const canGaze = () => !motion.matches && !document.hidden && document.documentElement.dataset.view === "portal";
+    const stopRandomGaze = () => {
+      if (gazeTimer) clearTimeout(gazeTimer);
+      gazeTimer = 0;
+    };
+    const scheduleRandomGaze = () => {
+      stopRandomGaze();
+      if (!canGaze() || pointerInside) return;
+      gazeTimer = setTimeout(() => {
+        gazeTimer = 0;
+        if (!canGaze() || pointerInside) return;
+        setGaze(randomGaze());
+        scheduleRandomGaze();
+      }, 2600 + Math.random() * 3000);
+    };
+    const syncGaze = () => {
+      if (!canGaze()) {
+        stopRandomGaze();
+        clearGaze();
+      } else if (!pointerInside) {
+        scheduleRandomGaze();
+      }
+    };
+    window.addEventListener("pointermove", event => {
+      pointerInside = true;
+      stopRandomGaze();
+      if (!canGaze()) return;
+      if (event.clientX < window.innerWidth / 2) {
+        clearGaze();
+        return;
+      }
+      setGaze(gazeFromPointer(portrait.getBoundingClientRect(), event.clientX, event.clientY));
     });
+    const releasePointer = () => {
+      pointerInside = false;
+      scheduleRandomGaze();
+    };
+    document.documentElement.addEventListener("pointerleave", releasePointer);
+    window.addEventListener("blur", releasePointer);
+    window.addEventListener("hashchange", syncGaze);
+    scheduleRandomGaze();
     let line = 0;
     portrait.addEventListener("click", async () => {
       const voices = api.voices();
@@ -255,12 +316,16 @@
         timers.add(setTimeout(reset, action?.endMs || 2000));
       }
     });
-    motion.addEventListener("change", reset);
+    motion.addEventListener("change", () => {
+      reset();
+      syncGaze();
+    });
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && document.documentElement.dataset.view === "portal") api.stopVoice();
+      syncGaze();
     });
     setupStage(api, motion);
   }
 
-  window.NaiPortal = { mount, reset, cues };
+  window.NaiPortal = { mount, reset, cues, gazeFromPointer, randomGaze };
 })();

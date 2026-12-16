@@ -13,7 +13,20 @@ const source = fs.readFileSync("assets/js/portal.js", "utf8").replace(
   "portrait = { dataset: {} }; window.preview = { portrait, finishLaugh, pageTarget, perform }; window.NaiPortal ="
 );
 vm.runInNewContext(source, context);
-const { cues } = context.window.NaiPortal;
+const { cues, gazeFromPointer, randomGaze } = context.window.NaiPortal;
+const gazeBox = { left: 0, top: 0, width: 100, height: 100 };
+const near = gazeFromPointer(gazeBox, 40, 45);
+assert.ok(Math.abs(near.x) < 1 && Math.abs(near.y) < 1);
+const topLeft = gazeFromPointer(gazeBox, -1000, -1000);
+assert.equal(topLeft.x, -10); assert.equal(topLeft.y, -7);
+const center = gazeFromPointer(gazeBox, 50, 50);
+assert.equal(center.x, 0); assert.equal(center.y, 0);
+const bottomRight = gazeFromPointer(gazeBox, 1000, 1000);
+assert.equal(bottomRight.x, 10); assert.equal(bottomRight.y, 7);
+const randomMin = randomGaze(() => 0);
+assert.equal(randomMin.x, -10); assert.equal(randomMin.y, -7);
+const randomMax = randomGaze(() => 1);
+assert.equal(randomMax.x, 10); assert.equal(randomMax.y, 7);
 const plan = (action, reduced = false) => Array.from(cues(action, reduced), pair => Array.from(pair));
 
 const poses = {

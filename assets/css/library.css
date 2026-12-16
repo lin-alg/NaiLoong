@@ -248,7 +248,7 @@
 .enter-library:active::after { transform: skew(-10deg) rotate(-2deg) translate(4px,4px); }
 .cover-art { position: relative; background: none; padding: 0; color: var(--ink); border: none; cursor: pointer; }
 .cover-art svg { display: block; width: 100%; overflow: visible; }
-.cover-art .look { transition: transform .16s; }
+.cover-art .look { transition: transform .28s ease-out; }
 #coverVoice {
   position: absolute;
   top: 4%; right: 8%;
