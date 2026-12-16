@@ -512,15 +512,44 @@
     setState("fear", 0);
   }
 
-  function closeMenu() {
+  function focusPet() {
+    if (!node || node.hidden || node.tabIndex < 0) return;
+    try {
+      node.focus({ preventScroll: true });
+    } catch (err) {
+      node.focus();
+    }
+  }
+
+  function closeMenu(restoreFocus = false) {
     if (!menu) return;
+    if (restoreFocus) focusPet();
     menu.remove();
     menu = null;
     document.removeEventListener("pointerdown", onDocPointer, true);
   }
 
+  function menuKeydown(event) {
+    if (event.key === "Escape" || event.key === "Tab") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeMenu(true);
+      return;
+    }
+    const moves = { ArrowDown: 1, ArrowUp: -1, Home: "first", End: "last" };
+    if (!(event.key in moves)) return;
+    event.preventDefault();
+    const items = Array.from(menu?.querySelectorAll(".pet-menu-item") || []);
+    if (!items.length) return;
+    const current = items.indexOf(document.activeElement);
+    const move = moves[event.key];
+    const index = move === "first" ? 0 : move === "last" ? items.length - 1 :
+      current < 0 ? (move > 0 ? 0 : items.length - 1) : (current + move + items.length) % items.length;
+    items[index].focus();
+  }
+
   function onDocPointer(event) {
-    if (menu && !menu.contains(event.target)) closeMenu();
+    if (menu && !menu.contains(event.target)) closeMenu(true);
   }
 
   function openMenu(event) {
@@ -528,6 +557,7 @@
     menu = document.createElement("div");
     menu.className = "pet-menu";
     menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", "奶蛙桌宠操作");
     const items = [
       { label: "说一句", run: speak },
       {
@@ -555,9 +585,10 @@
       row.type = "button";
       row.className = "pet-menu-item";
       row.setAttribute("role", "menuitem");
+      row.setAttribute("tabindex", "-1");
       row.textContent = item.label;
       row.addEventListener("click", () => {
-        closeMenu();
+        closeMenu(true);
         wake();
         item.run();
       });
@@ -569,7 +600,9 @@
     const height = menu.offsetHeight || 150;
     menu.style.left = Math.max(6, Math.min(window.innerWidth - width - 6, rect.left)) + "px";
     menu.style.top = Math.max(6, Math.min(viewport().height - height - 6, rect.top - height - 6)) + "px";
+    menu.addEventListener("keydown", menuKeydown);
     document.addEventListener("pointerdown", onDocPointer, true);
+    menu.querySelector(".pet-menu-item")?.focus({ preventScroll: true });
   }
 
   function hide() {
@@ -577,9 +610,9 @@
       localStorage.setItem("nai-pet-off", "1");
     } catch (err) {
     }
+    closeMenu(true);
     if (node) node.hidden = true;
     applyTransform();
-    closeMenu();
     if (frameId) {
       window.cancelAnimationFrame(frameId);
       frameId = 0;
@@ -589,7 +622,7 @@
 
   function show() {
     try {
-      localStorage.removeItem("nai-pet-off");
+      localStorage.setItem("nai-pet-off", "0");
     } catch (err) {
     }
     if (!node) return;
@@ -645,7 +678,7 @@
     node.addEventListener("pointerdown", (event) => {
       if (event.button !== 0 && event.pointerType === "mouse") return;
       wake();
-      closeMenu();
+      closeMenu(true);
       beginDrag(event);
     });
     node.addEventListener("pointermove", moveDrag);
@@ -677,6 +710,10 @@
         facing = 1;
         velocity.x = 90;
         setState("walk-right", 1200);
+      } else if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+        event.preventDefault();
+        wake();
+        openMenu();
       }
     });
     window.addEventListener("resize", () => {
@@ -727,7 +764,7 @@
       stored = localStorage.getItem("nai-pet-off");
     } catch (err) {
     }
-    if (stored === "1") {
+    if (stored !== "0") {
       node.hidden = true;
       if (typeof config.onHide === "function") config.onHide();
       return;

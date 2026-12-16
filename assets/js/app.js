@@ -29,6 +29,7 @@
   };
   let library, catalog, favorites, detail, origin, lastHash;
   let visibleRows = [];
+  let undoFavoriteRow = null;
   const uploadState = {
     entries: [],
     uploading: false
@@ -385,6 +386,7 @@
       library.render();
       return;
     }
+    undoFavoriteRow = removed ? row : null;
     $("undoFavorite").hidden = !removed;
     if (library.isFavorites()) {
       const index = visibleRows.indexOf(row);
@@ -587,9 +589,17 @@
   function applyRoute() {
     const hash = location.hash;
     const view = window.LibraryRoute.entry(hash, location.hostname);
+    const detailRow = hash.startsWith("#m/") ? catalog?.byId.get(hash.slice(3)) : null;
+    const setTitle = hash.startsWith("#set/") ? catalog?.setById.get(hash.slice(5).split("?")[0])?.title : "";
     document.documentElement.dataset.view = view;
     document.title = view === "portal" ? "奶-hub — 奶家人的圣地" : view === "contribute" ? "参与奶-hub" :
-      /^#discover(?:\?|$)/.test(hash) ? "奶-hub 专题" : "奶-hub 表情库";
+      hash.startsWith("#m/") ? (detailRow?.item.title || "表情详情") + " · 奶-hub" :
+        /^#favorites(?:\?|$)/.test(hash) ? "我的收藏 · 奶-hub" :
+          hash.startsWith("#set/") ? (setTitle || "表情套装") + " · 奶-hub 专题" :
+            /^#discover(?:\?|$)/.test(hash) ? "奶-hub 专题" : "奶-hub 表情库";
+    const skipLink = document.querySelector(".skip-link");
+    if (skipLink) skipLink.setAttribute("href", view === "portal" ? "#library" : view === "contribute" ? "#contribute" : "#main");
+    setMobileMenu(false);
     if (view === "portal") {
       preparePortal();
       library?.frontPage();
@@ -607,6 +617,7 @@
       if (row) { openDetail(row, null, true); return; }
       toast("这张表情暂时不可用，已回到表情库");
       history.replaceState(null, "", "#library");
+      document.title = "奶-hub 表情库";
     }
     if (view !== "library") library.leave();
     else if (!returning || library.isFavorites()) library.restore(location.hash);
@@ -618,8 +629,14 @@
       const target = previous.random ? el.randomBtn : el.grid.children[slot]?.querySelector(".card-open");
       focusQuietly(target && !target.disabled ? target : el.resultCount);
     } else if (lastHash !== undefined) {
-      window.scrollTo(0, 0);
-      if (view === "library") focusQuietly($("discover").hidden ? el.resultCount : $("discover").querySelector("h1"));
+      if (view === "contribute") {
+        const target = $("contribute");
+        target?.scrollIntoView({ behavior: prefersReducedMotion() ? "instant" : "smooth", block: "start" });
+        focusQuietly(target);
+      } else {
+        window.scrollTo(0, 0);
+        if (view === "library") focusQuietly($("discover").hidden ? el.resultCount : $("discover").querySelector("h1"));
+      }
     }
     lastHash = location.hash;
   }
@@ -924,8 +941,10 @@
     $("prevImage").disabled = at <= 0;
     $("nextImage").disabled = at < 0 || at >= rows.length - 1;
     el.imageDialogTitle.textContent = item.title;
+    document.title = item.title + " · 奶-hub 表情详情";
     el.imageDialogOwner.textContent = data.sourceOwner;
     el.imageDialogOwner.href = data.sourceOwnerUrl || "#";
+    el.imageDialogOwner.hidden = !data.sourceOwner;
     el.imageDialogSourceLink.href = data.sourceFile || "#";
     el.imageDialogSource.hidden = !data.sourceFile;
     $("openOriginal").href = url;
@@ -1006,6 +1025,7 @@
       image.hidden = false;
       preview.hidden = true;
       el.imageDialogStatus.hidden = true;
+      $("retryOriginal").hidden = true;
     };
     image.onerror = () => {
       if (detail !== current || window.GhImg?.advance(image)) return;
@@ -1097,9 +1117,14 @@
       $("trialResult").textContent = !word ? "" : hit ? "已经能搜到，请换个词。" : "当前搜不到。补进关键词后就能搜到这张图。仅本地预览。";
     };
     $("undoFavorite").onclick = () => {
-      favorites.undo();
+      const row = undoFavoriteRow;
+      const restored = favorites.undo();
+      undoFavoriteRow = null;
       $("undoFavorite").hidden = true;
       library.refresh();
+      if (!restored) return;
+      const card = row ? el.grid.children[visibleRows.indexOf(row)] : null;
+      focusQuietly(card?.querySelector("[data-favorite-toggle]") || el.resultCount);
     };
     $("main").addEventListener("click", event => {
       if (event.target.id === "exportFavorites") saveBlob(new Blob([favorites.exportText()], { type: "application/json" }), "nai-favorites.json");
@@ -1256,7 +1281,8 @@
 
   function syncPetPause() {
     if (!window.NaiPet) return;
-    const modalOpen = (el.imageDialog && el.imageDialog.open) || (el.uploadDialog && el.uploadDialog.open);
+    const modalOpen = (el.imageDialog && el.imageDialog.open) || (el.uploadDialog && el.uploadDialog.open) ||
+      (el.comingSoonDialog && el.comingSoonDialog.open);
     window.NaiPet.setPaused(modalOpen);
   }
 
@@ -1497,7 +1523,11 @@
     });
     el.comingSoonClose.addEventListener("click", () => el.comingSoonDialog.close());
     el.comingSoonDialog.addEventListener("click", (event) => {
-      if (event.target === el.comingSoonDialog) el.comingSoonDialog.close();
+      if (event.target !== el.comingSoonDialog) return;
+      const rect = el.comingSoonDialog.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
+        el.comingSoonDialog.close();
+      }
     });
     el.uploadChoose.addEventListener("click", () => el.uploadInput.click());
     el.uploadInput.addEventListener("change", selectUploadFiles);
@@ -1521,6 +1551,8 @@
       uploadState.entries.splice(index, 1);
       renderUploadList();
       setUploadProgress(0, 0, uploadState.entries.length, "等待上传");
+      const next = el.uploadList.querySelectorAll("[data-upload-remove]")[Math.min(index, uploadState.entries.length - 1)];
+      focusQuietly(next || el.uploadChoose);
     });
     el.uploadDialog.addEventListener("close", () => {
       releaseUploadFiles();
@@ -1574,6 +1606,7 @@
       }
       const link = event.target.closest(".download-btn");
       if (link) {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         try {
           await downloadOriginal(link.href);
@@ -1590,9 +1623,12 @@
 
     document.addEventListener("contextmenu", (event) => {
       const target = imageTargetOf(event.target);
-      if (!target) return;
-      event.preventDefault();
-      openContextMenu(event, target);
+      if (target) {
+        event.preventDefault();
+        openContextMenu(event, target);
+        return;
+      }
+      if (Math.random() < EASTER_EGG.chance) playEasterEgg();
     });
 
     (el.naiwaToggles || []).forEach((node) => {
@@ -1605,11 +1641,6 @@
 
     [el.imageDialog, el.uploadDialog, el.comingSoonDialog].forEach((dlg) => {
       dlg.addEventListener("close", syncPetPause);
-    });
-
-    // 页面任意位置右键都有机会触发彩蛋，和图片菜单互不影响。
-    document.addEventListener("contextmenu", () => {
-      if (Math.random() < EASTER_EGG.chance) playEasterEgg();
     });
 
     el.ctxMenu.addEventListener("click", (event) => {

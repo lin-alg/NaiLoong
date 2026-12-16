@@ -46,7 +46,8 @@
 
   function renderNav() {
     el.docNav.innerHTML = DOCS.map((doc) =>
-      '<a class="side-item' + (doc.id === currentId ? " is-active" : "") + '" href="#/' + doc.id + '">' +
+      '<a class="side-item' + (doc.id === currentId ? " is-active" : "") + '" href="#/' + doc.id + '"' +
+      (doc.id === currentId ? ' aria-current="page"' : "") + ">" +
       '<span class="side-name">' + doc.title + "</span></a>"
     ).join("");
   }
@@ -82,7 +83,8 @@
     } catch (err) {
     }
     const node = document.getElementById(id);
-    if (node) node.scrollIntoView({ behavior: "smooth", block: "start" });
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (node) node.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "start" });
   }
 
   async function showDoc(id, anchor) {
