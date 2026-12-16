@@ -1,0 +1,483 @@
+(function (global) {
+  "use strict";
+
+  function create({ index, favorites, renderCards, openDetail, announce, esc, preferredSize, saveSize }) {
+    const $ = id => document.getElementById(id);
+    const route = global.LibraryRoute;
+    const search = global.MemeSearch;
+    const input = $("searchInput");
+    const dialog = $("filterDialog");
+    const media = { animated: "动图", static: "静图", unknown: "其他格式" };
+    const choices = [...new Set(index.rows.map(row => row.media))];
+    let state, result, draft, timer, lastRandom, recovery;
+    let composing = false;
+    let typing = false;
+    const selectedChar = filters => filters.role?.length === 1 && index.roles.get(filters.role[0]);
+    const currentSet = () => index.setById.get(state.setId);
+    const source = () => state.view === "favorites" ? favorites.rows() : currentSet()?.rows || index.rows;
+    let browsing;
+    function calculate(filters) {
+      const plain = state.view === "library" && !state.query.trim() && !Object.keys(filters).length;
+      if (plain && !browsing) browsing = search.browseRows(index);
+      return search.query(plain ? browsing : source(), state.query, filters);
+    }
+
+    function options(filters) {
+      const groups = [
+        { key: "role", title: "角色", items: [...index.roles].map(([id, char]) => [id, char.meta.name]) }
+      ];
+      for (const dim of index.dimensions) {
+        groups.push({ key: dim.id, title: dim.zh, items: dim.values.map(v => [v.id, v.zh]) });
+      }
+      const char = selectedChar(filters);
+      if (char) {
+        for (const cat of char.tagIndex.cats) {
+          groups.push({ key: "tag:" + cat.key, title: cat.label, items: cat.items.map(i => [String(i.local), i.label]) });
+        }
+        const extra = [...char.subs].filter(([id, sub]) => id !== search.mediaOf(sub.meta) || search.mediaOf(sub.meta) === "unknown");
+        if (extra.length) groups.push({ key: "sub", title: "分类", items: extra.map(([id, sub]) => [id, sub.meta.name]) });
+      }
+      return groups;
+    }
+
+    function choice(filters, counts, key, value, label, count = true) {
+      const on = value === "" ? !filters[key] : !!filters[key]?.includes(value);
+      const total = counts[key]?.get(value) || 0;
+      return '<button class="filter-choice" type="button" data-filter="' + esc(key) + '" data-value="' + esc(value) +
+        '" aria-pressed="' + on + '"><span>' + (on && value ? "✓ " : "") + esc(label) + "</span>" +
+        (count && value ? "<small>" + total + "</small>" : "") + "</button>";
+    }
+
+    function drawFilters(target, filters, counts) {
+      const groups = options(filters);
+      const expanded = new Set([...target.querySelectorAll("details[open]")].map(node => node.dataset.key));
+      const first = !target.childElementCount;
+      target.innerHTML = groups.filter(group => group.items.length).map(({ key, title, items }, i) =>
+        '<details data-key="' + esc(key) + '"' + (expanded.has(key) || (first && i < 3) || filters[key] ? " open" : "") +
+        "><summary>" + esc(title) + "</summary>" +
+        (key === "role" ? choice(filters, counts, key, "", "全部角色") : "") +
+        items.map(([id, name]) => choice(filters, counts, key, id, name)).join("") + "</details>"
+      ).join("");
+    }
+
+    function updateFilter(filters, key, value) {
+      const next = { ...filters };
+      const values = new Set(next[key] || []);
+      if (!value) values.clear();
+      else if (values.has(value)) values.delete(value);
+      else values.add(value);
+      if (values.size) next[key] = [...values];
+      else delete next[key];
+      if (key === "role") {
+        for (const k of Object.keys(next)) if (k === "sub" || k.startsWith("tag:")) delete next[k];
+      }
+      return next;
+    }
+
+    function drawConditions() {
+      const { filters } = state;
+      const groups = options(filters);
+      groups.push({ key: "media", items: Object.entries(media) });
+      const buttons = [];
+      for (const [key, values] of Object.entries(filters)) {
+        const group = groups.find(g => g.key === key);
+        for (const value of values) {
+          const label = group?.items.find(([id]) => id === value)?.[1] || value;
+          buttons.push('<button class="remove-filter" data-filter="' + esc(key) + '" data-value="' + esc(value) +
+            '" aria-label="移除' + esc(label) + '">' + esc(label) + ' ×</button>');
+        }
+      }
+      $("conditions").innerHTML = buttons.length ? buttons.join("") +
+        '<button class="btn btn-ghost" id="clearFilters">清除筛选</button>' : "";
+      $("openFilters").textContent = "筛选" + (buttons.length ? " (" + buttons.length + ")" : "");
+      $("allResults").hidden = !buttons.length && state.view === "library";
+    }
+
+    function drawScope() {
+      const set = currentSet();
+      const char = selectedChar(state.filters);
+      let html = "";
+      if (set) {
+        const key = "group:" + set.id;
+        const groups = [...new Set(set.rows.flatMap(row => row.facets[key] || []))];
+        const sets = [...index.setById.values()];
+        const next = sets[(sets.indexOf(set) + 1) % sets.length];
+        html = '<div class="scope-heading"><a class="link" href="#discover">← 全部专题</a>' +
+          (sets.length > 1 ? '<a class="link" href="#set/' + esc(next.id) + '">下一套 →</a>' : '') +
+          '</div><h2>' + esc(set.title) + ' <small>' + set.rows.length + ' 张</small></h2>' +
+          (set.description ? "<p>" + esc(set.description) + "</p>" : "") +
+          groups.map(value => choice(state.filters, result.counts, key, value, value)).join("");
+      } else if (state.view === "favorites") {
+        html = '<h2>我的收藏</h2><p>保存在此浏览器' +
+          (favorites.missing() ? " · " + favorites.missing() + " 张暂时不可用" : "") + '</p>' +
+          '<button class="btn btn-secondary" id="exportFavorites">导出收藏</button> ' +
+          '<button class="btn btn-secondary" id="importFavorites">导入收藏</button>';
+      } else if (char && !state.query) {
+        html = '<strong>' + esc(char.meta.name) + '</strong> ' + esc(char.meta.desc || "");
+      }
+      $("scope").innerHTML = html;
+      const links = $("matchedSets");
+      if (state.view === "library" && state.query.trim() && result.rows.length <= 100) {
+        const ids = new Set(result.rows.flatMap(row => row.sets));
+        links.innerHTML = [...ids].slice(0, 3).map(id => {
+          const collection = index.setById.get(id);
+          return '<a href="#set/' + esc(id) + '">' + preview(coverOf(collection)) +
+            '<span>逛逛「' + esc(collection.title) + '」</span> ↗</a>';
+        }).join("");
+      } else links.innerHTML = "";
+      input.placeholder = set ? "搜这一套" : state.view === "favorites" ? "在收藏里找" : "搜表情、角色或标签";
+      $("quick").innerHTML = index.dimensions.flatMap(dim => dim.values
+        .filter(v => v.quick && (result.counts[dim.id]?.get(v.id) || state.filters[dim.id]?.includes(v.id)))
+        .map(v => choice(state.filters, result.counts, dim.id, v.id, v.zh, false))).join("");
+    }
+
+    function drawEmpty() {
+      const empty = $("emptyState");
+      empty.hidden = result.rows.length > 0;
+      if (empty.hidden) return;
+      const noFavorites = state.view === "favorites" && !favorites.rows().length;
+      empty.querySelector("h3").textContent = noFavorites ? "还没有可用的收藏" : "没找到匹配的表情";
+      const message = empty.querySelector("p");
+      message.textContent = noFavorites ? "点表情上的星星，下次回来就在这里。" : "试试更短的词，或帮表情补个叫法。";
+      $("emptyContribute").hidden = noFavorites;
+      if (noFavorites && favorites.warning()) message.textContent = favorites.warning();
+      if (noFavorites) {
+        recovery = { view: "library", filters: {}, query: "" };
+        $("emptyReset").textContent = "去找表情";
+        return;
+      }
+      recovery = { view: "library", setId: undefined, filters: {}, query: "" };
+      $("emptyReset").textContent = "浏览全部表情";
+      for (const key of new Set(["media", "role", ...Object.keys(state.filters)])) {
+        if (!state.filters[key]) continue;
+        const filters = updateFilter(state.filters, key, "");
+        // 解除角色还会清掉角色专属的分类和标签，其余情况复用查询时的计数。
+        const local = key === "role" && Object.keys(state.filters).some(k => k === "sub" || k.startsWith("tag:"));
+        const count = local ? calculate(filters).rows.length : result.relaxed[key];
+        if (!count) continue;
+        const label = key === "media" && result.counts.media?.size === 1
+          ? media[result.counts.media.keys().next().value] : key === "role" && !local ? "其他角色" : "";
+        message.textContent = (label ? label + "里有 " : "放宽筛选后有 ") + count + " 张。";
+        $("emptyReset").textContent = label ? "查看" + label : "放宽筛选";
+        $("emptyContribute").hidden = true;
+        recovery = { filters };
+        return;
+      }
+      const total = state.view === "library" ? result.textMatches : search.query(index.rows, state.query).rows.length;
+      if (total) {
+        $("emptyContribute").hidden = true;
+        message.textContent = "全库里有 " + total + " 张。";
+        $("emptyReset").textContent = "搜全库";
+        recovery.query = state.query;
+      }
+    }
+
+    function preview(row) {
+      const { item, charMeta, subId } = row;
+      const url = global.GhImg.preview(item.url, charMeta.id, subId) || item.url;
+      const legacy = global.GhImg.previewLegacy(item.url, charMeta.id, subId);
+      return '<img loading="lazy" alt="" src="' + esc(url) + '"' +
+        (legacy ? ' data-preview-legacy="' + esc(legacy) + '"' : "") + '>';
+    }
+
+    function loadCovers(target) {
+      target.addEventListener("error", event => {
+        if (event.target.tagName === "IMG" && !global.GhImg.advance(event.target)) event.target.remove();
+      }, true);
+      global.GhImg.decorate(target.querySelectorAll("img"));
+    }
+
+    function coverOf(set) {
+      return set.rows.find(row => row.item.id === set.cover) || set.rows[0];
+    }
+
+    function setCard(set, position) {
+      const cover = coverOf(set);
+      const rest = set.rows.filter(row => row !== cover);
+      const sample = [cover];
+      if (rest.length) sample.push(rest[0]);
+      if (rest.length > 1) sample.push(rest[Math.floor(rest.length / 2)]);
+      const type = set.kind === "series" ? "系列" : "特辑";
+      return '<a class="set-cover" href="#set/' + esc(set.id) + '">' +
+        '<div class="set-prints" data-size="' + sample.length + '">' + sample.map(preview).join("") +
+        '<span>' + type + ' / ' + String(position + 1).padStart(2, "0") + '</span></div>' +
+        '<div class="set-name"><strong>' + esc(set.title) + '</strong><span>' + set.rows.length + ' 张</span></div>' +
+        (set.description ? '<p>' + esc(set.description) + '</p>' : '') + '</a>';
+    }
+
+    function frontPage() {
+      const target = $("frontShelf");
+      const sets = [...index.setById.values()];
+      if (!sets.length || !target || target.childElementCount || document.documentElement.dataset.view !== "portal") return;
+      target.innerHTML = sets.slice(0, 6).map(set =>
+        '<a class="front-print" href="#set/' + esc(set.id) + '">' + preview(coverOf(set)) +
+        '<strong>' + esc(set.title) + '</strong></a>').join("");
+      $("frontPage").hidden = false;
+      loadCovers(target);
+    }
+
+    function discover() {
+      const target = $("discover");
+      if (target.childElementCount) return;
+      const sets = [...index.setById.values()];
+      const roleSamples = new Map();
+      for (const row of index.rows) {
+        const id = row.charMeta.id;
+        if (!roleSamples.has(id)) roleSamples.set(id, []);
+        const samples = roleSamples.get(id);
+        if (samples.length < 3) samples.push(row);
+      }
+      const cards = [...index.roles.values()].filter(({ total }) => total).map(({ meta, total }) =>
+        '<a class="role-cover" href="#/' + esc(meta.id) + '">' +
+        '<div class="sample-strip">' + roleSamples.get(meta.id).map(preview).join("") + '</div>' +
+        '<div class="role-name"><strong>' + esc(meta.name) + '</strong><span>' + total.toLocaleString("zh-CN") + ' 张</span></div>' +
+        '<p>' + esc(meta.desc || "") + '</p></a>');
+      target.innerHTML = '<div class="section-line"><h1 tabindex="-1">发现</h1>' +
+        (sets.length ? '<button type="button" id="randomSet">随便逛一套 ↗</button>' : '') + '</div>' +
+        (sets.length ? '<div class="set-list">' + sets.map(setCard).join("") + '</div>' : '') +
+        '<h2>角色图鉴</h2><div class="role-list">' + cards.join("") + '</div>';
+      if (sets.length) $("randomSet").onclick = () => {
+        location.hash = "#set/" + sets[Math.floor(Math.random() * sets.length)].id;
+      };
+      loadCovers(target);
+    }
+
+    function render(append = false) {
+      if (!state) return;
+      const finding = state.view === "discover";
+      $("discover").hidden = !finding;
+      $("results").hidden = finding;
+      $("main").classList.toggle("discovering", finding);
+      document.querySelectorAll(".header-nav a, .library-bottom a").forEach(link => {
+        if (link.hash === "#" + state.view || (state.view === "set" && link.hash === "#discover")) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+      });
+      if (finding) { result = null; discover(); return; }
+      if (!append) result = calculate(state.filters);
+      const page = search.page(result.rows, state.page, state.pageSize);
+      state.page = page.number;
+      const batches = Math.min(state.batches || 1, page.pages - page.number + 1, Math.floor(128 / state.pageSize));
+      state.batches = batches;
+      if (batches > 1) {
+        page.items = result.rows.slice(page.start, page.start + batches * state.pageSize);
+        if (append) page.appendFrom = (batches - 1) * state.pageSize;
+      }
+      const remaining = result.rows.length - page.start - page.items.length;
+      const more = $("moreMemes");
+      more.hidden = remaining <= 0 || batches >= 8 || (batches + 1) * state.pageSize > 128;
+      more.textContent = "再看 " + Math.min(remaining, state.pageSize) + " 张 ↓";
+      drawScope();
+
+      $("subTabs").innerHTML = ["", ...choices].map(value =>
+        choice(state.filters, result.counts, "media", value, media[value] || "全部", false)).join("");
+      drawConditions();
+      $("resultCount").textContent = result.rows.length.toLocaleString("zh-CN") + " 张表情";
+      $("randomBtn").disabled = !result.rows.length;
+      drawEmpty();
+      renderCards(page, result.rows.length, state.pageSize);
+    }
+
+    function change(patch, edit = false, replace = false) {
+      if (!state || location.hash.startsWith("#m/")) return;
+      clearTimeout(timer);
+      Object.assign(state, { page: 1, batches: 1, query: input.value }, patch);
+      input.value = state.query;
+      render();
+      const hash = route.format(state);
+      if (location.hash !== hash) {
+        history[replace || (typing && edit) ? "replaceState" : "pushState"]({ pageSize: state.pageSize }, "", hash);
+      }
+      typing = edit;
+    }
+
+    // 抽屉和详情各占一个历史位置。先结算输入，避免延迟查询覆盖下一层的地址。
+    function finishInput() {
+      clearTimeout(timer);
+      if (state && !composing && input.value !== state.query) change({}, true);
+      typing = false;
+    }
+
+    function leave() {
+      document.querySelectorAll(".header-nav a, .library-bottom a").forEach(link => {
+        if (link.hash === "#contribute" && document.documentElement.dataset.view === "contribute") {
+          link.setAttribute("aria-current", "page");
+        } else link.removeAttribute("aria-current");
+      });
+      clearTimeout(timer);
+      composing = false;
+      state = null;
+      result = null;
+    }
+
+    function restore(hash, size = history.state?.pageSize) {
+      clearTimeout(timer);
+      composing = false;
+      typing = false;
+      state = route.parse(hash, index, route.sizes.includes(size) ? size : preferredSize);
+      const requested = state.page;
+      const requestedBatches = state.batches || 1;
+      if (state.invalid) announce("链接中的部分条件已失效，已显示可用内容");
+      input.value = state.query;
+      render();
+      if (state.view !== "discover" && (state.invalid || state.page !== requested || state.batches !== requestedBatches) && !location.hash.startsWith("#m/")) {
+        history.replaceState({ pageSize: state.pageSize }, "", route.format(state));
+      } else if (!location.hash.startsWith("#m/") && !history.state?.drawer && history.state?.pageSize !== state.pageSize) {
+        history.replaceState({ pageSize: state.pageSize }, "", location.href);
+      }
+    }
+
+    function goToPage(target) {
+      const page = target === "next" ? state.page + state.batches : target === "prev" ? state.page - 1 : Number(target);
+      if (!Number.isInteger(page) || page === state.page) return;
+      change({ page });
+      global.scrollTo(0, 0);
+      $("resultCount").focus({ preventScroll: true });
+    }
+
+    function drawDraft() {
+      const preview = calculate(draft);
+      drawFilters($("draftFilters"), draft, preview.counts);
+      $("applyDraft").textContent = preview.rows.length ? "查看 " + preview.rows.length + " 张表情" : "暂无结果，放宽筛选";
+      $("applyDraft").disabled = !preview.rows.length;
+    }
+
+    function closeDrawer(apply) {
+      if (!dialog.open) return;
+      dialog.close();
+      if (history.state?.drawer) {
+        const changed = route.format({ ...state, filters: draft }) !== route.format(state);
+        if (apply && changed) change({ filters: draft }, false, true);
+        else history.back();
+      }
+    }
+
+    $("matchedSets").addEventListener("error", event => {
+      if (event.target.tagName === "IMG") event.target.remove();
+    }, true);
+    $("openFilters").onclick = () => {
+      finishInput();
+      draft = { ...state.filters };
+      drawDraft();
+      history.pushState({ drawer: true, pageSize: state.pageSize }, "", location.href);
+      dialog.showModal();
+    };
+    $("closeFilters").onclick = () => closeDrawer(false);
+    $("applyDraft").onclick = () => closeDrawer(true);
+    $("resetDraft").onclick = () => { draft = {}; drawDraft(); };
+    dialog.oncancel = event => { event.preventDefault(); closeDrawer(false); };
+    global.addEventListener("popstate", () => {
+      if (dialog.open) dialog.close();
+      else if (history.state?.drawer && state) {
+        draft = { ...state.filters };
+        drawDraft();
+        dialog.showModal();
+      }
+    });
+
+    function filterClick(event) {
+      const button = event.target.closest("[data-filter]");
+      if (!button) return;
+      const { filter, value } = button.dataset;
+      const parent = button.closest("#draftFilters,#subTabs,#quick,#conditions,#scope");
+      if (dialog.open) {
+        draft = updateFilter(draft, filter, value);
+        drawDraft();
+      } else {
+        change({ filters: updateFilter(state.filters, filter, value) });
+      }
+      const replacement = [...parent.querySelectorAll("[data-filter]")].find(node =>
+        node.dataset.filter === filter && node.dataset.value === value);
+      (replacement || $("resultCount")).focus({ preventScroll: true });
+    }
+    $("main").addEventListener("click", filterClick);
+    dialog.addEventListener("click", filterClick);
+    $("main").addEventListener("click", event => {
+      if (event.target.id === "clearFilters") {
+        change({ filters: {} });
+        $("resultCount").focus({ preventScroll: true });
+      }
+    });
+    $("emptyReset").onclick = () => {
+      change(recovery);
+      $("resultCount").focus({ preventScroll: true });
+      global.scrollTo(0, 0);
+    };
+    $("allResults").onclick = () => {
+      change({ view: "library", setId: undefined, filters: {} });
+      input.focus();
+    };
+    $("searchForm").onsubmit = event => {
+      event.preventDefault();
+      if (!composing) { change({}, true); typing = false; global.scrollTo(0, 0); }
+    };
+    input.addEventListener("compositionstart", () => { composing = true; clearTimeout(timer); });
+    input.addEventListener("compositionend", () => { composing = false; scheduleSearch(); });
+    function scheduleSearch() {
+      clearTimeout(timer);
+      if (!composing) timer = setTimeout(() => {
+        if (!dialog.open && state && input.value !== state.query) change({}, true);
+      }, 140);
+    }
+    input.addEventListener("input", event => {
+      if (!event.isComposing) scheduleSearch();
+    });
+    input.onkeydown = event => {
+      if (event.key === "Escape" && !event.isComposing && !composing) {
+        event.preventDefault();
+        change({ query: "" });
+      }
+    };
+    $("moreMemes").onclick = event => {
+      if (!state || $("moreMemes").hidden) return;
+      if (input.value !== state.query) { finishInput(); return; }
+      const slot = state.batches * state.pageSize;
+      state.batches++;
+      render(true);
+      typing = false;
+      history.replaceState({ pageSize: state.pageSize }, "", route.format(state));
+      const first = $("grid").children[slot];
+      if (first && (event.detail === 0 || $("moreMemes").hidden)) first.querySelector(".card-open").focus({ preventScroll: true });
+    };
+    $("pagerBottom").onclick = event => {
+      const btn = event.target.closest("[data-page]");
+      if (btn && !btn.disabled) goToPage(btn.dataset.page);
+    };
+    $("pagerBottom").onchange = event => {
+      const size = Number(event.target.value);
+      if (!route.sizes.includes(size)) return;
+      preferredSize = size;
+      saveSize(size);
+      change({ pageSize: size });
+      global.scrollTo(0, 0);
+    };
+    $("randomBtn").onclick = () => {
+      finishInput();
+      const rows = result.rows;
+      if (!rows.length) return;
+      const previous = rows.indexOf(lastRandom);
+      const skip = rows.length > 1 && previous !== -1;
+      let i = Math.floor(Math.random() * (rows.length - Number(skip)));
+      if (skip && i >= previous) i++;
+      lastRandom = rows[i];
+      openDetail(lastRandom, $("randomBtn"));
+    };
+    return {
+      restore, leave, render, finishInput, frontPage,
+      currentChar: () => state && selectedChar(state.filters),
+      rows: () => result?.rows || [],
+      page: () => state?.page,
+      isFavorites: () => state?.view === "favorites",
+      refresh: () => {
+        if (!state || state.view === "discover") return;
+        const before = state.page;
+        render();
+        if (dialog.open) drawDraft();
+        else if (before !== state.page && !location.hash.startsWith("#m/")) {
+          history.replaceState({ pageSize: state.pageSize }, "", route.format(state));
+        }
+      }
+    };
+  }
+
+  global.NaiLibrary = { create };
+})(window);
