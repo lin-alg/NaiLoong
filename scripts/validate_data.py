@@ -9,6 +9,11 @@ import sys
 from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qsl, urlsplit
 
+if __package__:
+    from .new_data_contract import validate_facets, validate_new_contract
+else:
+    from new_data_contract import validate_facets, validate_new_contract
+
 
 MARKDOWN_IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
@@ -103,6 +108,7 @@ def validate_data(root: Path | str) -> list[str]:
 
     role_ids = set()
     referenced_entries = set()
+    contract_entries = []
     seen_urls = {}
     data_root = data_dir.resolve()
 
@@ -170,6 +176,10 @@ def validate_data(root: Path | str) -> list[str]:
                 errors.append(f"{category_owner}: expected an object")
                 continue
 
+            media = category.get("media")
+            if "media" in category and media not in ("static", "animated", "unknown"):
+                errors.append(f"{category_owner}: media must be static, animated, or unknown")
+
             category_id = category.get("id")
             if not isinstance(category_id, str) or not category_id.strip():
                 errors.append(f"{category_owner}: needs a non-empty string id")
@@ -214,6 +224,10 @@ def validate_data(root: Path | str) -> list[str]:
                 if not isinstance(entry, dict):
                     errors.append(f"{entry_owner}: expected an object")
                     continue
+
+                contract_entries.append(
+                    (_display_path(entry_path, root), entry_index, role_id, entry)
+                )
 
                 title = entry.get("title")
                 if not isinstance(title, str) or not title.strip():
@@ -295,6 +309,29 @@ def validate_data(root: Path | str) -> list[str]:
                                     errors,
                                 )
 
+    facets_path = (data_dir / "catalog" / "facets.json").resolve()
+    facets_value = loaded.get(facets_path, INVALID)
+    facets = None
+    if facets_path.is_file():
+        if facets_value is INVALID:
+            errors.append("data/catalog/facets.json: file not found or invalid JSON")
+        else:
+            facets = validate_facets(facets_value, errors)
+
+    sets_path = (data_dir / "catalog" / "sets.json").resolve()
+    sets_value = loaded.get(sets_path, INVALID)
+    sets = None
+    if sets_path.is_file():
+        if sets_value is INVALID:
+            errors.append("data/catalog/sets.json: file not found or invalid JSON")
+        else:
+            if not isinstance(sets_value, dict) or type(sets_value.get("version")) is not int or sets_value.get("version") != 1 or not isinstance(sets_value.get("sets"), list):
+                errors.append("data/catalog/sets.json: expected version 1 and a sets array")
+            else:
+                sets = sets_value
+
+    validate_new_contract(contract_entries, role_ids, facets, sets, errors)
+
     pet_path = (data_dir / "pet.json").resolve()
     if pet_path.is_file():
         _validate_pet(loaded.get(pet_path, INVALID), root, errors)
@@ -302,6 +339,8 @@ def validate_data(root: Path | str) -> list[str]:
     for path in json_files:
         resolved = path.resolve()
         if path.name in {"manifest.json", "tags.json", "tag-translations.json", "pet.json"}:
+            continue
+        if resolved in {facets_path, sets_path}:
             continue
         if resolved not in referenced_entries:
             errors.append(f"{_display_path(path, root)}: entry file is not referenced by manifest")
@@ -518,6 +557,20 @@ def _validate_voice_entries(value, owner, root, errors):
         text = entry.get("text")
         if not isinstance(text, str) or not text.strip():
             errors.append(f'{entry_owner}: "text" must be a non-empty string')
+
+        if "action" in entry:
+            action = entry["action"]
+            if not isinstance(action, dict):
+                errors.append(f"{entry_owner}: action must be an object")
+            else:
+                if action.get("pose") not in ("laugh", "greet", "slap", "sway", "puff"):
+                    errors.append(f"{entry_owner}: unknown action pose")
+                beat, end = action.get("beatMs"), action.get("endMs")
+                if type(beat) is not int or type(end) is not int or not 0 < beat < end <= 60000:
+                    errors.append(f"{entry_owner}: action requires integer 0 < beatMs < endMs <= 60000")
+                onset = action.get("onsetMs", 0)
+                if type(onset) is not int or type(beat) is not int or not 0 <= onset < beat:
+                    errors.append(f"{entry_owner}: action requires integer 0 <= onsetMs < beatMs")
 
         source = entry.get("src")
         if not isinstance(source, str) or not source.strip():

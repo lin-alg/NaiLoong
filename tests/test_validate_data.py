@@ -59,6 +59,154 @@ class ValidateDataTests(unittest.TestCase):
     def test_accepts_manifest_entries_tags_and_fork_urls(self):
         self.assertEqual(validate_data(self.root), [])
 
+    def test_accepts_legacy_entries_without_new_contract_files(self):
+        self.assertEqual(validate_data(self.root), [])
+
+    def test_accepts_optional_entry_metadata_and_catalog_relationships(self):
+        entry_id = "m-0123456789abcdef01234567"
+        entries = json.loads((self.root / "data/naiwa/animated.json").read_text(encoding="utf-8"))
+        entries[0].update({
+            "id": entry_id,
+            "info": {
+                "aliases": ["大笑图"], "keywords": ["奶蛙"], "reaction": ["laughing"],
+                "form": ["animal"], "topic": ["campus"], "scene": ["study"],
+                "caption": "哈哈", "description": "奶蛙大笑。",
+            },
+        })
+        self.write_json("data/naiwa/animated.json", entries)
+        self.write_json("data/catalog/facets.json", {
+            "version": 1,
+            "dimensions": [
+                {"id": "reaction", "zh": "反应", "en": "Reaction", "values": [{"id": "laughing", "zh": "大笑", "en": "Laughing", "quick": True}]},
+                {"id": "form", "zh": "造型", "en": "Form", "values": [{"id": "animal", "zh": "动物", "en": "Animal"}]},
+                {"id": "topic", "zh": "主题", "en": "Topic", "values": [{"id": "campus", "zh": "校园", "en": "Campus"}]},
+                {"id": "scene", "zh": "场景", "en": "Scene", "values": [{"id": "study", "zh": "学习", "en": "Study"}]},
+            ],
+        })
+        self.write_json("data/catalog/sets.json", {
+            "version": 1,
+            "sets": [{"id": "laughing", "kind": "series", "title": "大笑", "cover": entry_id,
+                      "members": [{"id": entry_id, "group": "首批", "terms": ["笑"]}]}],
+        })
+        self.assertEqual(validate_data(self.root), [])
+
+    def test_rejects_duplicate_and_invalid_entry_ids(self):
+        entries = json.loads((self.root / "data/naiwa/animated.json").read_text(encoding="utf-8"))
+        entries[0]["id"] = "M-not-an-id"
+        self.write_json("data/naiwa/animated.json", entries)
+        errors = validate_data(self.root)
+        self.assertTrue(any("id must match m-" in error for error in errors))
+
+        entries[0]["id"] = "m-0123456789abcdef01234567"
+        entries.append({**entries[0], "title": "duplicate"})
+        self.write_json("data/naiwa/animated.json", entries)
+        self.assertTrue(any("duplicate entry id" in error for error in validate_data(self.root)))
+
+        entries = json.loads((self.root / "data/naiwa/animated.json").read_text(encoding="utf-8"))
+        entries[0]["id"] = None
+        self.write_json("data/naiwa/animated.json", entries[:1])
+        self.assertTrue(any("id must match m-" in error for error in validate_data(self.root)))
+
+    def test_rejects_unknown_or_duplicate_info_values_and_missing_catalog(self):
+        entries = json.loads((self.root / "data/naiwa/animated.json").read_text(encoding="utf-8"))
+        entries[0]["info"] = {"reaction": ["missing"], "unknown": True, "aliases": ["x", " X "]}
+        self.write_json("data/naiwa/animated.json", entries)
+        errors = validate_data(self.root)
+        self.assertTrue(any("requires data/catalog/facets.json" in error for error in errors))
+        self.assertTrue(any("unknown info key" in error for error in errors))
+        self.assertTrue(any("contains duplicate value" in error for error in errors))
+
+        entries[0]["info"] = None
+        self.write_json("data/naiwa/animated.json", entries)
+        self.assertTrue(any("info must be an object" in error for error in validate_data(self.root)))
+
+    def test_rejects_invalid_media_and_unknown_set_references(self):
+        manifest = json.loads((self.root / "data/manifest.json").read_text(encoding="utf-8"))
+        manifest[0]["subcategories"][0]["media"] = "gif"
+        self.write_json("data/manifest.json", manifest)
+        self.write_json("data/catalog/sets.json", {
+            "version": 1,
+            "sets": [{"id": "one", "kind": "series", "title": "一个", "cover": "m-aaaaaaaaaaaaaaaaaaaaaaaa",
+                      "members": [{"id": "m-aaaaaaaaaaaaaaaaaaaaaaaa"}]}],
+        })
+        errors = validate_data(self.root)
+        self.assertTrue(any("media must be static" in error for error in errors))
+        self.assertTrue(any("references unknown entry id" in error for error in errors))
+
+    def test_rejects_empty_info_text_and_nfkc_duplicate_arrays(self):
+        entries = json.loads((self.root / "data/naiwa/animated.json").read_text(encoding="utf-8"))
+        entries[0]["info"] = {
+            "aliases": ["A", "Ａ"], "keywords": [], "caption": "  ", "description": "\t",
+        }
+        self.write_json("data/naiwa/animated.json", entries)
+        errors = validate_data(self.root)
+        self.assertTrue(any("contains duplicate value" in error for error in errors))
+        self.assertTrue(any("info.keywords must be a non-empty array" in error for error in errors))
+        self.assertTrue(any("info.caption must be a non-empty string" in error for error in errors))
+        self.assertTrue(any("info.description must be a non-empty string" in error for error in errors))
+
+    def test_rejects_strict_catalog_schema_and_empty_or_duplicate_terms(self):
+        facets = {
+            "version": 1,
+            "unexpected": 1,
+            "dimensions": [{
+                "id": "reaction", "zh": "反应", "en": "Reaction", "extra": 1,
+                "values": [{
+                    "id": "laugh", "zh": "笑", "en": "Laugh", "extra": 1,
+                    "synonyms": ["Haha", "Ｈａｈａ"],
+                }],
+            }],
+        }
+        self.write_json("data/catalog/facets.json", facets)
+        self.write_json("data/catalog/sets.json", {
+            "version": 1, "extra": True,
+            "sets": [{
+                "id": "set-one", "kind": "series", "title": "集合", "cover": "m-aaaaaaaaaaaaaaaaaaaaaaaa",
+                "members": [{"id": "m-aaaaaaaaaaaaaaaaaaaaaaaa", "terms": []}],
+            }],
+        })
+        errors = validate_data(self.root)
+        self.assertTrue(any("unknown field 'unexpected'" in error for error in errors))
+        self.assertTrue(any("unknown field 'extra'" in error for error in errors))
+        self.assertTrue(any("synonyms contains duplicate value" in error for error in errors))
+        self.assertTrue(any("terms must be a non-empty array" in error for error in errors))
+
+    def test_rejects_catalog_dimensions_outside_the_four_facets(self):
+        self.write_json("data/catalog/facets.json", {
+            "version": 1,
+            "dimensions": [{"id": "keywords", "zh": "词", "en": "Keywords", "values": []}],
+        })
+        errors = validate_data(self.root)
+        self.assertTrue(any("id must be one of form, reaction, scene, topic" in error for error in errors))
+
+    def test_rejects_boolean_catalog_versions(self):
+        self.write_json("data/catalog/facets.json", {"version": True, "dimensions": []})
+        self.write_json("data/catalog/sets.json", {"version": True, "sets": []})
+        errors = validate_data(self.root)
+        self.assertTrue(any("facets.json: expected version 1" in error for error in errors))
+        self.assertTrue(any("sets.json: expected version 1" in error for error in errors))
+
+    def test_rejects_duplicate_json_keys_in_catalog(self):
+        path = self.root / "data/catalog/facets.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('{"version":1,"version":1,"dimensions":[]}', encoding="utf-8")
+        errors = validate_data(self.root)
+        self.assertTrue(any("duplicate JSON key 'version'" in error for error in errors))
+
+    def test_malformed_catalog_values_report_errors_without_raising(self):
+        self.write_json("data/catalog/sets.json", {
+            "version": 1,
+            "sets": [{"id": "safe", "kind": [], "title": "x", "cover": "x", "members": [{"id": "x", "group": [], "terms": [None]}]}],
+        })
+        manifest = json.loads((self.root / "data/manifest.json").read_text(encoding="utf-8"))
+        manifest[0]["subcategories"][0]["media"] = []
+        self.write_json("data/manifest.json", manifest)
+        errors = validate_data(self.root)
+        self.assertTrue(any("kind must be series or collection" in error for error in errors))
+        self.assertTrue(any("group must be a non-empty string" in error for error in errors))
+        self.assertTrue(any("terms[0] must be a non-empty string" in error for error in errors))
+        self.assertTrue(any("media must be static" in error for error in errors))
+
     def test_accepts_dimension_local_ids_and_labels(self):
         entries = json.loads((self.root / "data/naiwa/animated.json").read_text(encoding="utf-8"))
         entries[0]["tags"] = {"smile": "大笑", "safety": 0}
@@ -238,6 +386,24 @@ class ValidateDataTests(unittest.TestCase):
         )
 
         self.assertEqual(validate_data(self.root), [])
+
+    def test_voice_action(self):
+        self.write_audio("test.mp3")
+        self.set_manifest_voice("naiwa/voice.json")
+        valid = {"pose": "greet", "beatMs": 100, "endMs": 900}
+        for action in [valid, dict(valid, onsetMs=40), None, [], {}, dict(valid, pose=[]), dict(valid, pose="unknown"),
+                       dict(valid, onsetMs=True), dict(valid, onsetMs=-1), dict(valid, onsetMs=100),
+                       dict(valid, onsetMs=0.5), dict(valid, beatMs=True), dict(valid, beatMs=0), dict(valid, endMs=100),
+                       dict(valid, endMs=5.5), dict(valid, endMs=60001)]:
+            with self.subTest(action=action):
+                self.write_json("data/naiwa/voice.json", [
+                    {"text": "Hi", "src": "assets/audio/test.mp3", "action": action}
+                ])
+                errors = validate_data(self.root)
+                if action in [valid, dict(valid, onsetMs=40)]:
+                    self.assertEqual(errors, [])
+                else:
+                    self.assertTrue(any("action" in error for error in errors), errors)
 
     def test_accepts_empty_voice_file(self):
         self.set_manifest_voice("naiwa/voice.json")

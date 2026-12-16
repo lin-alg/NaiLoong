@@ -113,10 +113,37 @@ class MemeHashTests(unittest.TestCase):
         commit_a = "a" * 40
         commit_b = "b" * 40
         base = [{"title": "旧标题", "url": f"contributor/{commit_a}/meme.gif"}]
-        same_image = [{"title": "新标题", "url": f"contributor/{commit_a}/meme.gif"}]
+        same_image = [{"title": "新标题", "url": f"contributor/{commit_a}/meme.gif",
+                       "id": "m-" + "1" * 24, "info": {"caption": "补充说明"}}]
         replacement = [{"title": "替换图片", "url": f"contributor/{commit_b}/meme.gif"}]
         self.assertEqual(added_preview_entries(base, same_image), [])
         self.assertEqual(added_preview_entries(base, replacement), replacement)
+
+    def test_metadata_only_change_does_not_schedule_hash_or_new_url(self):
+        existing_url = f"owner/{'a' * 40}/same.gif"
+        added_url = f"owner/{'b' * 40}/new.gif"
+        base_manifest = [{"subcategories": [{"file": "naiwa/static.json"}]}]
+        pr = {
+            "number": 7, "base": {"sha": "c" * 40},
+            "head": {"sha": "d" * 40, "repo": {"full_name": "owner/NaiLoong"}},
+        }
+
+        def urls_for(head_entries):
+            github = Mock()
+            github.get_pr_files.return_value = [{"filename": "data/naiwa/static.json", "status": "modified"}]
+            github.pr_file_json.side_effect = [base_manifest, base_manifest,
+                                               [{"url": existing_url, "title": "旧标题"}], head_entries]
+            return meme_hash.new_data_urls(github, pr)
+
+        metadata_revision = [{
+            "url": existing_url, "title": "新标题", "id": "m-" + "1" * 24,
+            "info": {"caption": "新增说明"},
+        }]
+        self.assertEqual(urls_for(metadata_revision), [])
+        metadata_and_new_image = metadata_revision + [{"url": added_url, "title": "另一张图"}]
+        self.assertEqual(urls_for(metadata_and_new_image), [
+            f"https://github.com/owner/NaiLoong/blob/{'b' * 40}/new.gif"
+        ])
 
     def test_preview_converter_keeps_result_strictly_below_limit(self):
         calls = []

@@ -44,6 +44,28 @@ class PreviewTests(unittest.TestCase):
             previews.process_pull_request(Mock(), MERGED)
             self.assertEqual(list(generate.call_args.args[1]), [preview("new"), preview("old")])
 
+    def test_current_previews_follow_category_after_entry_move(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            data = root / "data"
+            data.mkdir()
+            (data / "manifest.json").write_text(json.dumps([{
+                "id": "naiwa", "subcategories": [
+                    {"id": "old-category", "file": "old.json"},
+                    {"id": "new-category", "file": "new.json"},
+                ],
+            }]), encoding="utf-8")
+            (data / "old.json").write_text("[]", encoding="utf-8")
+            (data / "new.json").write_text(json.dumps([{
+                "url": image("moved"), "id": "m-" + "1" * 24, "info": {"caption": "说明"},
+            }]), encoding="utf-8")
+
+            wanted = previews.current_previews(root)
+
+        self.assertEqual(wanted, {
+            previews.preview_relative_path("naiwa", "new-category", image("moved")): image("moved")
+        })
+
     def test_empty_and_oversize_blobs_are_repaired(self):
         listing = "".join(
             f"100644 blob {'a' * 40} {size}\t{preview(name)}\0"
