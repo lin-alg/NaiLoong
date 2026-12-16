@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "dimensions": [
+    {
+      "id": "reaction",
+      "zh": "聊天反应",
+      "en": "Reaction",
+      "values": [
+        {
+          "id": "laugh",
+          "zh": "大笑",
+          "en": "Laugh",
+          "quick": true
+        },
+        {
+          "id": "question",
+          "zh": "疑惑",
+          "en": "Confused",
+          "quick": true
+        },
+        {
+          "id": "angry",
+          "zh": "生气",
+          "en": "Angry",
+          "quick": true
+        },
+        {
+          "id": "cry",
+          "zh": "哭",
+          "en": "Crying",
+          "quick": true
+        },
+        {
+          "id": "watch",
+          "zh": "围观",
+          "en": "Watching"
+        },
+        {
+          "id": "peek",
+          "zh": "探头",
+          "en": "Peeking"
+        }
+      ]
+    },
+    {
+      "id": "form",
+      "zh": "造型",
+      "en": "Appearance",
+      "values": [
+        {
+          "id": "animal",
+          "zh": "动物",
+          "en": "Animal"
+        },
+        {
+          "id": "produce",
+          "zh": "蔬果与食物",
+          "en": "Fruit, vegetables and food"
+        },
+        {
+          "id": "costume",
+          "zh": "换装",
+          "en": "Costume"
+        }
+      ]
+    },
+    {
+      "id": "scene",
+      "zh": "场景",
+      "en": "Scene",
+      "values": [
+        {
+          "id": "holiday",
+          "zh": "节日",
+          "en": "Holiday"
+        }
+      ]
+    }
+  ]
+}

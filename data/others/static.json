@@ -277,7 +277,12 @@
       0,
       1
     ],
-    "id": "m-6c53b72e48a2b30bde96dc31"
+    "id": "m-6c53b72e48a2b30bde96dc31",
+    "info": {
+      "form": [
+        "animal"
+      ]
+    }
   },
   {
     "title": "奶龟",
@@ -287,7 +292,12 @@
       0,
       1
     ],
-    "id": "m-c0fad0f6653fa098f1afa163"
+    "id": "m-c0fad0f6653fa098f1afa163",
+    "info": {
+      "form": [
+        "animal"
+      ]
+    }
   },
   {
     "title": "飞天奶鼯",
@@ -787,7 +797,12 @@
       0,
       1
     ],
-    "id": "m-8c116363af6fb4c12861e50d"
+    "id": "m-8c116363af6fb4c12861e50d",
+    "info": {
+      "form": [
+        "animal"
+      ]
+    }
   },
   {
     "title": "买一袋一",
@@ -987,7 +1002,12 @@
       0,
       1
     ],
-    "id": "m-4e17feb413bcf94027321903"
+    "id": "m-4e17feb413bcf94027321903",
+    "info": {
+      "form": [
+        "animal"
+      ]
+    }
   },
   {
     "title": "鼠我最棒",
@@ -997,7 +1017,12 @@
       0,
       1
     ],
-    "id": "m-9ff303e7b278adfce527148b"
+    "id": "m-9ff303e7b278adfce527148b",
+    "info": {
+      "form": [
+        "animal"
+      ]
+    }
   },
   {
     "title": "马耳朵去哪了",
@@ -1007,7 +1032,12 @@
       0,
       1
     ],
-    "id": "m-b4d5e4f81efc7f6cb27b3ab6"
+    "id": "m-b4d5e4f81efc7f6cb27b3ab6",
+    "info": {
+      "form": [
+        "animal"
+      ]
+    }
   },
   {
     "title": "牛哇",
@@ -1017,7 +1047,12 @@
       0,
       1
     ],
-    "id": "m-5c05a822f9694f4fd9a0af45"
+    "id": "m-5c05a822f9694f4fd9a0af45",
+    "info": {
+      "form": [
+        "animal"
+      ]
+    }
   },
   {
     "title": "兔耳竖起来",
@@ -1027,7 +1062,15 @@
       0,
       1
     ],
-    "id": "m-6cbfb193ce0f59a3fe081899"
+    "id": "m-6cbfb193ce0f59a3fe081899",
+    "info": {
+      "form": [
+        "animal"
+      ],
+      "aliases": [
+        "奶兔"
+      ]
+    }
   },
   {
     "title": "猪事不管",
@@ -1037,7 +1080,15 @@
       0,
       1
     ],
-    "id": "m-6b3ee659c92fdcec37627452"
+    "id": "m-6b3ee659c92fdcec37627452",
+    "info": {
+      "form": [
+        "animal"
+      ],
+      "aliases": [
+        "奶猪"
+      ]
+    }
   },
   {
     "title": "奶龙本龙",
@@ -1047,7 +1098,12 @@
       0,
       1
     ],
-    "id": "m-4f0795efc2d0f7d1f1813fde"
+    "id": "m-4f0795efc2d0f7d1f1813fde",
+    "info": {
+      "form": [
+        "animal"
+      ]
+    }
   },
   {
     "title": "蛇形走位",
@@ -1057,7 +1113,12 @@
       0,
       1
     ],
-    "id": "m-cd89faf41064db6c8b55dd2b"
+    "id": "m-cd89faf41064db6c8b55dd2b",
+    "info": {
+      "form": [
+        "animal"
+      ]
+    }
   },
   {
     "title": "歪头小狗",
@@ -1067,7 +1128,12 @@
       0,
       1
     ],
-    "id": "m-c8504ace3cebf084561cfeaa"
+    "id": "m-c8504ace3cebf084561cfeaa",
+    "info": {
+      "form": [
+        "animal"
+      ]
+    }
   },
   {
     "title": "猴挠头",
@@ -1077,7 +1143,12 @@
       0,
       1
     ],
-    "id": "m-9361074397f4cd260c2050f6"
+    "id": "m-9361074397f4cd260c2050f6",
+    "info": {
+      "form": [
+        "animal"
+      ]
+    }
   },
   {
     "title": "招手鼠",
@@ -1087,7 +1158,12 @@
       0,
       1
     ],
-    "id": "m-2fb7f5763402edec1cae3437"
+    "id": "m-2fb7f5763402edec1cae3437",
+    "info": {
+      "form": [
+        "animal"
+      ]
+    }
   },
   {
     "title": "雄赳赳大公鸡",
@@ -1097,7 +1173,12 @@
       0,
       1
     ],
-    "id": "m-d05be511e56ec5bd1f81d20c"
+    "id": "m-d05be511e56ec5bd1f81d20c",
+    "info": {
+      "form": [
+        "animal"
+      ]
+    }
   },
   {
     "title": "虎虎生风",
@@ -1107,7 +1188,12 @@
       0,
       1
     ],
-    "id": "m-ce751edc9cd97f0fdeb19e91"
+    "id": "m-ce751edc9cd97f0fdeb19e91",
+    "info": {
+      "form": [
+        "animal"
+      ]
+    }
   },
   {
     "title": "羊趴趴",
@@ -1117,6 +1203,11 @@
       0,
       1
     ],
-    "id": "m-eb86878273ee69993b728041"
+    "id": "m-eb86878273ee69993b728041",
+    "info": {
+      "form": [
+        "animal"
+      ]
+    }
   }
 ]

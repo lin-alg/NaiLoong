@@ -1,0 +1,862 @@
+{
+  "version": 1,
+  "sets": [
+    {
+      "id": "bakery",
+      "kind": "series",
+      "title": "面包店里谁在发酵？",
+      "description": "老板躺进了面粉里。下一炉出的是吐司，还是奶蛙？",
+      "cover": "m-2126151bcd9b4be19e95b838",
+      "members": [
+        {
+          "id": "m-fb6adb81fc59f3060e48447d"
+        },
+        {
+          "id": "m-7842df77a6fdfcad770350b5"
+        },
+        {
+          "id": "m-dd8c025b0c074dec3d08bf60"
+        },
+        {
+          "id": "m-15df839c556f4ea9006f05a3"
+        },
+        {
+          "id": "m-39e95254e9271132ad3ab58e"
+        },
+        {
+          "id": "m-cd3ead6b6d45a753518c9985"
+        },
+        {
+          "id": "m-670168f3be03022087947fce"
+        },
+        {
+          "id": "m-dbeb22308ec46c226b11da50"
+        },
+        {
+          "id": "m-941416399998054219d70388"
+        },
+        {
+          "id": "m-6c6af4ea5257cc098de5b618"
+        },
+        {
+          "id": "m-6f3d6fa1aef9c899156c0515"
+        },
+        {
+          "id": "m-d5f6ed9d8abf48e0367ddf45"
+        },
+        {
+          "id": "m-8921a1a8cb6bee5aff318993"
+        },
+        {
+          "id": "m-e05c7f579e295bea7fc5361e"
+        },
+        {
+          "id": "m-aeebca8ce75a33e8c3b561de"
+        },
+        {
+          "id": "m-8eae22df5668a22d25a9646e"
+        },
+        {
+          "id": "m-c688d8771d63fc42cc10f4c0"
+        },
+        {
+          "id": "m-ac8ac2db573a15a6e2198654"
+        },
+        {
+          "id": "m-2126151bcd9b4be19e95b838"
+        },
+        {
+          "id": "m-bd6471c32c8f80719bc5b8de"
+        }
+      ]
+    },
+    {
+      "id": "blue-screen",
+      "kind": "series",
+      "title": "电脑蓝屏，奶蛙开悟",
+      "description": "重启之前，先跟着报错信息打套太极。",
+      "cover": "m-bcafe8e914b454963c0ce34f",
+      "members": [
+        {
+          "id": "m-c02c48e59ba3294b0225b14b"
+        },
+        {
+          "id": "m-bcafe8e914b454963c0ce34f"
+        },
+        {
+          "id": "m-5f147b67f2ce69b94059ec5a"
+        },
+        {
+          "id": "m-5d62af9b28f2b70f92add5de"
+        },
+        {
+          "id": "m-5c919fafce55c2537f6ebf27"
+        }
+      ]
+    },
+    {
+      "id": "aquarium",
+      "kind": "series",
+      "title": "水族馆夜班实录",
+      "description": "从售票员到潜水员，整座水族馆就招了一只蛙。",
+      "cover": "m-c19ec768c2d1b2e074474dc9",
+      "members": [
+        {
+          "id": "m-4e25eec4bfbbbd9f94cc434c"
+        },
+        {
+          "id": "m-05b6297e3b7118902083fcbf"
+        },
+        {
+          "id": "m-35a1f3f0d6bead337757779d"
+        },
+        {
+          "id": "m-cbf8d64ef92bb913a7ebfa61"
+        },
+        {
+          "id": "m-faae6212548b2f4d11d15902"
+        },
+        {
+          "id": "m-a494efedb9b8dc8579732f0d"
+        },
+        {
+          "id": "m-135554b49083990e243aec18"
+        },
+        {
+          "id": "m-54f9e4e5733f99fc911d48ed"
+        },
+        {
+          "id": "m-a5d7b9f64062e59d897cae62"
+        },
+        {
+          "id": "m-21f14059ceeb8c816319cde5"
+        },
+        {
+          "id": "m-94b96f9ab55986246dec4b11"
+        },
+        {
+          "id": "m-6923f0e4678b9111a80dce1d"
+        },
+        {
+          "id": "m-1fc3c9c97b71bea1a84bc52f"
+        },
+        {
+          "id": "m-c19ec768c2d1b2e074474dc9"
+        },
+        {
+          "id": "m-f0e6331708957773de4b221e"
+        },
+        {
+          "id": "m-e143b76c8d004d0b24147713"
+        },
+        {
+          "id": "m-6cbda7909d66355624566f45"
+        },
+        {
+          "id": "m-5d95cd77e6715adc4b158191"
+        },
+        {
+          "id": "m-1ffa884f07f2202804599f5b"
+        },
+        {
+          "id": "m-5e55bab09caad1e508438bc9"
+        }
+      ]
+    },
+    {
+      "id": "zodiac",
+      "kind": "series",
+      "title": "十二生肖",
+      "description": "从鼠到猪，看看它们穿上冬装的样子。",
+      "cover": "m-6b3ee659c92fdcec37627452",
+      "members": [
+        {
+          "id": "m-9ff303e7b278adfce527148b",
+          "group": "动物形象",
+          "terms": [
+            "鼠"
+          ]
+        },
+        {
+          "id": "m-2fb7f5763402edec1cae3437",
+          "group": "动物形象",
+          "terms": [
+            "鼠"
+          ]
+        },
+        {
+          "id": "m-47e674baf0f9bceedd6dd773",
+          "group": "冬日换装",
+          "terms": [
+            "鼠"
+          ]
+        },
+        {
+          "id": "m-5c05a822f9694f4fd9a0af45",
+          "group": "动物形象",
+          "terms": [
+            "牛"
+          ]
+        },
+        {
+          "id": "m-cbcb7c918a0d3c5266fa0111",
+          "group": "冬日换装",
+          "terms": [
+            "牛"
+          ]
+        },
+        {
+          "id": "m-ce751edc9cd97f0fdeb19e91",
+          "group": "动物形象",
+          "terms": [
+            "虎"
+          ]
+        },
+        {
+          "id": "m-a7a0e07848d9616f145d0834",
+          "group": "冬日换装",
+          "terms": [
+            "虎"
+          ]
+        },
+        {
+          "id": "m-6cbfb193ce0f59a3fe081899",
+          "group": "动物形象",
+          "terms": [
+            "兔"
+          ]
+        },
+        {
+          "id": "m-e4958c3e397d6522d715920d",
+          "group": "冬日换装",
+          "terms": [
+            "兔"
+          ]
+        },
+        {
+          "id": "m-4f0795efc2d0f7d1f1813fde",
+          "group": "动物形象",
+          "terms": [
+            "龙"
+          ]
+        },
+        {
+          "id": "m-26df463a5fccf4df0be7653d",
+          "group": "冬日换装",
+          "terms": [
+            "龙"
+          ]
+        },
+        {
+          "id": "m-cd89faf41064db6c8b55dd2b",
+          "group": "动物形象",
+          "terms": [
+            "蛇"
+          ]
+        },
+        {
+          "id": "m-b58c0485aee669daf41edf00",
+          "group": "冬日换装",
+          "terms": [
+            "蛇"
+          ]
+        },
+        {
+          "id": "m-4e17feb413bcf94027321903",
+          "group": "动物形象",
+          "terms": [
+            "马"
+          ]
+        },
+        {
+          "id": "m-b4d5e4f81efc7f6cb27b3ab6",
+          "group": "动物形象",
+          "terms": [
+            "马"
+          ]
+        },
+        {
+          "id": "m-9f95090214331c4b14b09f8b",
+          "group": "冬日换装",
+          "terms": [
+            "马"
+          ]
+        },
+        {
+          "id": "m-eb86878273ee69993b728041",
+          "group": "动物形象",
+          "terms": [
+            "羊"
+          ]
+        },
+        {
+          "id": "m-f546bff5a16d6634abf0b9c0",
+          "group": "冬日换装",
+          "terms": [
+            "羊"
+          ]
+        },
+        {
+          "id": "m-9361074397f4cd260c2050f6",
+          "group": "动物形象",
+          "terms": [
+            "猴"
+          ]
+        },
+        {
+          "id": "m-8df8de424b7e3dbe25f28d8e",
+          "group": "冬日换装",
+          "terms": [
+            "猴"
+          ]
+        },
+        {
+          "id": "m-d05be511e56ec5bd1f81d20c",
+          "group": "动物形象",
+          "terms": [
+            "鸡"
+          ]
+        },
+        {
+          "id": "m-8b02548bb79a045f564ce599",
+          "group": "冬日换装",
+          "terms": [
+            "鸡"
+          ]
+        },
+        {
+          "id": "m-c8504ace3cebf084561cfeaa",
+          "group": "动物形象",
+          "terms": [
+            "狗"
+          ]
+        },
+        {
+          "id": "m-4f301c6e61d5614d22045cd3",
+          "group": "冬日换装",
+          "terms": [
+            "狗"
+          ]
+        },
+        {
+          "id": "m-6b3ee659c92fdcec37627452",
+          "group": "动物形象",
+          "terms": [
+            "猪"
+          ]
+        },
+        {
+          "id": "m-9526323c3395f1db04c0ffe8",
+          "group": "冬日换装",
+          "terms": [
+            "猪"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pop",
+      "kind": "series",
+      "title": "波普艺术，蛙味超标",
+      "description": "这张唱片有两面，翻到 B 面奶蛙才开嗓。",
+      "cover": "m-83eee07b409841d0e3a81f14",
+      "members": [
+        {
+          "id": "m-5aeeb7aff4eea9f020bbb4b8"
+        },
+        {
+          "id": "m-59e9b9d58910f16fa01bad60"
+        },
+        {
+          "id": "m-b59ea2a14dd7f3970daad98e"
+        },
+        {
+          "id": "m-72fae1be8cfa649c455e2cb9"
+        },
+        {
+          "id": "m-85c3465a91db051829badea5"
+        },
+        {
+          "id": "m-83eee07b409841d0e3a81f14"
+        },
+        {
+          "id": "m-984324090ca07ecd2862c968"
+        }
+      ]
+    },
+    {
+      "id": "hideouts",
+      "kind": "series",
+      "title": "一只蛙的九个藏身处",
+      "description": "出门前，请检查你的茶杯、猫窝和帆布鞋。",
+      "cover": "m-e0def8c493ec6a4889ba5f1d",
+      "members": [
+        {
+          "id": "m-e0def8c493ec6a4889ba5f1d"
+        },
+        {
+          "id": "m-e1a6de8ade220a3e3cf2616f"
+        },
+        {
+          "id": "m-d8d15ccde701a986af987b9f"
+        },
+        {
+          "id": "m-40ecbb4bb76242ab4ad5b2e9"
+        },
+        {
+          "id": "m-e2961b8299f72aff3a5cefeb"
+        },
+        {
+          "id": "m-ff19d3af86bd84830db82ff2"
+        },
+        {
+          "id": "m-c681506e06feb1781432732f"
+        },
+        {
+          "id": "m-1261513fadc7b699f31b8954"
+        },
+        {
+          "id": "m-f15e60f0dd21bf8ddf73060a"
+        }
+      ]
+    },
+    {
+      "id": "volcano",
+      "kind": "series",
+      "title": "火山今天喷什么",
+      "description": "上次喷了个奶油卷，这次山顶冒出了腹肌。",
+      "cover": "m-a7451f8a3beec92fea78dffb",
+      "members": [
+        {
+          "id": "m-2ba33105e777bc31c200985b"
+        },
+        {
+          "id": "m-66c968335248cbeff174774f"
+        },
+        {
+          "id": "m-c3d8a394b27aa8bebaff60b7"
+        },
+        {
+          "id": "m-0b1e45df93a14d0a8a9e07d1"
+        },
+        {
+          "id": "m-a7451f8a3beec92fea78dffb"
+        },
+        {
+          "id": "m-a962f598e4543f9b2e017f9c"
+        }
+      ]
+    },
+    {
+      "id": "floor-plans",
+      "kind": "series",
+      "title": "这户型图能住人吗？",
+      "description": "从客厅走到卧室，要不要经过奶蛙的肚脐？",
+      "cover": "m-8365cb6388398b9e2e2ff510",
+      "members": [
+        {
+          "id": "m-8365cb6388398b9e2e2ff510"
+        },
+        {
+          "id": "m-8c308f2e557ad96ec386867d"
+        },
+        {
+          "id": "m-3172d0cfd865730a1ce2c1d1"
+        },
+        {
+          "id": "m-c31adff0742579258124e446"
+        },
+        {
+          "id": "m-5861da52a3ce843439d0537d"
+        },
+        {
+          "id": "m-d65448044c71b79b3fb97a96"
+        }
+      ]
+    },
+    {
+      "id": "laundry",
+      "kind": "series",
+      "title": "晾衣日，顺便晒朵云",
+      "description": "遇到满街的白床单，先找找底下有没有一双黄脚。",
+      "cover": "m-df3319c560d28ce7189ebab0",
+      "members": [
+        {
+          "id": "m-d93e6accc62a0deeaa957c15"
+        },
+        {
+          "id": "m-ce9a599d1c9c72f7149a1708"
+        },
+        {
+          "id": "m-77e021fef31147a73df7be41"
+        },
+        {
+          "id": "m-e151d9b67b4c9356f8e3e973"
+        },
+        {
+          "id": "m-0c26fc29de526238ae8d3d5a"
+        },
+        {
+          "id": "m-df3319c560d28ce7189ebab0"
+        },
+        {
+          "id": "m-2af02a36789976062ab4ca01"
+        },
+        {
+          "id": "m-a8ad417609cce32bcb09e319"
+        },
+        {
+          "id": "m-3de8e1e63423545cdb24be5c"
+        },
+        {
+          "id": "m-a6ea994ac7a2cd05da27063b"
+        },
+        {
+          "id": "m-4905635e923cb01c205acf0b"
+        },
+        {
+          "id": "m-585f463bc0aec0428beb64b5"
+        },
+        {
+          "id": "m-fbe90838e4a69d03b12b6e44"
+        },
+        {
+          "id": "m-24f80c84333c0f06921f333c"
+        },
+        {
+          "id": "m-efc7ae1bb019a59f430bf1c7"
+        },
+        {
+          "id": "m-7ac5079a0fc8eae8c11bbaf2"
+        },
+        {
+          "id": "m-891303bb6ceed9fd1a89eb3e"
+        },
+        {
+          "id": "m-aecb40b3015a19ec070a7e06"
+        }
+      ]
+    },
+    {
+      "id": "tarot",
+      "kind": "series",
+      "title": "奶罗牌，抽一张再说",
+      "description": "命运之轮刚转完，倒吊蛙还挂在树上。",
+      "cover": "m-f82341a2d0a9b1465e63f6db",
+      "members": [
+        {
+          "id": "m-4d97d9f99cf14d7f0336980d"
+        },
+        {
+          "id": "m-21dd2d562b463e7ee4a906a0"
+        },
+        {
+          "id": "m-e27ea2f8230c058f6a1b99ad"
+        },
+        {
+          "id": "m-515ccbf2eb8d1a345fb74af2"
+        },
+        {
+          "id": "m-efbab500530382da9ea8f595"
+        },
+        {
+          "id": "m-b1dd5e724dde137e6c9160e4"
+        },
+        {
+          "id": "m-914721c223da344ba8092069"
+        },
+        {
+          "id": "m-5359370056f482f31147114d"
+        },
+        {
+          "id": "m-f82341a2d0a9b1465e63f6db"
+        },
+        {
+          "id": "m-c58f6333b66c4503243e8770"
+        },
+        {
+          "id": "m-2986153fdba90d5422e1b749"
+        },
+        {
+          "id": "m-a9a463990ae6bba1800ed465"
+        },
+        {
+          "id": "m-0fd0d4ff168cf59b3b3f04a6"
+        }
+      ]
+    },
+    {
+      "id": "commute",
+      "kind": "series",
+      "title": "候车厅禁止起飞",
+      "description": "请看管好随身行李，特别是已经飘起来的那只。",
+      "cover": "m-60529ef85c522defecd7c617",
+      "members": [
+        {
+          "id": "m-65b6c8cd3f209f2cedfc722b"
+        },
+        {
+          "id": "m-86b173528bffde0ba78ab70b"
+        },
+        {
+          "id": "m-b486c15374a91550fecd0b93"
+        },
+        {
+          "id": "m-a9d8c659551f43dfcd6265c4"
+        },
+        {
+          "id": "m-60529ef85c522defecd7c617"
+        },
+        {
+          "id": "m-707b92724d1c36612d178393"
+        },
+        {
+          "id": "m-c3ad5dcd36c398d12fa654a2"
+        },
+        {
+          "id": "m-bac3e43d49124ba0d1203df8"
+        },
+        {
+          "id": "m-c80db0ed60c68793466654c7"
+        },
+        {
+          "id": "m-d5d4e73f5f4146d3cf318c71"
+        }
+      ]
+    },
+    {
+      "id": "dragon",
+      "kind": "series",
+      "title": "偶遇神龙的十二种方式",
+      "description": "地铁到站，请从龙尾巴一侧下车。",
+      "cover": "m-3e342b5c1647f010eaabddf0",
+      "members": [
+        {
+          "id": "m-94bc83e4f3e478f60a89dd6c"
+        },
+        {
+          "id": "m-d34fa0312ef80dd2a4411c2b"
+        },
+        {
+          "id": "m-3e342b5c1647f010eaabddf0"
+        },
+        {
+          "id": "m-f4d6a1aad3e8d05141148650"
+        },
+        {
+          "id": "m-b9ab60d6ca2632ce85afd5ad"
+        },
+        {
+          "id": "m-9326701aba9dc7b9ba659925"
+        },
+        {
+          "id": "m-7836454942ecb85a0f48c549"
+        },
+        {
+          "id": "m-0902d8a377d3a0bae22a092d"
+        },
+        {
+          "id": "m-ce018916b4bdce70e6ca9dfd"
+        },
+        {
+          "id": "m-b0ea04a445a12e2141374256"
+        },
+        {
+          "id": "m-2030cff5eb912a58f6536e72"
+        },
+        {
+          "id": "m-90054018ed0760c5594a3aee"
+        }
+      ]
+    },
+    {
+      "id": "window",
+      "kind": "series",
+      "title": "窗边日记，黑白默片",
+      "description": "一卷没有洗出黄色的胶片，拍到了天花板上的海。",
+      "cover": "m-1d323b703dfacf36c37d2521",
+      "members": [
+        {
+          "id": "m-17ed579ab7847f5de488c73b"
+        },
+        {
+          "id": "m-6973d533fc1f741f0841d4df"
+        },
+        {
+          "id": "m-c3f5a020c1bf2ab9ecbf5267"
+        },
+        {
+          "id": "m-45c3cb8d8e8657aee27dbabd"
+        },
+        {
+          "id": "m-ad818583c721c3257894704f"
+        },
+        {
+          "id": "m-66ce4ad1155b623ba8900e7a"
+        },
+        {
+          "id": "m-c5aa49d9d51b7325e677dd9e"
+        },
+        {
+          "id": "m-5f3c5b4e7d8d7aea19ae7c96"
+        },
+        {
+          "id": "m-f4937b17f4034e84719a621b"
+        },
+        {
+          "id": "m-1d323b703dfacf36c37d2521"
+        },
+        {
+          "id": "m-4c29723bb042e43ffd4f2a23"
+        },
+        {
+          "id": "m-9351d8d10eaa9b94b21bc180"
+        }
+      ]
+    },
+    {
+      "id": "portraits",
+      "kind": "series",
+      "title": "双人合影，靠近一点",
+      "description": "从站台上的回眸，到红巴士旁的婚照。",
+      "cover": "m-41a5b2a5f92e1687a9a6756a",
+      "members": [
+        {
+          "id": "m-24c17f2be037756c2b65dc62"
+        },
+        {
+          "id": "m-705652473efad2c64ead261b"
+        },
+        {
+          "id": "m-190084db210460a4bc190256"
+        },
+        {
+          "id": "m-75d0e6a5260546cd313dd067"
+        },
+        {
+          "id": "m-e867e3306acf3ae835ad3eed"
+        },
+        {
+          "id": "m-ecb8ceb0ed1a94657fee2826"
+        },
+        {
+          "id": "m-0773a84d76acb417a027944c"
+        },
+        {
+          "id": "m-41a5b2a5f92e1687a9a6756a"
+        },
+        {
+          "id": "m-9804907a429e5b06705dadf2"
+        },
+        {
+          "id": "m-e46c8c3d7d66e42792340454"
+        },
+        {
+          "id": "m-64e2632b1e7d77d24218968e"
+        },
+        {
+          "id": "m-5a4c972fd9a4fd99fcbf60df"
+        },
+        {
+          "id": "m-33fdf8508d1b318cdc8c85a6"
+        },
+        {
+          "id": "m-11621cdac5b2e7a688c0b177"
+        }
+      ]
+    },
+    {
+      "id": "off-duty",
+      "kind": "collection",
+      "title": "本蛙已下班",
+      "description": "从深夜记账到躺平，只差一句「明天再说」。",
+      "cover": "m-dd8c025b0c074dec3d08bf60",
+      "members": [
+        {
+          "id": "m-dd8c025b0c074dec3d08bf60"
+        },
+        {
+          "id": "m-cbf8d64ef92bb913a7ebfa61"
+        },
+        {
+          "id": "m-5c919fafce55c2537f6ebf27"
+        },
+        {
+          "id": "m-f4937b17f4034e84719a621b"
+        },
+        {
+          "id": "m-c3ad5dcd36c398d12fa654a2"
+        },
+        {
+          "id": "m-c688d8771d63fc42cc10f4c0"
+        },
+        {
+          "id": "m-e143b76c8d004d0b24147713"
+        },
+        {
+          "id": "m-e1a6de8ade220a3e3cf2616f"
+        }
+      ]
+    },
+    {
+      "id": "gravity",
+      "kind": "collection",
+      "title": "重力今天请假",
+      "description": "先是行李箱，接着是吐司，最后连海都飘上去了。",
+      "cover": "m-670168f3be03022087947fce",
+      "members": [
+        {
+          "id": "m-670168f3be03022087947fce"
+        },
+        {
+          "id": "m-bac3e43d49124ba0d1203df8"
+        },
+        {
+          "id": "m-df3319c560d28ce7189ebab0"
+        },
+        {
+          "id": "m-ac8ac2db573a15a6e2198654"
+        },
+        {
+          "id": "m-2ba33105e777bc31c200985b"
+        },
+        {
+          "id": "m-1d323b703dfacf36c37d2521"
+        },
+        {
+          "id": "m-7836454942ecb85a0f48c549"
+        }
+      ]
+    },
+    {
+      "id": "tiny",
+      "kind": "collection",
+      "title": "尺寸好像不太对",
+      "description": "钥匙、甜甜圈、广告牌，和一只比例尺失灵的奶蛙。",
+      "cover": "m-5f3c5b4e7d8d7aea19ae7c96",
+      "members": [
+        {
+          "id": "m-5f3c5b4e7d8d7aea19ae7c96"
+        },
+        {
+          "id": "m-40ecbb4bb76242ab4ad5b2e9"
+        },
+        {
+          "id": "m-1261513fadc7b699f31b8954"
+        },
+        {
+          "id": "m-707b92724d1c36612d178393"
+        },
+        {
+          "id": "m-aeebca8ce75a33e8c3b561de"
+        },
+        {
+          "id": "m-59e9b9d58910f16fa01bad60"
+        },
+        {
+          "id": "m-8eae22df5668a22d25a9646e"
+        }
+      ]
+    }
+  ]
+}

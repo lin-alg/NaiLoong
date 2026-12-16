@@ -7,7 +7,12 @@
       0,
       1
     ],
-    "id": "m-0db654875932cffda6bee4cc"
+    "id": "m-0db654875932cffda6bee4cc",
+    "info": {
+      "form": [
+        "animal"
+      ]
+    }
   },
   {
     "title": "奶鱼钢管舞",
@@ -27,7 +32,12 @@
       0,
       1
     ],
-    "id": "m-ff98470ff2c5fb7e8fd22e0e"
+    "id": "m-ff98470ff2c5fb7e8fd22e0e",
+    "info": {
+      "form": [
+        "animal"
+      ]
+    }
   },
   {
     "title": "脚踩开壳张嘴就吃",
