@@ -4,7 +4,6 @@
   // 不蒜子开源版的公开接口，身份由服务端签发；每次 POST 同时累计 PV 并按身份去重 UV。
   const API = "https://bsz.iirose.cn/api";
   const COOKIE_NAME = "nai-visitor-id";
-  let started = false;
 
   function readIdentity() {
     try {
@@ -27,12 +26,10 @@
   }
 
   async function recordVisit() {
-    if (started || document.documentElement.classList.contains("home-intro-active")) return;
     if (!/^https?:$/.test(location.protocol)) return;
     const visitors = document.getElementById("statVisitors");
     const views = document.getElementById("statViews");
     if (!visitors || !views) return;
-    started = true;
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
@@ -67,10 +64,5 @@
     }
   }
 
-  function setupStats() {
-    document.addEventListener("home-intro-finished", recordVisit, { once: true });
-    recordVisit();
-  }
-
-  document.addEventListener("DOMContentLoaded", setupStats);
+  document.addEventListener("DOMContentLoaded", recordVisit, { once: true });
 })();

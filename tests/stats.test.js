@@ -5,7 +5,7 @@ const vm = require("vm");
 const source = fs.readFileSync("assets/js/stats.js", "utf8");
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-function setup({ intro = true, cookie = "", href = "https://example.com/NaiLoong/", fetch, cookieBlocked = false } = {}) {
+function setup({ cookie = "", href = "https://example.com/NaiLoong/", fetch, cookieBlocked = false } = {}) {
   const listeners = new Map();
   const nodes = Object.fromEntries(["statVisitors", "statViews"].map((id) => [id, { textContent: "—" }]));
   const writes = [];
@@ -14,7 +14,6 @@ function setup({ intro = true, cookie = "", href = "https://example.com/NaiLoong
   const timers = new Map();
   let timerId = 0;
   const document = {
-    documentElement: { classList: { contains: () => intro } },
     getElementById: (id) => nodes[id],
     get cookie() {
       if (cookieBlocked) throw new Error("Cookies are blocked");
@@ -47,7 +46,7 @@ function setup({ intro = true, cookie = "", href = "https://example.com/NaiLoong
     handlers.forEach(({ callback }) => callback());
     await settle();
   };
-  return { nodes, requests, writes, timers, events, dispatch, enter() { intro = false; } };
+  return { nodes, requests, writes, timers, events, dispatch };
 }
 
 function response(data, identity = "") {
@@ -72,10 +71,6 @@ function response(data, identity = "") {
   };
   const first = setup({ fetch: api });
   await first.dispatch("DOMContentLoaded");
-  assert.strictEqual(first.requests.length, 0, "waiting at the intro must not count a visit");
-  assert.strictEqual(first.writes.length, 0, "waiting at the intro must not create an identity cookie");
-  first.enter();
-  await first.dispatch("home-intro-finished");
   assert.strictEqual(first.requests.length, 1);
   assert.strictEqual(first.nodes.statVisitors.textContent, "1");
   assert.strictEqual(first.nodes.statViews.textContent, "1,001");
@@ -84,13 +79,12 @@ function response(data, identity = "") {
   assert.strictEqual(first.events[0].detail.visitors, 1);
   assert.strictEqual(first.events[0].detail.views, 1001);
   assert.match(first.writes[0], /^nai-visitor-id=signed-visitor-id; Path=\/NaiLoong\/; Max-Age=31536000; SameSite=Lax; Secure$/);
-  await first.dispatch("home-intro-finished");
   await first.dispatch("hashchange");
   await first.dispatch("DOMContentLoaded");
   assert.strictEqual(first.requests.length, 1, "repeated events and in-page navigation must not recount");
   assert.strictEqual(first.timers.size, 0);
 
-  const reload = setup({ intro: false, fetch: api, cookie: "other=value; nai-visitor-id=signed-visitor-id", href: "https://example.com/NaiLoong/index.html?query=test#/naiwa" });
+  const reload = setup({ fetch: api, cookie: "other=value; nai-visitor-id=signed-visitor-id", href: "https://example.com/NaiLoong/index.html?query=test#/naiwa" });
   await reload.dispatch("DOMContentLoaded");
   assert.strictEqual(reload.requests[0].options.headers.Authorization, "Bearer signed-visitor-id");
   assert.strictEqual(reload.nodes.statVisitors.textContent, "1", "a returning visitor keeps the same UV");
@@ -98,14 +92,14 @@ function response(data, identity = "") {
   assert.strictEqual(reload.writes.length, 0, "an empty response identity must not erase the cookie");
 
   for (const kind of ["http", "network", "invalid", "json"]) {
-    const broken = setup({ intro: false, cookie: "nai-visitor-id=existing", fetch: async () => {
+    const broken = setup({ cookie: "nai-visitor-id=existing", fetch: async () => {
       if (kind === "network") throw new TypeError("Failed to fetch");
       if (kind === "http") return { ok: false, status: 503 };
       if (kind === "json") return { ...response({}), json: async () => { throw new SyntaxError("Invalid JSON"); } };
       return response({ site_uv: -1, site_pv: "100" });
     } });
     await broken.dispatch("DOMContentLoaded");
-    await broken.dispatch("home-intro-finished");
+    await broken.dispatch("DOMContentLoaded");
     assert.strictEqual(broken.requests.length, 1, "a failed counting request must not be retried automatically");
     assert.strictEqual(broken.nodes.statVisitors.textContent, "—");
     assert.strictEqual(broken.nodes.statViews.textContent, "—");
@@ -114,9 +108,10 @@ function response(data, identity = "") {
     assert.strictEqual(broken.timers.size, 0);
   }
 
-  const timedOut = setup({ intro: false, fetch: (url, { signal }) => new Promise((resolve, reject) => {
+  const timedOut = setup({ fetch: (url, { signal }) => new Promise((resolve, reject) => {
     signal.addEventListener("abort", () => reject(new Error("Aborted")));
   }) });
+  await timedOut.dispatch("DOMContentLoaded");
   await timedOut.dispatch("DOMContentLoaded");
   Array.from(timedOut.timers.values()).forEach((callback) => callback());
   await settle();
@@ -124,17 +119,17 @@ function response(data, identity = "") {
   assert.strictEqual(timedOut.requests.length, 1);
   assert.strictEqual(timedOut.timers.size, 0);
 
-  const blocked = setup({ intro: false, cookieBlocked: true, fetch: api });
+  const blocked = setup({ cookieBlocked: true, fetch: api });
   await blocked.dispatch("DOMContentLoaded");
   assert.strictEqual(blocked.nodes.statViews.textContent, "1,003", "blocked cookies must not break the page or counter response");
 
-  const local = setup({ intro: false, href: "http://localhost:8080/NaiLoong/", fetch: async () => response({ site_uv: 2, site_pv: 3 }, "id/with+symbols=") });
+  const local = setup({ href: "http://localhost:8080/NaiLoong/", fetch: async () => response({ site_uv: 2, site_pv: 3 }, "id/with+symbols=") });
   await local.dispatch("DOMContentLoaded");
   assert.match(local.writes[0], /nai-visitor-id=id%2Fwith%2Bsymbols%3D;/);
   assert.ok(!local.writes[0].includes("; Secure"), "HTTP previews must be able to retain the cookie");
 
-  const file = setup({ intro: false, href: "file:///NaiLoong/index.html", fetch: api });
+  const file = setup({ href: "file:///NaiLoong/index.html", fetch: api });
   await file.dispatch("DOMContentLoaded");
   assert.strictEqual(file.requests.length, 0);
-  console.log("visitor statistics, cookie identity, intro gating and failure handling passed");
+  console.log("visitor statistics, cookie identity, single counting per page and failure handling passed");
 })().catch((error) => { console.error(error); process.exitCode = 1; });

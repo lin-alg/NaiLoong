@@ -118,181 +118,9 @@
   background: rgba(245, 163, 0, 0.42);
 }
 
-/* 奶蛙主题的背景：一只奶蛙眼常驻视口右侧，画完之后每隔几秒眨一下。
-   描边统一 pathLength="1" 归一，画入靠 stroke-dashoffset 1→0，不用量路径长度。
-   眼睛只盖在平涂底色之上，拼图和卡片这些组件仍画在它上面；
-   没有底板的文字层单独抬到眼睛之上，免得被瞳孔压住。 */
-.naiwa-backdrop {
-  display: none;
-}
-
-:root[data-theme="naiwa"] .naiwa-backdrop {
-  display: block;
-  position: fixed;
-  top: 50%;
-  right: 3vmin;
-  width: min(84vmin, 760px);
-  z-index: 0;
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-
-/* 这些文字直接画在页面背景上，没有自己的底板，所以抬到眼睛之上；
-   拼图、卡片自带不透明底板，也画在眼睛上面。 */
-:root[data-theme="naiwa"] .hero-copy,
-:root[data-theme="naiwa"] .toolbar,
-:root[data-theme="naiwa"] .tag-panel,
-:root[data-theme="naiwa"] .role-intro,
-:root[data-theme="naiwa"] .pager,
-:root[data-theme="naiwa"] .empty-state,
-:root[data-theme="naiwa"] .contribute,
-:root[data-theme="naiwa"] .site-footer {
-  position: relative;
-  z-index: 1;
-}
-
-/* 保留侧栏自身的 sticky / 窄屏 static 定位，不能用 relative 覆盖其 top 偏移。 */
-:root[data-theme="naiwa"] .sidebar {
-  z-index: 1;
-}
-
-/* 眼睛和嘴是实色，文字与透明控件需要底色才能在图形经过时保持清晰。 */
-:root[data-theme="naiwa"] .chip,
-:root[data-theme="naiwa"] .tag-group-label,
-:root[data-theme="naiwa"] .count,
-:root[data-theme="naiwa"] .tabs,
-:root[data-theme="naiwa"] .toolbar-meta,
-:root[data-theme="naiwa"] .pager-info,
-:root[data-theme="naiwa"] .pager-btn,
-:root[data-theme="naiwa"] .side-item,
-:root[data-theme="naiwa"] .btn-secondary,
-:root[data-theme="naiwa"] .site-footer {
-  background: var(--bg);
-}
-
-:root[data-theme="naiwa"] .hero-title,
-:root[data-theme="naiwa"] .hero-lead,
-:root[data-theme="naiwa"] .hero-stats,
-:root[data-theme="naiwa"] .role-intro {
-  width: fit-content;
-  background: var(--bg);
-}
-
-:root[data-theme="naiwa"] .side-item.is-active {
-  background: var(--surface);
-}
-
-:root[data-theme="naiwa"] .chip.is-on {
-  background: var(--surface);
-}
-
-:root[data-theme="naiwa"] .pager-btn.is-on {
-  background: var(--primary);
-}
-
-.naiwa-eye {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.naiwa-eye-ring {
-  fill: none;
-  stroke: #6dfe0c;
-  stroke-opacity: 1;
-  stroke-width: 40;
-  /* 虚线段比 pathLength 略长一点，闭合处才会自己叠上，不留接缝。 */
-  stroke-dasharray: 1.02;
-  stroke-dashoffset: 1.02;
-  animation: naiwa-draw 900ms 200ms ease-out forwards;
-}
-
-.naiwa-eye-pupil {
-  fill: #000;
-  fill-opacity: 1;
-  opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: naiwa-grow 420ms 900ms ease-out forwards;
-}
-
-.naiwa-eye-glint {
-  fill: #fff;
-  opacity: 0;
-  animation: naiwa-fade 360ms 1200ms ease-out forwards;
-}
-
-.naiwa-eye-glint-arc {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 30;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  /* 零长度的圆头描边仍会留下白点，开始画入前需要完全隐藏。 */
-  opacity: 0;
-  animation: naiwa-draw-arc 360ms 1240ms ease-out forwards;
-}
-
-@keyframes naiwa-draw-arc {
-  0% { opacity: 0; stroke-dashoffset: 1; }
-  1% { opacity: 1; }
-  100% { opacity: 1; stroke-dashoffset: 0; }
-}
-
-.naiwa-mouth {
-  fill: none;
-  stroke: #000;
-  stroke-opacity: 1;
-  stroke-width: 48;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  opacity: 0;
-  animation: naiwa-mouth-draw 1100ms 1500ms ease-out forwards;
-}
-
-@keyframes naiwa-mouth-draw {
-  0% { opacity: 0; stroke-dashoffset: 1; }
-  1% { opacity: 1; }
-  100% { opacity: 1; stroke-dashoffset: 0; }
-}
-
-html.home-intro-active .naiwa-backdrop svg * {
-  animation: none !important;
-}
-
-/* 眨眼是上下裁切：眼皮窗口收成一条横缝再展开，眼睛本身不被压扁。
-   两层周期互质（6.5s 与 11s）叠在一起，间隔不固定，像偶尔眨一下。 */
+/* 门户插画与图库控件使用独立布局，页面主色见 library.css。 */
 .naiwa-lid {
   animation: naiwa-blink 6.5s 3s infinite;
-}
-
-.naiwa-lid-2 {
-  animation: naiwa-blink 11s 5.4s infinite;
-}
-
-@keyframes naiwa-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes naiwa-fade {
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes naiwa-grow {
-  from {
-    opacity: 0;
-    transform: scale(0.55);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
 }
 
 @keyframes naiwa-blink {
@@ -313,30 +141,7 @@ html.home-intro-active .naiwa-backdrop svg * {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* 不做画入、也不眨，直接呈现一只睁开的眼睛。 */
-  :root[data-theme="naiwa"] .naiwa-backdrop svg * {
-    animation: none !important;
-    opacity: 1 !important;
-    stroke-dashoffset: 0 !important;
-    transform: none !important;
-  }
-}
-
-@media (max-width: 1011px) {
-  /* 单列首屏的文字占满宽度，平板与手机都让背景眼睛给正文让位。 */
-  :root[data-theme="naiwa"] .naiwa-backdrop {
-    display: none;
-  }
-}
-
-/* 奶蛙主题的首屏不要光晕：底色是平涂的奶黄，背景眼睛才不会被叠出斑块。 */
-:root[data-theme="naiwa"] .hero-aurora {
-  display: none;
-}
-
-:root[data-theme="naiwa"] .hero-title,
-:root[data-theme="naiwa"] .section-title {
-  letter-spacing: 0;
+  .naiwa-lid { animation: none; }
 }
 
 :root[data-theme="naiwa"] .pet-bubble {
@@ -779,24 +584,6 @@ code {
   align-items: center;
 }
 
-.hero-aurora {
-  position: absolute;
-  inset: -20% -10% auto -10%;
-  height: 140%;
-  background:
-    radial-gradient(45% 55% at 18% 30%, rgba(141, 214, 255, 0.18), transparent 70%),
-    radial-gradient(40% 50% at 78% 20%, rgba(95, 237, 131, 0.14), transparent 70%),
-    radial-gradient(50% 60% at 55% 90%, rgba(141, 214, 255, 0.1), transparent 70%);
-  filter: blur(8px);
-  z-index: -1;
-  animation: aurora-shift 16s ease-in-out infinite alternate;
-}
-
-@keyframes aurora-shift {
-  from { transform: translate3d(-2%, -1%, 0) scale(1); }
-  to { transform: translate3d(3%, 2%, 0) scale(1.06); }
-}
-
 .hero-inner {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -808,43 +595,6 @@ code {
   margin-top: var(--sp-5);
 }
 
-.hero-copy.is-pending {
-  visibility: hidden;
-}
-
-.hero-copy.is-pending .hero-actions,
-.hero-copy.is-pending .hero-stats,
-.hero-copy.is-revealed:not(.is-text-done) .hero-actions,
-.hero-copy.is-revealed:not(.is-text-done) .hero-stats {
-  opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 360ms ease-out, transform 360ms ease-out;
-}
-
-.hero-copy.is-text-done .hero-actions,
-.hero-copy.is-text-done .hero-stats {
-  opacity: 1;
-  transform: none;
-}
-
-.hero-title {
-  font-size: 4.25rem;
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: 0;
-  text-wrap: balance;
-}
-
-@media (min-width: 1012px) {
-  .home-page .hero-title {
-    font-size: 5.75rem;
-  }
-
-  .home-page .hero-lead {
-    font-size: 1.5rem;
-  }
-}
-
 .hero-title-row {
   display: block;
   white-space: nowrap;
@@ -852,106 +602,11 @@ code {
 
 .hero-title:focus { outline: none; }
 
-.hero-title-space {
-  display: inline-block;
-  width: 0.25em;
-}
-
-.hero-title.is-animating [data-title-rain] {
-  display: inline;
-}
-
-.hero-title-char {
-  display: inline-block;
-  animation: hero-char-rain 650ms cubic-bezier(0.55, 0.05, 0.85, 0.5) backwards;
-  animation-delay: var(--char-delay, 0ms);
-}
-
-.hero-brand {
-  display: inline-block;
-  transform-origin: left bottom;
-}
-
-.hero-title.is-animating .hero-brand {
-  opacity: 0;
-  transform: translate(-0.5em, -1em) rotate(-12deg) scale(0.86);
-}
-
-.hero-title.is-animating .hero-brand.is-landed {
-  animation: hero-brand-land 560ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
-  animation-delay: var(--brand-delay, 0ms);
-}
-
-@keyframes hero-char-rain {
-  0% {
-    opacity: 0;
-    transform: translate(var(--rain-x, 0), -65svh) rotate(-6deg);
-  }
-  12% { opacity: 1; }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes hero-brand-land {
-  0% { opacity: 0; transform: translate(-0.5em, -1em) rotate(-12deg) scale(0.86); }
-  66% { opacity: 1; transform: translate(0.04em, 0.12em) rotate(4deg) scale(1.06); }
-  84% { transform: translate(-0.02em, -0.04em) rotate(-1deg) scale(0.99); }
-  100% { opacity: 1; transform: none; }
-}
-
-.hero-accent {
-  color: var(--accent);
-}
-
-:root[data-theme="naiwa"] .hero-accent {
-  color: #71e255;
-}
-
 .hero-lead {
   font-size: 1.125rem;
   line-height: 1.6;
   color: var(--muted);
   max-width: 56ch;
-}
-
-.hero-lead-char {
-  opacity: 0;
-  transition: opacity 20ms linear;
-}
-
-.hero-lead-char.is-shown {
-  opacity: 1;
-}
-
-.hero-copy.is-revealed .hero-lead-type:not(.is-prepared) {
-  visibility: hidden;
-}
-
-.hero-lead-type {
-  display: block;
-}
-
-.hero-lead-type:not(.has-typed) .hero-lead-caret {
-  visibility: hidden;
-  animation: none;
-}
-
-.hero-lead-caret {
-  display: inline-block;
-  width: 2px;
-  height: 1.05em;
-  margin-left: 1px;
-  margin-right: -3px;
-  vertical-align: -0.1em;
-  background: var(--accent);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 65%, transparent);
-  animation: hero-caret-blink 620ms steps(2, start) infinite;
-}
-
-@keyframes hero-caret-blink {
-  to { visibility: hidden; }
 }
 
 .hero-actions {
@@ -986,361 +641,6 @@ code {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--text);
-}
-
-.hero-visual {
-  position: relative;
-  width: 100%;
-  max-width: 34rem;
-  height: 26.25rem;
-  justify-self: center;
-}
-
-.hero-tile {
-  --rot: 0deg;
-  -webkit-tap-highlight-color: transparent;
-  user-select: none;
-  -webkit-user-select: none;
-  position: absolute;
-  width: 46%;
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  overflow: hidden;
-  background: var(--surface);
-  box-shadow: var(--glow);
-  transform: rotate(var(--rot));
-  animation: tile-in 700ms cubic-bezier(0.33, 1, 0.68, 1) backwards;
-  transition: transform 240ms cubic-bezier(0.33, 1, 0.68, 1), box-shadow 240ms ease-out,
-    border-color 240ms ease-out;
-}
-
-@keyframes tile-in {
-  from {
-    opacity: 0;
-    transform: translateY(28px) scale(0.94) rotate(var(--rot));
-  }
-}
-
-.hero-tile img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  margin: -8px 0;
-  object-fit: cover;
-  animation: float 7s ease-in-out infinite alternate;
-}
-
-.hero-tile.t2 img { animation-duration: 8.5s; animation-delay: -1.2s; }
-.hero-tile.t3 img { animation-duration: 9.5s; animation-delay: -2.4s; }
-.hero-tile.t4 img { animation-duration: 8s; animation-delay: -3.1s; }
-
-@keyframes float {
-  from {
-    transform: translateY(-5px);
-  }
-  to {
-    transform: translateY(6px);
-  }
-}
-
-.hero-tile:hover {
-  border-color: var(--accent);
-  box-shadow: var(--glow-hover);
-  transform: rotate(var(--rot)) translateY(-4px);
-}
-
-.hero-tile.t1 { top: 0; left: 0; --rot: -4deg; z-index: 5; }
-.hero-tile.t2 { top: 8%; right: 2%; --rot: 5deg; z-index: 1; }
-.hero-tile.t3 { bottom: 2%; left: 20%; --rot: 3deg; z-index: 3; }
-.hero-tile.t4 { bottom: 8%; right: 6%; --rot: -6deg; z-index: 2; }
-
-.hero-tile:hover,
-.hero-tile:focus-within {
-  z-index: 10;
-}
-
-.hero-visual.is-intro {
-  display: block;
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  width: 100vw;
-  max-width: none;
-  height: 100vh;
-  height: 100dvh;
-  justify-self: auto;
-  pointer-events: none;
-  visibility: visible !important;
-}
-
-.hero-visual.is-intro .hero-tile {
-  position: absolute;
-  display: block;
-  width: clamp(14rem, 29vmin, 22rem);
-  height: clamp(14rem, 29vmin, 22rem);
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: #4a3400;
-  box-shadow: none;
-  overflow: visible;
-  text-decoration: none;
-  transform: none;
-  animation: none;
-  cursor: pointer;
-  will-change: transform, opacity;
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.hero-visual.is-intro.is-launching > .hero-tile {
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(12px) scale(0.92);
-  transition: opacity 320ms ease, transform 420ms cubic-bezier(0.22, 0.68, 0, 1.1);
-}
-
-.hero-visual.is-intro.is-launching > .intro-projectile {
-  z-index: 2;
-}
-
-.hero-visual.is-intro .intro-projectile {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: clamp(6rem, 12vw, 9rem);
-  aspect-ratio: 1;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.2);
-  opacity: 0;
-  pointer-events: none;
-  will-change: transform, opacity;
-}
-
-.hero-visual.is-intro .intro-projectile img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.hero-visual.is-intro .hero-tile:focus-visible {
-  outline: 2px solid #0b7fa8;
-  outline-offset: 6px;
-}
-
-.hero-visual.is-intro .hero-art {
-  position: absolute;
-  bottom: 9%;
-  left: 50%;
-  display: block;
-  background-repeat: no-repeat;
-  transform: translateX(-50%);
-  transition: filter 180ms ease-out;
-}
-
-.hero-visual.is-intro .hero-art-games,
-.hero-visual.is-intro .hero-art-tools {
-  bottom: 0;
-  width: 67%;
-  height: 100%;
-  background-size: 800% 100%;
-  background-position: 0 0;
-}
-
-.hero-visual.is-intro .hero-art-tools {
-  width: 72%;
-  height: 108%;
-}
-
-.hero-visual.is-intro .hero-art-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.hero-visual.is-intro .hero-art-winners {
-  bottom: calc(9% - 2rem);
-  width: 145%;
-  height: 108%;
-  background-position: center;
-  background-size: contain;
-}
-
-.hero-visual.is-intro .hero-art-other {
-  bottom: 4%;
-  width: 90%;
-  height: 98%;
-  background-position: 0 66.6667%;
-  background-size: 800% 1000%;
-}
-
-.hero-visual.is-intro .hero-tile:hover .hero-art,
-.hero-visual.is-intro .hero-tile:focus-visible .hero-art {
-  filter: drop-shadow(0 5px 6px rgba(74, 52, 0, 0.22));
-}
-
-.hero-label {
-  position: absolute;
-  bottom: -0.1rem;
-  left: 50%;
-  color: #4a3400;
-  font-size: 0.875rem;
-  font-weight: 700;
-  line-height: 1.2;
-  text-shadow: 0 1px 5px rgba(255, 228, 92, 0.95);
-  white-space: nowrap;
-  transform: translate(-50%, 100%);
-}
-
-.hero-visual.is-intro .hero-tile.t1 {
-  top: max(calc(env(safe-area-inset-top) + 2.75rem), 6vh);
-  right: auto;
-  bottom: auto;
-  left: max(calc(env(safe-area-inset-left) + 1rem), 4vw);
-}
-
-.hero-visual.is-intro .hero-tile.t2 {
-  top: max(calc(env(safe-area-inset-top) + 2.75rem), 6vh);
-  right: max(calc(env(safe-area-inset-right) + 1rem), 4vw);
-  bottom: auto;
-  left: auto;
-}
-
-.hero-visual.is-intro .hero-tile.t3 {
-  top: auto;
-  right: auto;
-  bottom: max(calc(env(safe-area-inset-bottom) + 3.1rem), 8vh);
-  left: max(calc(env(safe-area-inset-left) + 1rem), 4vw);
-}
-
-.hero-visual.is-intro .hero-tile.t4 {
-  top: auto;
-  right: max(calc(env(safe-area-inset-right) + 1rem), 4vw);
-  bottom: max(calc(env(safe-area-inset-bottom) + 3.1rem), 8vh);
-  left: auto;
-}
-
-.hero-visual.is-intro .hero-tile img {
-  height: 100%;
-  margin: 0;
-  animation: none;
-}
-
-.intro-cue {
-  position: absolute;
-  z-index: 2;
-  width: clamp(9rem, 18vw, 16rem);
-  height: 10px;
-  border: 1px solid rgba(55, 29, 15, 0.6);
-  border-radius: 999px;
-  background: linear-gradient(180deg, #caa16a 0%, #8b5c37 35%, #56331f 68%, #b78250 100%);
-  box-shadow: 0 3px 8px rgba(46, 24, 13, 0.4);
-  opacity: 0;
-  pointer-events: none;
-  transform-origin: 0 50%;
-  will-change: left, top, opacity, transform;
-}
-
-.intro-cue::before {
-  position: absolute;
-  top: -1px;
-  left: 12%;
-  width: 7px;
-  height: 10px;
-  border-right: 2px solid #e0c07b;
-  border-left: 2px solid #e0c07b;
-  content: "";
-}
-
-.intro-cue::after {
-  position: absolute;
-  top: 2px;
-  right: -4px;
-  width: 8px;
-  height: 4px;
-  border-radius: 0 3px 3px 0;
-  background: #f0e3c1;
-  content: "";
-}
-
-html.home-intro-active,
-html.home-intro-active body {
-  overflow: hidden;
-  background: #ffe45c !important;
-}
-
-html.home-intro-active body > * {
-  visibility: hidden !important;
-}
-
-html.home-intro-active .hero-visual.is-intro {
-  visibility: visible !important;
-}
-
-html.home-intro-active .pet.is-intro-pet,
-html.home-intro-active .intro-skip {
-  visibility: visible !important;
-}
-
-html.home-intro-active body > .coming-soon-dialog[open] {
-  visibility: visible !important;
-}
-
-.intro-skip {
-  position: fixed;
-  left: 50%;
-  bottom: max(1.25rem, env(safe-area-inset-bottom));
-  z-index: 10001;
-  padding: 0.65rem 1rem;
-  border: 1px solid #9f7900;
-  border-radius: var(--r-full);
-  background: #fff5ba;
-  color: #4a3700;
-  font: inherit;
-  cursor: pointer;
-  transform: translateX(-50%);
-}
-
-.section-navigation {
-  position: fixed;
-  bottom: max(1.25rem, env(safe-area-inset-bottom));
-  left: 50%;
-  z-index: 80;
-  display: flex;
-  gap: 0.5rem;
-  transform: translateX(-50%);
-}
-
-.section-arrow {
-  display: grid;
-  place-items: center;
-  width: 3rem;
-  height: 3rem;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--r-full);
-  background: color-mix(in srgb, var(--surface-light) 80%, transparent);
-  color: var(--text);
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.14);
-  backdrop-filter: blur(8px);
-  cursor: pointer;
-  transition: transform 160ms ease-out, background-color 160ms ease-out;
-}
-
-.section-arrow:hover { transform: translateY(2px); background: var(--surface-light); }
-#sectionPrevious:hover { transform: translateY(-2px); }
-
-.hero-visual.is-finished {
-  display: none;
-}
-
-:root.home-direct-route .hero-visual {
-  display: none;
 }
 
 /* ---------- Layout ---------- */
@@ -2138,17 +1438,6 @@ html.home-intro-active body > .coming-soon-dialog[open] {
   cursor: grabbing;
 }
 
-.pet.is-intro-pet {
-  cursor: pointer;
-}
-
-.pet.is-intro-pet .pet-bubble {
-  pointer-events: auto;
-  overflow: visible;
-  padding: 0.75rem 1.25rem;
-  font-size: 1rem;
-}
-
 .favorite-btn {
   position: relative;
   z-index: 2;
@@ -2202,33 +1491,6 @@ html.home-intro-active body > .coming-soon-dialog[open] {
 .favorites-heading p {
   color: var(--muted);
   font-size: 0.875rem;
-}
-
-.pet.is-intro-pet .pet-intro-label {
-  top: calc(100% + 0.25rem);
-  bottom: auto;
-  left: 50%;
-  max-width: 70vw;
-  padding: 0;
-  overflow: visible;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: #4a3400;
-  font-size: 1.125rem;
-  font-weight: 700;
-  line-height: 1.3;
-  text-align: center;
-  text-shadow: 0 1px 5px rgba(255, 228, 92, 0.95);
-  box-shadow: none;
-}
-
-.pet.is-intro-pet .pet-intro-label::after {
-  display: none;
-}
-
-.pet.is-intro-pet[data-state="walk-right"] .pet-sprite {
-  animation-duration: 180ms;
 }
 
 /* 图片弹窗和上传窗口打开时让位，不干扰阅读。 */
@@ -2702,11 +1964,6 @@ html.home-intro-active body > .coming-soon-dialog[open] {
     font-size: 3.25rem;
   }
 
-  .hero-visual {
-    height: 300px;
-    max-width: 460px;
-  }
-
   .layout {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-5);
@@ -2816,24 +2073,6 @@ html.home-intro-active body > .coming-soon-dialog[open] {
   .hero {
     min-height: 0;
     padding: clamp(2.75rem, 8svh, 5rem) 0 clamp(4.5rem, 10svh, 6rem);
-  }
-
-  .hero-visual {
-    display: none;
-  }
-
-  .hero-visual.is-intro .hero-tile {
-    width: clamp(9rem, 44vw, 11rem);
-    height: clamp(9rem, 44vw, 11rem);
-  }
-
-  .hero-visual.is-intro .intro-projectile {
-    width: clamp(4.5rem, 20vw, 6rem);
-  }
-
-  .hero-visual.is-intro .hero-art-winners {
-    left: 55%;
-    width: 112%;
   }
 
   .hero-title {
@@ -2967,9 +2206,6 @@ html.home-intro-active body > .coming-soon-dialog[open] {
     scroll-behavior: auto !important;
   }
 
-  .hero-title.is-animating .hero-brand { opacity: 1; transform: none; }
-  .hero-title-char { animation: none; }
-  .hero-lead-char { opacity: 1; }
 }
 
 /* ---------- Image upload ---------- */

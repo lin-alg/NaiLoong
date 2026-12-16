@@ -4,78 +4,49 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>奶-hub — 奶家人的圣地</title>
-  <meta name="description" content="奶-hub（NaiLoong）：奶蛙、奶蛋表情合集，顺便带你走完 Fork → PR 的首次 GitHub 贡献流程。">
+  <meta name="description" content="奶-hub（NaiLoong）：全球首个奶科生物表情包集散地，顺便带你走完 Fork → PR 的首次 GitHub 贡献流程。">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-  <link rel="preload" href="assets/audio/hola_ganbadie.mp3" as="audio" type="audio/mpeg">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="奶-hub · NaiLoong">
   <meta property="og:title" content="奶-hub · NaiLoong — 分布式表情包仓库">
-  <meta property="og:description" content="奶-hub（NaiLoong）：奶蛙、奶蛋表情合集，顺便带你走完 Fork → PR 的首次 GitHub 贡献流程。">
+  <meta property="og:description" content="奶-hub（NaiLoong）：全球首个奶科生物表情包集散地，顺便带你走完 Fork → PR 的首次 GitHub 贡献流程。">
   <meta property="og:url" content="https://lin-alg.github.io/NaiLoong/">
   <meta property="og:image" content="https://lin-alg.github.io/NaiLoong/assets/placeholders/naijing.jpg">
   <meta name="twitter:card" content="summary">
   <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/library.css">
+  <link rel="stylesheet" href="assets/css/portal.css">
+  <script src="assets/js/library-route.js"></script>
   <script>
-    if (!location.hash || location.hash === "#/") {
-      document.documentElement.classList.add("home-intro-active");
-    } else {
-      document.documentElement.classList.add("home-direct-route");
-    }
+    document.documentElement.dataset.view = LibraryRoute.entry(location.hash, location.hostname);
   </script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "b99c4e623f3b48fdb0f42e6d9c97c4c1"}'></script><!-- End Cloudflare Web Analytics -->
 </head>
 <body>
-  <div class="naiwa-backdrop" aria-hidden="true">
-    <svg class="naiwa-eye" viewBox="75 235 490 545" focusable="false" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <clipPath id="naiwaLidA">
-          <rect class="naiwa-lid" x="95" y="243" width="480" height="314"></rect>
-        </clipPath>
-        <clipPath id="naiwaLidB">
-          <rect class="naiwa-lid naiwa-lid-2" x="95" y="243" width="480" height="314"></rect>
-        </clipPath>
-      </defs>
-      <g clip-path="url(#naiwaLidA)">
-        <g clip-path="url(#naiwaLidB)">
-          <circle class="naiwa-eye-ring" cx="400" cy="400" r="122" pathLength="1"></circle>
-          <circle class="naiwa-eye-pupil" cx="400" cy="400" r="102"></circle>
-          <circle class="naiwa-eye-glint" cx="358" cy="342" r="14"></circle>
-          <path class="naiwa-eye-glint-arc" pathLength="1" d="M 405.2 325.1 A 75 75 0 0 1 464.3 361.4"></path>
-        </g>
-      </g>
-      <path class="naiwa-mouth" pathLength="1" d="M 287.5 653 A 520 520 0 0 1 105 741.5"></path>
-    </svg>
-  </div>
-  <a class="skip-link" href="#main">跳到主内容</a>
+  <a class="skip-link" href="#library">跳到主内容</a>
 
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="#/">
-        <span class="brand-mark" data-icon="tabler:baby-bottle" data-icon-size="20" aria-hidden="true"></span>
+        <svg class="brand-face" viewBox="0 0 52 43" aria-hidden="true" fill="#ffe45c" stroke="#14151c" stroke-width="3.5">
+          <path d="M2 29Q4 4 25 3Q47 1 50 28Q51 40 26 40T2 29Z"/>
+          <circle cx="15" cy="19" r="4" fill="#14151c"/><circle cx="37" cy="19" r="4" fill="#14151c"/>
+          <path d="M19 26q6 6 14 0" fill="none" stroke-linecap="round"/>
+        </svg>
         <span class="brand-name">奶-hub</span>
-        <span class="brand-sub">NaiLoong</span>
       </a>
-
       <nav class="header-nav" aria-label="主导航">
-        <a class="btn btn-ghost" href="#favorites">收藏夹</a>
-        <a class="btn btn-ghost" href="#contribute">如何贡献</a>
-        <a class="btn btn-ghost" data-repo-link href="#" rel="noopener">仓库主页</a>
+        <a href="#library">表情库</a>
+        <a href="#discover">发现</a>
+        <a href="#favorites">收藏</a>
+        <a href="#contribute">投稿</a>
+        <a href="contribute.html">学 GitHub</a>
       </nav>
 
       <div class="header-actions">
-        <form class="search-field" id="searchForm" role="search" autocomplete="off">
-          <button class="search-submit" type="submit" aria-label="搜索">
-            <svg class="search-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path fill="currentColor" d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"></path>
-            </svg>
-          </button>
-          <input id="searchInput" type="search" placeholder="搜索表情 / 标签…" autocomplete="off" spellcheck="false" aria-label="搜索表情">
-          <kbd>/</kbd>
-        </form>
-
         <button id="naiwaToggle" class="btn btn-ghost btn-sm hide-sm" type="button" data-naiwa-toggle aria-pressed="false" title="切换到奶蛙主题"><span data-icon="lucide-lab:frog-face" aria-hidden="true"></span><span>奶蛙</span></button>
 
         <button id="petToggle" class="btn btn-ghost btn-sm hide-sm" type="button" data-pet-toggle aria-pressed="true" title="让奶蛙躲起来"><span data-icon="lucide:paw-print" aria-hidden="true"></span><span>桌宠</span></button>
@@ -89,12 +60,18 @@
           <span id="starCount">Star</span>
         </a>
 
+        <button class="upload-now" type="button" data-upload-trigger>
+          <span data-icon="lucide:upload" data-icon-size="19" aria-hidden="true"></span>上传图片
+        </button>
         <button class="btn btn-ghost icon-btn menu-toggle" id="mobileMenuToggle" type="button" aria-expanded="false" aria-controls="mobileNav" aria-label="打开菜单" title="打开菜单">
           <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M1.75 3.25A.75.75 0 0 1 2.5 2.5h11a.75.75 0 0 1 0 1.5h-11a.75.75 0 0 1-.75-.75Zm0 4.75a.75.75 0 0 1 .75-.75h11a.75.75 0 0 1 0 1.5h-11a.75.75 0 0 1-.75-.75Zm0 4.75a.75.75 0 0 1 .75-.75h11a.75.75 0 0 1 0 1.5h-11a.75.75 0 0 1-.75-.75Z"/></svg>
         </button>
       </div>
 
       <nav class="mobile-nav" id="mobileNav" aria-label="移动端主导航" hidden>
+        <a href="#library">表情库</a>
+        <a href="#discover">发现</a>
+        <a href="contribute.html">学 GitHub</a>
         <a href="#favorites">
           <span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="m8 1.75 1.94 3.93 4.34.63-3.14 3.06.74 4.32L8 11.65l-3.88 2.04.74-4.32L1.72 6.31l4.34-.63L8 1.75Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></span>
           <span>收藏夹</span>
@@ -107,10 +84,6 @@
           <span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M3 2.5h6.25L13 6.25v7.25H3z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M9 2.75v3.5h3.5M5.25 9h5.5M5.25 11.25h5.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           <span>仓库主页</span>
         </a>
-        <button class="mobile-nav-upload" type="button" data-upload-trigger>
-          <span class="mobile-nav-icon" data-icon="lucide:upload" aria-hidden="true"></span>
-          <span>上传表情</span>
-        </button>
         <button class="mobile-nav-toggle" type="button" data-naiwa-toggle aria-pressed="false">
           <span class="mobile-nav-icon" data-icon="lucide-lab:frog-face" aria-hidden="true"></span>
           <span>奶蛙主题</span>
@@ -119,97 +92,180 @@
           <span class="mobile-nav-icon" data-icon="lucide:paw-print" aria-hidden="true"></span>
           <span>奶蛙桌宠</span>
         </button>
+        <button class="mobile-nav-toggle" type="button" id="mobileTheme">切换配色主题</button>
       </nav>
     </div>
   </header>
 
-  <section class="hero" id="top">
-    <div class="hero-aurora" aria-hidden="true"></div>
-    <div class="container hero-inner">
-      <div class="hero-copy">
-        <h1 class="hero-title" aria-label="变化永恒，奶蛙助你领先。">
-          <span class="hero-title-row" aria-hidden="true"><span data-title-rain>变化永恒，</span></span>
-          <span class="hero-title-row" aria-hidden="true"><span class="hero-accent hero-brand">奶蛙</span><span class="hero-title-space"> </span><span data-title-rain>助你领先。</span></span>
-        </h1>
-        <p class="hero-lead" id="heroLead" aria-label="全球最大的奶科生物表情包集散地，致力于让优质表情触手可及。参与本开源项目，让你轻松掌握 Git 的使用。">
-          <span class="hero-lead-type" aria-hidden="true">全球最大的奶科生物表情包集散地，致力于让优质表情触手可及。<br>参与本开源项目，让你轻松掌握 Git 的使用。</span>
-        </p>
-        <div class="hero-actions">
-          <a class="btn btn-primary" href="#contribute">参与项目</a>
-          <button class="btn btn-secondary upload-trigger" type="button" data-upload-trigger>
-            <span data-icon="lucide:upload" aria-hidden="true"></span>
-            <span>上传表情</span>
-          </button>
-          <a class="btn btn-secondary" href="https://qm.qq.com/q/IjrEuQd1mg" target="_blank" rel="noopener noreferrer">加入奶蛙研究所</a>
+  <div class="cover-wrap">
+    <section class="hero" id="top">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <p class="cover-kicker"><span aria-hidden="true"></span>全球首个奶科生物表情包集散地</p>
+          <h1 class="hero-title" aria-label="变化永恒，奶蛙助你领先。">
+            <span class="hero-title-row">变化永恒，</span>
+            <span class="hero-title-row"><span class="hero-name"><span>奶</span><span>蛙</span></span>助你领先。</span>
+          </h1>
+          <p class="hero-lead">已读不回怕挨刀？快发奶蛙表情包！</p>
+          <div class="hero-actions">
+            <a class="enter-library" href="#library">
+              进入表情库
+              <svg viewBox="0 0 54 28" aria-hidden="true"><path d="M1 11H38L29 2H40L54 14L40 26H29L38 17H1Z" fill="currentColor"/></svg>
+            </a>
+          </div>
         </div>
-        <dl class="hero-stats">
-          <div class="stat"><dt>表情总数</dt><dd id="statItems">0</dd></div>
-          <div class="stat"><dt>角色总数</dt><dd id="statChars">0</dd></div>
-          <div class="stat"><dt>标签总数</dt><dd id="statTags">0</dd></div>
-          <div class="stat"><dt>访客总数</dt><dd id="statVisitors" aria-live="polite">0</dd></div>
-          <div class="stat"><dt>浏览总数</dt><dd id="statViews" aria-live="polite">0</dd></div>
-        </dl>
-      </div>
-    </div>
-  </section>
-
-  <nav class="hero-visual" aria-label="奶-hub板块">
-    <a class="hero-tile t1" href="#" data-coming-soon aria-label="奶蛙游戏，正在开发中">
-      <span class="hero-art hero-art-games" data-art="assets/pet/naiwa-games.webp" aria-hidden="true"></span>
-      <span class="hero-label">奶蛙游戏</span>
-    </a>
-    <a class="hero-tile t2" href="https://tools.nai-hub.com" target="_blank" rel="noopener noreferrer" data-coming-soon aria-label="奶蛙工具，正在开发中">
-      <span class="hero-art hero-art-tools" data-art="assets/pet/naiwa-tools.webp" aria-hidden="true"></span>
-      <span class="hero-label">奶蛙工具</span>
-    </a>
-    <a class="hero-tile t3" href="#" data-coming-soon aria-label="奶蛙排行榜，正在开发中">
-      <span class="hero-art hero-art-winners" data-art="assets/pet/Winners.webp" aria-hidden="true"></span>
-      <span class="hero-label">奶蛙排行榜</span>
-    </a>
-    <a class="hero-tile t4" href="#" data-coming-soon aria-label="奇思妙想，正在开发中">
-      <span class="hero-art hero-art-other" data-art="pet-sheet" aria-hidden="true"></span>
-      <span class="hero-label">奇思妙想</span>
-    </a>
-    <div class="intro-projectile t1"><img data-src="assets/placeholders/naiwa_laugh.gif" alt=""></div>
-    <div class="intro-projectile t2"><img data-src="assets/placeholders/naidan_andi.gif" alt=""></div>
-    <div class="intro-projectile t3"><img data-src="assets/placeholders/naiwa_redemption.gif" alt=""></div>
-    <div class="intro-projectile t4"><img data-src="assets/placeholders/naijing.jpg" alt=""></div>
-  </nav>
-
-  <main id="main" class="container layout" tabindex="-1">
-    <aside class="sidebar" aria-label="角色导航">
-      <p class="sidebar-title">角色</p>
-      <div class="sidebar-nav-shell">
-        <nav class="sidebar-nav" id="sidebarNav"></nav>
-        <button class="sidebar-scroll-hint" id="sidebarScrollHint" type="button" aria-label="向右查看更多角色" title="向右查看更多角色" hidden>
-          <span data-icon="lucide:chevron-right" aria-hidden="true"></span>
+        <button type="button" class="cover-art" id="talkToFrog" aria-label="戳一下奶蛙，听它说话">
+          <svg viewBox="0 0 600 490" aria-hidden="true" fill="none" stroke="#14151c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+            <defs>
+              <pattern id="inkDots" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(25)">
+                <circle cx="3" cy="3" r="1.7" fill="#14151c" stroke="none"/>
+              </pattern>
+              <clipPath id="blink">
+                <rect class="naiwa-lid" x="90" y="243" width="650" height="314"/>
+              </clipPath>
+              <g id="pupil">
+                <circle r="34" fill="#14151c" stroke="none"/>
+                <circle cx="-12" cy="-14" r="8" fill="white" stroke="none"/>
+                <path d="M9-23q12 5 14 19" stroke="white" stroke-width="5"/>
+              </g>
+              <g id="hugArm">
+                <path fill="#ffe45c" d="M151 246C86 274 88 370 176 380L248 387C272 397 287 389 288 376C305 376 309 352 295 344C307 326 288 311 268 312L237 314L253 302C266 286 252 270 232 279L193 303Q171 312 162 302"/>
+                <path d="M295 344L266 341M288 376L260 370" stroke-width="6"/>
+                <path d="M123 301q3-16 16-25" stroke="white" stroke-width="7"/>
+              </g>
+              <path id="sparkle" d="M0-30Q2-2 25 0Q2 3 0 30Q-3 3-25 0Q-2-3 0-30Z"/>
+            </defs>
+            <!-- 墨点、星芒和偏移的蓝色印版 -->
+            <path fill="url(#inkDots)" stroke="none" d="M72 224Q142 15 378 41T577 281Q550 459 326 484T72 224"/>
+            <path fill="#3146ef" d="M53 255Q84 85 297 66T549 219C575 368 470 449 320 465C170 481 27 398 53 255Z"/>
+            <path stroke="#fffefa" stroke-width="3" d="M94 224Q138 100 326 91M535 263Q532 365 421 397"/>
+            <path d="m32 273-21-10m22-9-10-22m28 45-37 8M548 167l26-25m-16 45 33-9" stroke-width="6"/>
+            <g transform="rotate(-9 310 260)">
+            <g class="cover-mascot">
+              <!-- 圆脑袋和露出洞口的肚皮 -->
+              <path fill="#ffe45c" d="M125 334C144 273 130 189 163 128C192 72 245 46 314 46C418 46 478 130 473 240Q473 305 496 362Q454 428 314 438Q157 426 125 334Z"/>
+              <path fill="#fffcec" stroke-width="5" d="M169 368C184 300 265 279 336 291Q445 306 450 398Q402 434 314 438Q226 433 169 368Z"/>
+              <path stroke="none" fill="url(#inkDots)" d="M174 127Q129 225 173 302L159 363L125 334Q142 292 144 225Q149 159 174 127M195 387Q360 442 455 370L454 403Q349 468 195 387"/>
+              <path d="M199 120Q219 94 258 84M275 80l9-1" stroke="#fffde9" stroke-width="10"/>
+              <g class="expression">
+              <g class="open-eyes" transform="translate(0 -224)" clip-path="url(#blink)">
+                <g transform="translate(222 400)">
+                  <circle r="46" fill="#a5ef53"/>
+                  <use class="look" href="#pupil"/>
+                </g>
+                <g class="right-eye" transform="translate(395 400)">
+                  <circle r="46" fill="#a5ef53"/>
+                  <use class="look" href="#pupil"/>
+                </g>
+              </g>
+              <path class="pose happy-eyes" d="M188 182Q215 146 254 175" stroke-width="12"/>
+              <path class="pose wink" d="M362 176Q393 142 427 177" stroke-width="12"/>
+              <g class="pose surprised-mouth">
+                <path fill="#161620" d="M261 248C261 212 279 201 308 201C339 201 356 221 355 249Q354 259 342 256Q308 248 274 257Q261 260 261 248Z"/>
+                <path fill="#fffcec" stroke="none" d="M279 214Q307 194 337 215Q304 211 279 218Z"/>
+                <path fill="#ffe45c" stroke="none" d="M280 251Q302 232 332 250Q305 245 280 251Z"/>
+              </g>
+              <path class="pose dazed-mouth" fill="#161620" d="M284 237Q309 221 331 235Q338 247 326 246Q307 243 289 248Q278 249 284 237Z"/>
+              <path class="pose brow" d="M184 122q23-27 52-18M363 119q25-10 46-6" stroke-width="9"/>
+              <g class="pose laugh-mouth">
+                <path fill="#161620" d="M236 210Q309 231 377 207C368 295 255 298 236 210Z"/>
+                <path fill="white" stroke="none" d="M242 216Q306 235 371 213L366 225Q311 242 247 228Z"/>
+                <path fill="#ffe45c" stroke="none" d="M278 263Q306 239 335 262Q310 278 278 263"/>
+              </g>
+              <path class="pose flat-mouth" d="M286 237q19-5 38 1" stroke-width="10"/>
+              <g class="pose puff">
+                <path fill="#ffe45c" d="M186 222C142 230 167 288 224 264M426 222C469 232 447 287 391 264"/>
+                <ellipse cx="306" cy="237" rx="17" ry="20" fill="#161620"/>
+              </g>
+              <path class="smirk" d="M254 224Q298 265 355 219" stroke-width="9"/>
+              <path d="M180 226l-9 13m24-11-8 12m25-11-8 11m207-11-9 13m25-12-9 13m25-13-8 12" stroke-width="4"/>
+              </g>
+              <g class="left-hand">
+              <path fill="#ffe45c" d="M180 290Q136 270 96 315C70 341 76 382 104 390Q122 397 134 386Q163 407 183 383Q208 394 222 369Q235 349 213 318" />
+              <path d="M134 386q-12-14-3-30m52 27q-12-14-4-30" stroke-width="6"/>
+              <path d="M98 346q7-22 25-30" stroke-width="7" stroke="#fffde9"/>
+              </g>
+              <g class="right-hand">
+              <path fill="#ffe45c" d="M408 317C441 262 512 267 534 331Q547 374 517 384Q503 391 489 382Q469 404 444 389Q420 404 401 381Q380 359 408 317Z"/>
+              <path d="M444 389q-10-16-3-34m48 27q-7-11-2-29" stroke-width="6"/>
+              <path d="M428 316q11-11 28-13" stroke-width="7" stroke="#fffde9"/>
+              </g>
+              <g class="pose hug">
+                <use href="#hugArm"/>
+                <use href="#hugArm" transform="translate(616 0) scale(-1 1)"/>
+              </g>
+              <path class="pose impact" d="M520 382l57 21m-56-5 30 34m-49-26 4 33" stroke-width="9"/>
+            </g>
+            </g>
+            <use href="#sparkle" transform="translate(92 151) rotate(14) scale(1.3)" fill="white" stroke-width="4"/>
+            <use href="#sparkle" transform="translate(60 110) scale(.6)" fill="#14151c" stroke-width="4"/>
+            <use href="#sparkle" transform="translate(518 378) rotate(-12) scale(1.45)" fill="white" stroke-width="4"/>
+            <use href="#sparkle" transform="translate(559 343) scale(.58)" fill="#14151c" stroke-width="4"/>
+          </svg>
+          <span id="coverVoice" aria-live="polite">戳我一下！</span>
         </button>
       </div>
-      <div class="sidebar-note reveal">
-        <p>想加新角色？</p>
-        <a class="link" data-repo-link data-repo-suffix="/issues/new" href="#" rel="noopener">提交角色申请 →</a>
-      </div>
-    </aside>
+    </section>
+  </div>
 
+  <div class="portal-sheet">
+    <section class="front-page" id="frontPage" hidden>
+      <div class="container">
+        <div class="section-line"><h2>奶蛙出没注意</h2><a href="#discover">全部专题 ↗</a></div>
+        <div id="frontShelf"></div>
+      </div>
+    </section>
+
+    <nav class="hero-visual" aria-label="奶-hub板块">
+      <h2>奶蛙正在捣鼓<span aria-hidden="true">…</span></h2>
+      <a class="hero-tile t1" href="#" data-coming-soon aria-label="奶蛙游戏，正在开发中">
+        <span class="hero-art hero-art-games" data-art="assets/pet/naiwa-games.webp" aria-hidden="true"></span>
+        <span class="hero-label">奶蛙游戏</span>
+      </a>
+      <a class="hero-tile t2" href="https://tools.nai-hub.com" target="_blank" rel="noopener noreferrer" data-coming-soon aria-label="奶蛙工具，正在开发中">
+        <span class="hero-art hero-art-tools" data-art="assets/pet/naiwa-tools.webp" aria-hidden="true"></span>
+        <span class="hero-label">奶蛙工具</span>
+      </a>
+      <a class="hero-tile t3" href="#" data-coming-soon aria-label="奶蛙排行榜，正在开发中">
+        <span class="hero-art hero-art-winners" data-art="assets/pet/Winners.webp" aria-hidden="true"></span>
+        <span class="hero-label">奶蛙排行榜</span>
+      </a>
+      <a class="hero-tile t4" href="#" data-coming-soon aria-label="奇思妙想，正在开发中">
+        <span class="hero-art hero-art-other" data-art="pet-sheet" aria-hidden="true"></span>
+        <span class="hero-label">奇思妙想</span>
+      </a>
+    </nav>
+  </div>
+
+  <main id="main" class="container layout" tabindex="-1">
     <div class="content" id="gallery">
-      <div class="favorites-heading" id="favoritesHeading" hidden>
-        <div><h2>收藏夹</h2><p id="favoritesCount" role="status" aria-live="polite"></p></div>
-        <a class="btn btn-ghost" href="#/">返回表情库</a>
-      </div>
-      <p class="role-intro" id="roleIntro" hidden></p>
-      <div class="toolbar">
-        <div class="tabs" id="subTabs" role="tablist" aria-label="表情类型"></div>
-        <div class="toolbar-meta">
-          <button class="btn btn-ghost btn-sm" id="randomBtn" type="button" title="从当前结果中随机打开一张"><span data-icon="lucide:dices" aria-hidden="true"></span><span>手气不错</span></button>
-          <span class="count" id="resultCount" role="status" aria-live="polite">—</span>
-          <button class="btn btn-ghost btn-sm" id="clearFilters" type="button" hidden>清除筛选</button>
+      <div id="loadNotice" hidden role="status">部分数据加载失败，仅展示已读取的内容。<button class="btn btn-secondary" id="retryPartial">重新加载</button></div>
+      <div id="discover" hidden></div>
+      <div id="results">
+        <div id="scope"></div>
+        <p id="storageWarning" role="status" hidden></p>
+        <button id="undoFavorite" class="btn btn-secondary" hidden>已取消收藏，撤销</button>
+        <input id="importFile" type="file" accept=".json,application/json" hidden>
+        <div class="search-bar">
+          <form class="library-search" id="searchForm" role="search" autocomplete="off">
+            <span data-icon="lucide:search" aria-hidden="true"></span>
+            <input id="searchInput" type="search" placeholder="搜表情、角色或标签" autocomplete="off" spellcheck="false" aria-label="搜索表情">
+            <kbd aria-hidden="true">/</kbd><button type="submit" class="btn btn-primary">搜索</button>
+          </form>
+          <button class="btn btn-secondary" id="allResults" hidden>搜全库</button>
         </div>
-      </div>
-
-      <div class="tag-panel" id="tagPanel" aria-label="标签筛选"></div>
-
+        <div class="result-toolbar">
+          <div id="subTabs" role="group" aria-label="表情类型"></div>
+          <div id="quick" role="group" aria-label="聊天反应"></div>
+          <button class="btn btn-secondary" id="openFilters" aria-haspopup="dialog">筛选</button>
+          <span id="resultCount" role="status" aria-live="polite" tabindex="-1">正在载入…</span>
+          <button class="btn btn-ghost" id="randomBtn" type="button" disabled title="从当前结果中随机打开一张"><span data-icon="lucide:dices" aria-hidden="true"></span>手气不错</button>
+        </div>
+        <div id="conditions"></div>
+        <div id="matchedSets"></div>
       <div class="grid" id="grid"></div>
 
+      <button id="moreMemes" class="more-memes" type="button" hidden>再来一批 ↓</button>
       <div class="pager pager-bottom" id="pagerBottom" aria-label="分页导航"></div>
 
       <div class="empty-state" id="emptyState" hidden>
@@ -217,8 +273,13 @@
         <h3>没找到匹配的表情</h3>
         <p>换个关键词，或者点掉几个标签试试。</p>
         <button class="btn btn-secondary" id="emptyReset" type="button">重置筛选</button>
+        <div class="empty-links" id="emptyContribute">
+          <a class="link" href="docs.html#/github-beginner-guide/给已有表情补一个叫法">补充关键词</a>
+          <a class="link" href="#contribute">分享一张表情</a>
+        </div>
       </div>
 
+      </div>
       <div class="empty-state" id="errorState" hidden>
         <div class="empty-icon" data-icon="lucide:circle-alert" data-icon-size="40" aria-hidden="true"></div>
         <h3>数据加载失败</h3>
@@ -228,28 +289,38 @@
     </div>
   </main>
 
+  <dialog id="filterDialog" aria-labelledby="filterTitle">
+    <div class="drawer-head"><h2 id="filterTitle">筛选</h2><button class="btn btn-secondary" id="closeFilters">关闭</button></div>
+    <div id="draftFilters"></div>
+    <a class="link request-role" data-repo-link data-repo-suffix="/issues/new" href="#">申请新角色 ↗</a>
+    <div class="drawer-head"><button class="btn btn-secondary" id="resetDraft">重置</button><button class="btn btn-primary" id="applyDraft"></button></div>
+  </dialog>
+
+  <nav class="library-bottom" aria-label="常用功能">
+    <a href="#library">表情库</a><a href="#discover">发现</a><a href="#favorites">收藏</a><a href="contribute.html">学 GitHub</a>
+  </nav>
   <section class="contribute" id="contribute">
     <div class="container">
       <div class="section-head reveal">
-        <p class="eyebrow">Contribute</p>
-        <h2 class="section-title">选择你的贡献方式</h2>
-        <p class="section-lead">分享一张表情、练习 GitHub 协作流程，或直接改进网站和项目。</p>
+        <p class="eyebrow">一起整活</p>
+        <h2 class="section-title">这张图，你来发。</h2>
+        <p class="section-lead">分享表情，或跟着教程给奶蛙提交人生第一个 PR。</p>
       </div>
 
       <ol class="quest">
         <li class="quest-card reveal">
           <span class="quest-num">01</span>
           <h3>直接分享表情</h3>
-          <p>直接在置顶 Issue 的评论区上传图片即可，不需要其它操作。</p>
+          <p>在置顶 Issue 评论区分享，每条最多 5 张，单张不超过 5 MB。整理审核后才会上站。</p>
           <a class="link" data-repo-link data-repo-suffix="/issues/1" href="#" rel="noopener">打开表情投稿区 →</a>
           <p><a class="link" href="docs.html#/meme-submissions">查看投稿要求</a></p>
         </li>
         <li class="quest-card reveal">
           <span class="quest-num">02</span>
           <h3>学习 GitHub 协作流程</h3>
-          <p>跟着教程学习Github的使用，顺便将你的表情合并到网站中。</p>
+          <p>给已有表情补个叫法，或提交一张新图。亲手完成 Fork、建分支、commit 和 PR。</p>
           <a class="link" href="contribute.html">可视化流程 →</a>
-          <p><a class="link" href="docs.html#/github-beginner-guide">阅读文字教程</a></p>
+          <p><a class="link" href="docs.html#/github-beginner-guide/给已有表情补一个叫法">给已有表情补一个叫法</a> · <a class="link" href="docs.html#/github-beginner-guide">新图投稿教程</a></p>
         </li>
         <li class="quest-card reveal">
           <span class="quest-num">03</span>
@@ -259,13 +330,26 @@
         </li>
       </ol>
 
+
       <p class="quest-help reveal">
-        不确定从哪里开始？查看 <a class="link" href="docs.html#/contributing">贡献指南</a>，或开一个新
+        <a class="link" href="https://qm.qq.com/q/IjrEuQd1mg" target="_blank" rel="noopener noreferrer">加入奶蛙研究所</a> · 查看 <a class="link" href="docs.html#/contributing">贡献指南</a>，或开一个新
         <a class="link" data-repo-link data-repo-suffix="/issues" href="#" rel="noopener">Issue 咨询 →</a>
       </p>
     </div>
   </section>
 
+  <section class="numbers" aria-labelledby="numbersTitle">
+    <div class="container">
+      <div class="section-line"><h2 id="numbersTitle">奶蛙人口普查</h2><span aria-hidden="true">✦ ✦ ✦</span></div>
+      <dl class="hero-stats">
+        <div class="stat"><dt>收录表情</dt><dd id="statItems">—</dd></div>
+        <div class="stat"><dt>奶家角色</dt><dd id="statChars">—</dd></div>
+        <div class="stat"><dt>标签总数</dt><dd id="statTags">—</dd></div>
+        <div class="stat"><dt>访客总数</dt><dd id="statVisitors">—</dd></div>
+        <div class="stat"><dt>浏览总数</dt><dd id="statViews">—</dd></div>
+      </dl>
+    </div>
+  </section>
   <footer class="site-footer">
     <div class="container footer-inner">
       <p><span class="footer-mark" aria-hidden="true"><span data-icon="tabler:baby-bottle"></span><span data-icon="tabler:dragon"></span></span> <strong>奶-hub</strong> —— 理解奶蛙，欣赏奶蛙，成为奶蛙。</p>
@@ -279,15 +363,6 @@
     </div>
   </footer>
 
-  <nav class="section-navigation" id="sectionNavigation" aria-label="板块导航" hidden>
-    <button class="section-arrow" id="sectionPrevious" type="button" aria-label="上一板块" hidden>
-      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true"><path d="m6 15 6-6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
-    <button class="section-arrow" id="sectionNext" type="button" aria-label="下一板块" hidden>
-      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
-  </nav>
-
   <dialog class="image-dialog" id="imageDialog" aria-labelledby="imageDialogTitle">
     <div class="image-dialog-content">
       <div class="image-dialog-head">
@@ -296,10 +371,6 @@
           <p class="image-dialog-source" id="imageDialogSource" hidden>
             <span>贡献者：<a class="image-dialog-owner" id="imageDialogOwner" href="#" target="_blank" rel="noopener noreferrer"></a></span>
             <a class="image-dialog-source-link" id="imageDialogSourceLink" href="#" target="_blank" rel="noopener noreferrer">查看源文件</a>
-            <button class="btn btn-ghost btn-sm image-dialog-download" id="imageDialogDownload" type="button" hidden title="下载原图" aria-label="下载原图">
-              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 1.25a.75.75 0 0 1 .75.75v6.19l1.72-1.72a.75.75 0 1 1 1.06 1.06l-3 3a.75.75 0 0 1-1.06 0l-3-3a.75.75 0 1 1 1.06-1.06l1.78 1.78V2A.75.75 0 0 1 8 1.25Z"/><path fill="currentColor" d="M2.75 10a.75.75 0 0 1 .75.75v2.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 12.25 15h-8.5A1.75 1.75 0 0 1 2 13.25v-2.5a.75.75 0 0 1 .75-.75Z"/></svg>
-              <span>下载原图</span>
-            </button>
           </p>
         </div>
         <button class="btn btn-ghost icon-btn image-dialog-close" id="imageDialogClose" type="button" aria-label="关闭原图">
@@ -308,8 +379,34 @@
       </div>
       <div class="image-dialog-tags" id="imageDialogTags" aria-label="表情标签" hidden></div>
       <div class="image-dialog-stage">
+        <img id="detailPreview" alt="" hidden>
         <p class="image-dialog-status" id="imageDialogStatus" role="status" hidden>正在加载原图…</p>
+        <button id="retryOriginal" class="btn btn-secondary" hidden>重试原图</button>
         <img id="imageDialogImage" alt="" hidden>
+      </div>
+      <div class="detail-tools">
+        <div class="detail-row">
+          <button class="btn btn-secondary" id="prevImage" aria-label="上一张">‹</button>
+          <span id="imagePosition"></span>
+          <button class="btn btn-secondary" id="nextImage" aria-label="下一张">›</button>
+          <button class="btn btn-secondary" id="detailFavorite">☆ 收藏</button>
+          <button class="btn btn-primary" id="imageDialogDownload">下载原图</button>
+          <button class="btn btn-secondary" id="shareImage" hidden>分享原图</button>
+          <button class="btn btn-secondary" id="shareLink" hidden>分享链接</button>
+          <button class="btn btn-secondary" id="copyImage" hidden>复制图片</button>
+          <button class="btn btn-secondary" id="copyLink">复制链接</button>
+          <a id="openOriginal" class="link" target="_blank" rel="noopener">打开原图</a>
+        </div>
+        <p id="detailStatus" role="status"></p>
+        <div id="related"></div>
+        <details id="contributeTerm">
+          <summary>补充关键词</summary>
+          <p id="termSource"></p>
+          <label>试一个新叫法 <input id="trialTerm" maxlength="50"></label>
+          <span id="trialResult" role="status"></span>
+          <a class="link" href="docs.html#/github-beginner-guide/给已有表情补一个叫法">跟着教程提交修改 →</a>
+          <a class="link" data-repo-link data-repo-suffix="/issues/new" href="#">直接反馈</a>
+        </details>
       </div>
     </div>
   </dialog>
@@ -318,8 +415,8 @@
     <div class="upload-dialog-content">
       <div class="upload-dialog-head">
         <div>
-          <h2 class="upload-dialog-title" id="uploadDialogTitle">上传表情</h2>
-          <p class="upload-dialog-subtitle">可上传动图或静态图，单张图片不超过 5 MB，一次最多选择 10 张。</p>
+          <h2 class="upload-dialog-title" id="uploadDialogTitle">上传图片</h2>
+          <p class="upload-dialog-subtitle">这里使用独立上传服务，最多 10 张，每张不超过 5 MB。想给表情库投稿？<a class="link" data-repo-link data-repo-suffix="/issues/1" href="#">去 GitHub 投稿区 ↗</a></p>
         </div>
         <button class="btn btn-ghost icon-btn upload-dialog-close" id="uploadDialogClose" type="button" aria-label="关闭上传窗口" title="关闭上传窗口">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 1 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/></svg>
@@ -358,7 +455,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <noscript>
-    <style>html.home-intro-active body > * { visibility: visible !important; } html.home-intro-active, html.home-intro-active body { overflow: auto; }</style>
     <div class="noscript">本站需要启用 JavaScript 才能渲染表情数据。</div>
   </noscript>
 
@@ -367,6 +463,9 @@
   <script src="assets/js/ghimg.js"></script>
   <script src="assets/js/pet.js"></script>
   <script src="assets/js/stats.js"></script>
+  <script src="assets/js/favorites.js"></script>
+  <script src="assets/js/library.js"></script>
+  <script src="assets/js/portal.js"></script>
   <script src="assets/js/app.js"></script>
 </body>
 </html>

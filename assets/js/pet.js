@@ -64,7 +64,6 @@
   let sleepTimer = 0;
   let bubbleTimer = 0;
   let menu = null;
-  let intro = null;
 
   function prefersReducedMotion() {
     return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -181,7 +180,10 @@
     if (!sprite || !anim) return;
     const total = anim.durations ? anim.durations.length : 1;
     const col = Math.max(0, Math.min(total - 1, frameIndex));
-    sprite.style.backgroundPosition = "-" + col * cellW + "px -" + (anim.row || 0) * cellH + "px";
+    // 雪碧图随可用空间缩放，按行列比例定位才能在窄屏底栏中选中同一帧。
+    const across = Math.max(1, (Number(config.columns) || 8) - 1);
+    const down = Math.max(1, (Number(config.rows) || 9) - 1);
+    sprite.style.backgroundPosition = (col * 100 / across) + "% " + ((anim.row || 0) * 100 / down) + "%";
   }
 
   function advanceFrame(ms) {
@@ -227,7 +229,8 @@
 
   function applyTransform() {
     if (!node) return;
-    node.style.transform = "translate3d(" + Math.round(x) + "px," + -y + "px,0)";
+    node.style.setProperty("--pet-x", Math.round(x) + "px");
+    node.style.transform = "translate3d(var(--pet-x)," + -y + "px,0)";
     sprite.style.rotate = rotation + "rad";
     positionBubble();
     document.dispatchEvent(new CustomEvent("pet-position", { detail: { x, y, width: cellW, height: cellH, hidden: node.hidden } }));
@@ -288,13 +291,7 @@
     const dt = Math.min(0.05, (now - lastTick) / 1000 || 0);
     lastTick = now;
     const size = viewport().height;
-    if (!(intro && (intro.phase === "pause" || (reducedMotion && intro.phase === "waiting")))) {
-      advanceFrame(dt * 1000 * (intro && intro.phase === "flee" ? 2.8 : 1));
-    }
-    if (intro) {
-      tickIntro(dt);
-      return;
-    }
+    advanceFrame(dt * 1000);
 
     if (falling) {
       velocity.y -= FALL_GRAVITY * dt;
@@ -394,7 +391,7 @@
     if (state === "sleep") setState("idle", 1600);
     if (!sleepTimer) {
       sleepTimer = window.setInterval(() => {
-        if (!intro && Date.now() - lastTouch > SLEEP_AFTER && !drag && state === "idle") setState("sleep", 0);
+        if (Date.now() - lastTouch > SLEEP_AFTER && !drag && state === "idle") setState("sleep", 0);
       }, 3000);
     }
   }
@@ -435,6 +432,11 @@
     if (drag) return;
     falling = false;
     const rect = node.getBoundingClientRect();
+    // 图库为静止的桌宠预留了位置。开始拖动时以实际显示位置接手。
+    x = rect.left;
+    y = viewport().height - rect.bottom;
+    node.classList.remove("is-airborne");
+    applyTransform();
     drag = {
       id: event.pointerId,
       dx: event.clientX - rect.left,
@@ -488,6 +490,7 @@
     const grabY = drag.grabY;
     drag = null;
     node.classList.remove("is-dragging");
+    if (!quick) node.classList.add("is-airborne");
     try {
       if (event) node.releasePointerCapture && node.releasePointerCapture(event.pointerId);
     } catch (err) {
@@ -603,138 +606,6 @@
     return !node || node.hidden;
   }
 
-  function resizeSprite(height) {
-    cellH = height;
-    cellW = Math.round(cellH * (Number(config.frameWidth) || 192) / (Number(config.frameHeight) || 208));
-    node.style.setProperty("--pet-h", cellH + "px");
-    node.style.setProperty("--pet-w", cellW + "px");
-    paintFrame();
-  }
-
-  function prepareIntro(onStart) {
-    if (!node) return false;
-    intro = { phase: "waiting", elapsed: 0, normalSize: cellH, wasHidden: node.hidden, onStart };
-    node.hidden = false;
-    node.classList.add("is-intro-pet");
-    node.style.zIndex = "10000";
-    node.setAttribute("aria-label", "奶蛙表情包，点击奶蛙开始浏览奶-hub");
-    resizeSprite(Math.round(Math.min(260, Math.max(180, Math.min(viewport().width * 0.5, viewport().height * 0.32)))));
-    x = (viewport().width - cellW) / 2;
-    y = (viewport().height - cellH) / 2;
-    setState("sleep", 0);
-    bubble.textContent = "奶蛙表情包";
-    bubble.hidden = false;
-    bubble.classList.add("pet-intro-label");
-    bubble.classList.add("is-on");
-    applyTransform();
-    if (!frameId) {
-      lastTick = performance.now();
-      frameId = requestAnimationFrame(tick);
-    }
-    return true;
-  }
-
-  function fleeIntro() {
-    if (!intro) return Promise.resolve();
-    intro.phase = "flee";
-    intro.elapsed = 0;
-    bubble.hidden = true;
-    node.tabIndex = -1;
-    setState("walk-right", 0);
-    return new Promise((resolve) => { intro.resolve = resolve; });
-  }
-
-  function fearIntro() {
-    if (!intro) return Promise.resolve();
-    const fear = animationFor("fear");
-    if (!fear) return Promise.resolve();
-    intro.phase = "fear";
-    intro.elapsed = 0;
-    intro.fearDuration = fear.durations.reduce((total, duration) => total + duration, 0);
-    intro.pauseDuration = 0;
-    bubble.hidden = true;
-    node.tabIndex = -1;
-    setState("fear", 0);
-    return new Promise((resolve) => { intro.resolve = resolve; });
-  }
-
-  function returnIntro(onCheer) {
-    if (!intro) return Promise.resolve();
-    resizeSprite(intro.normalSize);
-    x = viewport().width + cellW;
-    y = 0;
-    node.hidden = false;
-    node.style.zIndex = String(Z_INDEX);
-    intro.phase = "return";
-    intro.elapsed = 0;
-    intro.target = Math.max(8, viewport().width - cellW - Math.max(70, viewport().width * 0.17));
-    intro.onCheer = onCheer;
-    setState("walk-left", 0);
-    applyTransform();
-    return new Promise((resolve) => { intro.resolve = resolve; });
-  }
-
-  function cancelIntro() {
-    if (!intro || !node) return;
-    const previous = intro;
-    intro = null;
-    if ((previous.phase === "fear" || previous.phase === "pause" || previous.phase === "cheer") && typeof config.stopVoice === "function") config.stopVoice();
-    resizeSprite(previous.normalSize);
-    node.classList.remove("is-intro-pet");
-    node.style.zIndex = String(Z_INDEX);
-    node.setAttribute("aria-label", "奶蛙桌宠，按 Enter 让它说一句话，按住可以拖动");
-    node.tabIndex = paused ? -1 : 0;
-    bubble.hidden = true;
-    bubble.classList.remove("pet-intro-label");
-    falling = false;
-    rotation = 0;
-    angularVelocity = 0;
-    x = clampX(x);
-    y = 0;
-    node.hidden = previous.wasHidden;
-    setState("idle", 2000);
-    wake();
-    applyTransform();
-    if (previous.resolve) previous.resolve();
-  }
-
-  function tickIntro(dt) {
-    intro.elapsed += dt;
-    if (intro.phase === "fear" && intro.elapsed >= intro.fearDuration / 1000) {
-      intro.phase = "pause";
-      intro.elapsed = 0;
-      frameIndex = Math.max(0, (anim.durations || []).length - 1);
-      frameElapsed = 0;
-      paintFrame();
-    } else if (intro.phase === "pause" && intro.elapsed >= intro.pauseDuration / 1000) {
-      intro.phase = "fear-ready";
-      const resolve = intro.resolve;
-      intro.resolve = null;
-      if (resolve) resolve();
-    } else if (intro.phase === "flee") {
-      // 惊恐和短暂停顿结束后加速逃走，保持行走素材的真实朝向。
-      if (intro.elapsed > 0.14) x += Math.min(1800, 420 + (intro.elapsed - 0.14) * 2600) * dt;
-      if (x > viewport().width + cellW) {
-        intro.phase = "away";
-        node.hidden = true;
-        const resolve = intro.resolve;
-        intro.resolve = null;
-        if (resolve) resolve();
-      }
-      applyTransform();
-    } else if (intro.phase === "return") {
-      x = Math.max(intro.target, x - Math.max(220, viewport().width * 0.24) * dt);
-      applyTransform();
-      if (x <= intro.target) {
-        intro.phase = "cheer";
-        intro.elapsed = 0;
-        setState("cheer", 0);
-        if (intro.onCheer) intro.onCheer();
-      }
-    } else if (intro.phase === "cheer" && intro.elapsed >= 15) {
-      cancelIntro();
-    }
-  }
 
   function build() {
     node = document.createElement("div");
@@ -772,7 +643,6 @@
     paintFrame();
 
     node.addEventListener("pointerdown", (event) => {
-      if (intro) return;
       if (event.button !== 0 && event.pointerType === "mouse") return;
       wake();
       closeMenu();
@@ -783,25 +653,16 @@
     node.addEventListener("pointercancel", endDrag);
     node.addEventListener("lostpointercapture", endDrag);
     node.addEventListener("dblclick", () => {
-      if (intro) return;
       wake();
       setState("cheer", 1800);
     });
     node.addEventListener("contextmenu", (event) => {
       event.preventDefault();
       event.stopPropagation();
-      if (intro) return;
       wake();
       openMenu(event);
     });
     node.addEventListener("keydown", (event) => {
-      if (intro) {
-        if (intro.phase === "waiting" && (event.key === "Enter" || event.key === " ")) {
-          event.preventDefault();
-          intro.onStart();
-        }
-        return;
-      }
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
         wake();
@@ -818,13 +679,8 @@
         setState("walk-right", 1200);
       }
     });
-    node.addEventListener("click", () => {
-      if (intro && intro.phase === "waiting") intro.onStart();
-      else if (intro && intro.phase === "cheer") cancelIntro();
-    });
     window.addEventListener("resize", () => {
       if (!node) return;
-      if (intro) return;
       x = clampX(x);
       const floor = floorClearance(rotation);
       y = Math.min(Math.max(floor, y), Math.max(floor, viewport().height - node.offsetHeight));
@@ -894,7 +750,6 @@
     node = sprite = bubble = null;
     closeMenu();
     running = false;
-    intro = null;
   }
 
   function setPaused(value) {
@@ -917,11 +772,6 @@
     show: show,
     hide: hide,
     setPaused: setPaused,
-    isHidden: isHidden,
-    prepareIntro: prepareIntro,
-    fearIntro: fearIntro,
-    fleeIntro: fleeIntro,
-    returnIntro: returnIntro,
-    cancelIntro: cancelIntro
+    isHidden: isHidden
   };
 })();

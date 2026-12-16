@@ -1,22 +1,50 @@
 [
   {
     "text": "咳哈哈哈哈~",
-    "src": "assets/audio/nailong_laugh.mp3"
+    "src": "assets/audio/nailong_laugh.mp3",
+    "action": {
+      "pose": "laugh",
+      "onsetMs": 42,
+      "beatMs": 3520,
+      "endMs": 4000
+    }
   },
   {
     "text": "Hola~ 嘎巴跌！",
-    "src": "assets/audio/hola_ganbadie.mp3"
+    "src": "assets/audio/hola_ganbadie.mp3",
+    "action": {
+      "pose": "greet",
+      "onsetMs": 169,
+      "beatMs": 1130,
+      "endMs": 1800
+    }
   },
   {
     "text": "嘎脚塞！",
-    "src": "assets/audio/gajiaosai.mp3"
+    "src": "assets/audio/gajiaosai.mp3",
+    "action": {
+      "pose": "slap",
+      "onsetMs": 142,
+      "beatMs": 515,
+      "endMs": 950
+    }
   },
   {
     "text": "嘎嘎滴啦水~",
-    "src": "assets/audio/gagadilashui.mp3"
+    "src": "assets/audio/gagadilashui.mp3",
+    "action": {
+      "pose": "sway",
+      "beatMs": 136,
+      "endMs": 1240
+    }
   },
   {
     "text": "嘟噗。",
-    "src": "assets/audio/dupu.mp3"
+    "src": "assets/audio/dupu.mp3",
+    "action": {
+      "pose": "puff",
+      "beatMs": 144,
+      "endMs": 870
+    }
   }
 ]

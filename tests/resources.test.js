@@ -4,7 +4,7 @@ const vm = require("vm");
 
 const source = fs.readFileSync("assets/js/app.js", "utf8").replace(
   'document.addEventListener("DOMContentLoaded", init);',
-  "window.resources = { fetchJSON, loadHomeImage, loadPetSheet };"
+  "window.resources = { fetchJSON, loadHomeImage, loadPetSheet, originalFile, fileExtension };"
 );
 
 function setup(fetch, extra = {}) {
@@ -116,5 +116,40 @@ function setup(fetch, extra = {}) {
   const broken = imageLoader("blob:broken", ["blob:broken", "assets/pet/shared-compressed.webp"]);
   assert(await broken.loadPetSheet(), "an unusable cache and preview must recover using the original");
   assert.deepStrictEqual(broken.requested, ["blob:broken", "assets/pet/shared-compressed.webp", "assets/pet/shared.webp"]);
+
+  const fileOptions = {
+    window: { GhImg: { candidates: () => ["first", "second"] } },
+    File, URL, location: { href: "https://example.test/" }
+  };
+  const attempts = [];
+  const gif = fs.readFileSync("assets/placeholders/naidan_andi.gif");
+  const original = setup(async url => {
+    attempts.push(url);
+    const content = url === "first" ? "<html>Unavailable</html>" : gif;
+    return { ok: true, blob: async () => new Blob([content], { type: "image/gif" }) };
+  }, fileOptions);
+  const file = await original.originalFile("assets/a%3Fb.gif");
+  assert.deepStrictEqual(attempts, ["first", "second"]);
+  assert.strictEqual(file.name, "a_b.gif");
+  assert.strictEqual(file.type, "image/gif");
+  assert.deepStrictEqual(Buffer.from(await file.arrayBuffer()), gif);
+  assert.strictEqual(await original.fileExtension(new Blob([gif], { type: "image/png" })), "");
+  assert.strictEqual(await original.fileExtension(new Blob([], { type: "image/gif" })), "");
+  assert.strictEqual(original.timers.size, 0);
+
+  let count = 0;
+  const slow = setup((url, { signal }) => {
+    count++;
+    return new Promise((resolve, reject) => signal.addEventListener("abort", () => reject(new Error("aborted"))));
+  }, fileOptions);
+  const controller = new AbortController();
+  const pending = slow.originalFile("a.gif", controller.signal);
+  controller.abort();
+  await assert.rejects(pending);
+  assert.strictEqual(count, 1, "closing the dialog must not fetch the next candidate");
+  assert.strictEqual(slow.timers.size, 0);
+  await assert.rejects(slow.originalFile("a.gif"));
+  assert.strictEqual(count, 3, "a timed-out candidate must advance to the alternate URL");
+  assert.strictEqual(slow.timers.size, 0);
   console.log("resource loading recovery passed");
 })().catch((error) => { console.error(error); process.exitCode = 1; });
