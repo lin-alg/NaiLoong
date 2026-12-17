@@ -220,6 +220,88 @@ assert.deepEqual(search.related(collection, collection.byId.get("c"), 4).map(row
     setTimeout(fn) { timers.add(fn); return fn; },
     clearTimeout(fn) { timers.delete(fn); }
   });
+  let seed = 123456789;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const sourceSets = Array.from({ length: 20 }, (_, i) => ({ id: "set-" + i }));
+  const shuffled = window.NaiLibrary.shuffle(sourceSets, random);
+  assert.equal(shuffled.length, sourceSets.length);
+  assert.equal(new Set(shuffled.map(set => set.id)).size, sourceSets.length);
+  assert.notDeepEqual(shuffled.map(set => set.id), sourceSets.map(set => set.id));
+  assert.deepEqual(sourceSets.map(set => set.id), Array.from({ length: 20 }, (_, i) => "set-" + i));
+  const stream = window.NaiLibrary.createSetStream(sourceSets, random);
+  const drawn = Array.from({ length: 200 }, () => stream());
+  assert.ok(drawn.every(set => sourceSets.includes(set)));
+  assert.ok(drawn.every((set, i) => i === 0 || set !== drawn[i - 1]), "the stream should avoid immediate repeats");
+  assert.ok(new Set(drawn).size > 12, "the stream should keep exploring different sets without round boundaries");
+
+  const shelfCards = [];
+  const createCard = set => {
+    const card = {
+      set,
+      offsetLeft: shelfCards.length * 200,
+      offsetWidth: 200,
+      dataset: {},
+      style: { setProperty() {}, removeProperty() {} },
+      remove() {
+        shelfCards.splice(shelfCards.indexOf(card), 1);
+        shelfCards.forEach((item, i) => { item.offsetLeft = i * 200; });
+      }
+    };
+    shelfCards.push(card);
+    return card;
+  };
+  const shelf = Object.assign(new EventTarget(), {
+    dataset: {}, clientWidth: 600, scrollLeft: 0,
+    append() {}
+  });
+  Object.defineProperty(shelf, "scrollWidth", { get() { return shelfCards.length * 200; } });
+  const shelfDocument = Object.assign(new EventTarget(), { hidden: false });
+  let frameCallback;
+  let layoutReads = 0;
+  window.getComputedStyle = () => {
+    layoutReads += 1;
+    return { width: "200px", columnGap: "0px" };
+  };
+  const shelfScroller = window.NaiLibrary.createShelfScroller(shelf, {
+    document: shelfDocument,
+    matchMedia: () => Object.assign(new EventTarget(), { matches: false }),
+    requestAnimationFrame(fn) { frameCallback = fn; return 1; },
+    cancelAnimationFrame() { frameCallback = null; },
+    sets: sourceSets,
+    random,
+    createCard
+  });
+  assert.equal(shelf.dataset.autoScroll, "running");
+  assert.ok(shelfCards.length >= 6, "the shelf should fill beyond the visible viewport");
+  const initialLayoutReads = layoutReads;
+  const horizontalWheel = new Event("wheel", { cancelable: true });
+  horizontalWheel.deltaX = 120;
+  horizontalWheel.deltaY = 0;
+  shelf.dispatchEvent(horizontalWheel);
+  assert.equal(horizontalWheel.defaultPrevented, true, "standard motion must block manual horizontal scrolling");
+  assert.equal(shelf.dataset.autoScroll, "running", "blocking manual scroll must not pause the automatic stream");
+  shelf.dispatchEvent(new Event("pointerenter"));
+  assert.equal(shelf.dataset.autoScroll, "paused", "hovering must hold cards still for clicking");
+  shelf.dispatchEvent(new Event("pointerleave"));
+  assert.equal(shelf.dataset.autoScroll, "running", "leaving the shelf must resume the stream");
+  let at = 0;
+  for (let i = 0; i < 300; i += 1) {
+    at += 500;
+    frameCallback(at);
+  }
+  assert.ok(shelfCards.length >= 6 && shelfCards.length <= 12, "off-screen cards should be recycled to bound DOM growth");
+  assert.equal(layoutReads, initialLayoutReads, "streaming frames must not force synchronous layout reads");
+  shelfScroller.setEnabled(false);
+  assert.equal(shelf.dataset.autoScroll, "disabled");
+  shelfScroller.destroy();
+  const libraryCss = fs.readFileSync("assets/css/library.css", "utf8");
+  assert.match(libraryCss, /#frontShelf\s*\{[^}]*display:\s*flex/s);
+  assert.match(libraryCss, /#frontShelf\s*\{[^}]*overflow-x:\s*hidden/s);
+  assert.match(libraryCss, /#frontShelf\s*\{[^}]*scrollbar-width:\s*none/s);
+  assert.match(libraryCss, /--shelf-tilt/);
   const library = window.NaiLibrary.create({ index, renderCards() {}, esc: String, preferredSize: 16 });
   library.restore("#library?size=4&batches=2");
   assert.equal(get("moreMemes").hidden, true);

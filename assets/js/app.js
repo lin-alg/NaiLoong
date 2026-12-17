@@ -142,7 +142,7 @@
 
   function uploadFileError(file) {
     if (!UPLOAD_EXTENSIONS.test(file.name) || (file.type && !UPLOAD_TYPES.has(file.type))) {
-      return "仅支持 JPG、PNG 或 GIF 图片";
+      return "仅支持 JPG、PNG、GIF 或 WebP 图片";
     }
     if (!file.size) return "文件为空，请重新选择";
     if (file.size > MAX_UPLOAD_BYTES) return "图片超过 5 MB，请压缩后重新选择";
@@ -181,7 +181,7 @@
     el.uploadSelection.classList.toggle("is-error", invalid);
     el.uploadSelection.textContent = entries.length
       ? "已选择 " + entries.length + " / " + MAX_UPLOAD_FILES + " 张" + (invalid ? "，请移除不符合要求的图片。" : "")
-      : "支持JPG、PNG、GIF格式";
+      : "支持JPEG、PNG、GIF、WebP格式";
   }
 
   function setUploadProgress(percent, processed, total, message) {
@@ -1244,15 +1244,13 @@
 
   function renderStats() {
     let items = 0;
-    let tags = catalog ? catalog.dimensions.reduce((sum, dim) => sum + dim.values.length, 0) : 0;
     state.chars.forEach((char) => {
       items += char.total;
-      tags += char.tagIndex.size;
     });
     return Promise.all([
       countUp($("statItems"), items, 0),
       countUp($("statChars"), state.manifest.length, 120),
-      countUp($("statTags"), tags, 240)
+      countUp($("statSets"), catalog ? catalog.setById.size : 0, 240)
     ]);
   }
 

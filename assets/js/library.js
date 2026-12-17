@@ -1,6 +1,255 @@
 (function (global) {
   "use strict";
 
+  const SHELF_SPEED = 52;
+
+  function shuffle(items, random = Math.random) {
+    const copy = [...items];
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  // 每次独立随机，只避开最近看过的几张；没有轮次边界，也不会突然重新洗牌。
+  function createSetStream(sets, random = Math.random) {
+    const recent = [];
+    const historyLimit = Math.min(12, Math.max(0, sets.length - 1));
+    return () => {
+      if (!sets.length) return null;
+      let next;
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        next = sets[Math.floor(random() * sets.length)];
+        if (!recent.includes(next)) break;
+      }
+      if (recent.includes(next)) next = sets.find(set => !recent.includes(set)) || next;
+      recent.push(next);
+      if (recent.length > historyLimit) recent.shift();
+      return next;
+    };
+  }
+
+  // 右侧不断补卡、左侧回收，只由时间驱动；标准动效下不允许手动横滑。
+  function createShelfScroller(target, options = {}) {
+    const doc = options.document || global.document;
+    const media = options.matchMedia || (query => global.matchMedia(query));
+    const request = options.requestAnimationFrame || (fn => global.requestAnimationFrame(fn));
+    const cancel = options.cancelAnimationFrame || (id => global.cancelAnimationFrame(id));
+    const motion = media("(prefers-reduced-motion: reduce)");
+    const mobileWave = media("(max-width: 760px)");
+    const draw = options.draw || createSetStream(options.sets || [], options.random);
+    const createCard = options.createCard;
+    const onAppend = options.onAppend;
+    const listeners = [];
+    const cards = [];
+    let metrics = [];
+    let shelfWidth = 0;
+    let gap = 0;
+    let travel = 0;
+    let enabled = true;
+    let visible = true;
+    let hovered = false;
+    let frame = 0;
+    let lastAt = 0;
+    let observer;
+    let resizeObserver;
+    const canAuto = () => enabled && visible && !doc.hidden && !hovered && !motion.matches && cards.length > 0;
+    const waveActive = () => mobileWave.matches && !motion.matches;
+
+    function listen(node, type, handler, settings) {
+      node.addEventListener(type, handler, settings);
+      listeners.push([node, type, handler, settings]);
+    }
+
+    function updateTilt() {
+      if (!shelfWidth || !metrics.length) return;
+      if (!waveActive()) {
+        for (const card of cards) {
+          if (!card._shelfTilt) continue;
+          card.style.removeProperty("--shelf-tilt");
+          card._shelfTilt = null;
+        }
+        return;
+      }
+      const left = target.scrollLeft;
+      for (let i = 0; i < metrics.length; i += 1) {
+        const card = cards[i];
+        const metric = metrics[i];
+        const center = metric.left + metric.width / 2 - left;
+        if (center + metric.width / 2 < 0 || center - metric.width / 2 > shelfWidth) continue;
+        // 空间相位形成相邻卡片的错位，累计行程保证回收卡片时角度不跳变。
+        const phase = center / 240 + travel / 60;
+        const tilt = Math.sin(phase) * 6 + metric.base;
+        const value = tilt.toFixed(2) + "deg";
+        if (metric.tilt !== value) {
+          card.style.setProperty("--shelf-tilt", value);
+          card._shelfTilt = value;
+          metric.tilt = value;
+        }
+      }
+    }
+
+    function widthOf(card) {
+      const width = global.getComputedStyle ? parseFloat(global.getComputedStyle(card).width) : card.offsetWidth;
+      return Number.isFinite(width) && width > 0 ? width : card.offsetWidth;
+    }
+
+    function metricOf(card) {
+      return {
+        left: card.offsetLeft,
+        width: widthOf(card),
+        base: Number(card.dataset.shelfTiltBase) || 0,
+        tilt: card._shelfTilt || null
+      };
+    }
+
+    function measure() {
+      shelfWidth = target.clientWidth;
+      gap = global.getComputedStyle ? parseFloat(global.getComputedStyle(target).columnGap) || 0 : 0;
+      metrics = cards.map(metricOf);
+      updateTilt();
+    }
+
+    function appendCards(count) {
+      if (!createCard) return;
+      const needsMeasure = !metrics.length;
+      const step = metrics.length > 1 ? metrics[1].left - metrics[0].left : metrics.length ? metrics[0].width + gap : 0;
+      const width = metrics.length ? metrics[metrics.length - 1].width : 0;
+      for (let i = 0; i < count; i += 1) {
+        const set = draw();
+        const card = set && createCard(set);
+        if (!card) break;
+        card.dataset.shelfTiltBase = String(cards.length % 2 ? 1.2 : -1.2);
+        const last = metrics[metrics.length - 1];
+        cards.push(card);
+        metrics.push({
+          left: last ? last.left + step : 0,
+          width,
+          base: Number(card.dataset.shelfTiltBase) || 0,
+          tilt: null
+        });
+        target.append(card);
+        onAppend?.(card);
+      }
+      if (needsMeasure) measure();
+      else if (waveActive()) updateTilt();
+    }
+
+    function ensureContent() {
+      if (!createCard) return;
+      const buffer = Math.max(360, shelfWidth);
+      const last = metrics[metrics.length - 1];
+      const contentRight = last ? last.left + last.width : 0;
+      const remaining = contentRight - (target.scrollLeft + shelfWidth);
+      if (cards.length >= 6 && remaining >= buffer) return;
+      const average = metrics.length
+        ? metrics.reduce((sum, metric) => sum + metric.width + gap, 0) / metrics.length
+        : 240;
+      const needed = Math.max(6 - cards.length, Math.ceil((buffer - remaining) / average) + 1, 2);
+      appendCards(Math.min(needed, 12));
+    }
+
+    function trimLeft() {
+      if (cards.length <= 6 || !metrics.length) return;
+      const buffer = Math.max(240, shelfWidth * 0.5);
+      let removed = 0;
+      while (cards.length > 6 && metrics[0].left + metrics[0].width <= target.scrollLeft - buffer) {
+        const step = metrics.length > 1 ? metrics[1].left - metrics[0].left : metrics[0].width + gap;
+        removed += step;
+        cards[0].remove();
+        cards.shift();
+        metrics.shift();
+        for (const metric of metrics) metric.left -= step;
+        target.scrollLeft = Math.max(0, target.scrollLeft - step);
+      }
+      if (removed && waveActive()) updateTilt();
+    }
+
+    function resize() {
+      measure();
+      ensureContent();
+    }
+
+    function stopFrame() {
+      if (!frame) return;
+      cancel(frame);
+      frame = 0;
+    }
+
+    function sync() {
+      target.dataset.autoScroll = !enabled ? "disabled" : canAuto() ? "running" : "paused";
+      updateTilt();
+      if (canAuto()) {
+        if (!frame) {
+          lastAt = 0;
+          frame = request(loop);
+        }
+      } else stopFrame();
+    }
+
+    function loop(at) {
+      frame = 0;
+      if (!canAuto()) return;
+      const dt = lastAt ? Math.min((at - lastAt) / 1000, 0.5) : 0;
+      lastAt = at;
+      ensureContent();
+      trimLeft();
+      const move = SHELF_SPEED * dt;
+      if (move > 0) {
+        target.scrollLeft += move;
+        travel += move;
+        if (waveActive()) updateTilt();
+      }
+      frame = request(loop);
+    }
+
+    listen(target, "pointerenter", () => { hovered = true; sync(); });
+    listen(target, "pointerleave", () => { hovered = false; sync(); });
+    listen(target, "wheel", event => {
+      if (!motion.matches && Math.abs(event.deltaX) > Math.abs(event.deltaY)) event.preventDefault();
+    }, { passive: false });
+    listen(target, "keydown", event => {
+      if (!motion.matches && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) event.preventDefault();
+    });
+    listen(target, "scroll", () => {
+      if (waveActive()) updateTilt();
+      if (motion.matches) {
+        ensureContent();
+        trimLeft();
+      }
+    }, { passive: true });
+    listen(global, "resize", resize, { passive: true });
+    listen(doc, "visibilitychange", sync);
+    listen(motion, "change", sync);
+    listen(mobileWave, "change", sync);
+    if (global.IntersectionObserver) {
+      observer = new global.IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        sync();
+      });
+      observer.observe(target);
+    }
+    if (global.ResizeObserver) {
+      resizeObserver = new global.ResizeObserver(resize);
+      resizeObserver.observe(target);
+    }
+    measure();
+    ensureContent();
+    sync();
+
+    return {
+      sync,
+      setEnabled(value) { enabled = value; sync(); },
+      destroy() {
+        stopFrame();
+        observer?.disconnect();
+        resizeObserver?.disconnect();
+        for (const [node, type, handler, settings] of listeners) node.removeEventListener(type, handler, settings);
+      }
+    };
+  }
+
   function create({ index, favorites, renderCards, openDetail, announce, esc, preferredSize, saveSize }) {
     const $ = id => document.getElementById(id);
     const route = global.LibraryRoute;
@@ -16,6 +265,7 @@
     const currentSet = () => index.setById.get(state.setId);
     const source = () => state.view === "favorites" ? favorites.rows() : currentSet()?.rows || index.rows;
     let browsing;
+    let shelfScroller;
     function calculate(filters) {
       const plain = state.view === "library" && !state.query.trim() && !Object.keys(filters).length;
       if (plain && !browsing) browsing = search.browseRows(index);
@@ -177,7 +427,7 @@
       const { item, charMeta, subId } = row;
       const url = global.GhImg.preview(item.url, charMeta.id, subId) || item.url;
       const legacy = global.GhImg.previewLegacy(item.url, charMeta.id, subId);
-      return '<img loading="lazy" alt="" src="' + esc(url) + '"' +
+      return '<img loading="lazy" decoding="async" alt="" src="' + esc(url) + '"' +
         (legacy ? ' data-preview-legacy="' + esc(legacy) + '"' : "") + '>';
     }
 
@@ -209,18 +459,32 @@
     function frontPage() {
       const target = $("frontShelf");
       const sets = [...index.setById.values()];
-      if (!sets.length || !target || target.childElementCount || document.documentElement.dataset.view !== "portal") return;
-      target.innerHTML = sets.slice(0, 6).map(set =>
-        '<a class="front-print" href="#set/' + esc(set.id) + '">' + preview(coverOf(set)) +
-        '<strong>' + esc(set.title) + '</strong></a>').join("");
+      if (!sets.length || !target) return;
+      if (target.childElementCount) {
+        shelfScroller?.setEnabled(document.documentElement.dataset.view === "portal");
+        return;
+      }
+      if (document.documentElement.dataset.view !== "portal") return;
+      target.innerHTML = "";
       $("frontPage").hidden = false;
       loadCovers(target);
+      shelfScroller = createShelfScroller(target, {
+        sets,
+        createCard(set) {
+          const card = document.createElement("a");
+          card.className = "front-print";
+          card.href = "#set/" + set.id;
+          card.innerHTML = preview(coverOf(set)) + "<strong>" + esc(set.title) + "</strong>";
+          return card;
+        },
+        onAppend(card) { global.GhImg.decorate(card.querySelector("img")); }
+      });
     }
 
     function discover() {
       const target = $("discover");
       if (target.childElementCount) return;
-      const sets = [...index.setById.values()];
+      const sets = shuffle([...index.setById.values()]);
       const series = sets.filter(set => set.kind === "series");
       const collections = sets.filter(set => set.kind === "collection");
       const roleSamples = new Map();
@@ -315,6 +579,7 @@
       composing = false;
       state = null;
       result = null;
+      if (document.documentElement.dataset.view !== "portal") shelfScroller?.setEnabled(false);
     }
 
     function restore(hash, size = history.state?.pageSize) {
@@ -487,5 +752,5 @@
     };
   }
 
-  global.NaiLibrary = { create };
+  global.NaiLibrary = { create, shuffle, createSetStream, createShelfScroller };
 })(window);

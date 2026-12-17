@@ -270,6 +270,7 @@
 }
 #coverVoice::after { top: 85%; left: 20%; width: 17%; height: 31%; background: white; }
 .front-page { background: var(--paper); color: var(--ink); border-block: 3px solid; padding-block: 38px 54px; }
+.front-page .container { min-width: 0; }
 .section-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 25px; }
 .section-line :is(h1,h2), #discover .discover-section > h2, :root.home-page .section-title {
   font: 900 clamp(30px, 3.1vw, 50px)/1.18 var(--display);
@@ -278,16 +279,32 @@
 }
 .section-line a { font-weight: 800; font-size: 17px; }
 .section-line a:hover { color: var(--blue); }
-#frontShelf { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 1.4%; }
+#frontShelf {
+  position: relative;
+  display: flex;
+  width: calc(100% + var(--gutter) + var(--gutter));
+  min-width: 0;
+  gap: 1.4%;
+  overflow-x: hidden;
+  overflow-anchor: none;
+  scroll-behavior: auto;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+  margin: -14px calc(-1 * var(--gutter)) -18px;
+  padding: 14px 8px 18px;
+  scrollbar-width: none;
+}
+#frontShelf::-webkit-scrollbar { display: none; }
 .front-print {
+  flex: 0 0 calc((100% - 7%) / 6);
   display: block; padding: 7px;
   border: 2px solid; box-shadow: 3px 4px 0;
   background: white;
-  rotate: -2deg;
-  transition: transform .22s;
+  rotate: var(--shelf-tilt, var(--shelf-base-tilt, -2deg));
+  transition: transform .22s, rotate .22s;
 }
-.front-print:nth-child(even) { rotate: 2deg; }
-.front-print:hover { transform: translateY(-6px) rotate(-3deg); }
+.front-print:nth-child(even) { --shelf-base-tilt: 2deg; }
+.front-print:hover { transform: translateY(-6px); rotate: 0deg; }
 .front-print img { display: block; width: 100%; aspect-ratio: 1.13; object-fit: cover; }
 .front-print strong { display: block; font-size: 15px; padding: 9px 2px 4px; }
 
@@ -557,6 +574,14 @@
   gap: 20px; background: transparent; width: 100%; margin: 0;
   padding: 24px 0 0; border-top: 1px solid #777783;
 }
+.numbers .stat-pair {
+  grid-column: span 2;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+}
+.numbers .stat-pair .stat { flex: 0 0 auto; width: clamp(110px, 12vw, 180px); }
 .numbers .stat { min-width: 0; display: flex; flex-direction: column-reverse; justify-content: flex-end; container-type: inline-size; }
 .numbers .stat dt { font-size: clamp(16px, 1.4vw, 22px); color: inherit; font-weight: 700; margin-top: 12px; }
 .numbers .stat dd {
@@ -602,7 +627,8 @@
   .home-page .mobile-nav:not([hidden])::before { display: none; }
   .home-page .mobile-nav :is(a,button) { display: flex; position: static; gap: 6px; align-items: center; font-size: 15px; color: var(--text); }
   .home-page .hero-actions { gap: 26px; }
-  #frontShelf { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 25px; }
+  #frontShelf { gap: 25px; }
+  .front-print { flex-basis: calc((100% - 50px) / 3); }
   .home-page #grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,172px),1fr)); }
   #quick::before { display: none; }
 }
@@ -674,7 +700,8 @@
   .home-page .quest { grid-template-columns: 1fr; }
   :root.home-page .hero-stats { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 24px 8px; }
   .numbers .stat { grid-column: span 2; }
-  .numbers .stat:nth-last-child(-n+2) { grid-column: span 3; }
+  .numbers .stat-pair { display: contents; }
+  .numbers .stat-pair .stat { grid-column: span 3; }
   .numbers .stat dd { --number-size: clamp(36px,10vw,64px); }
   .numbers .stat dt { font-size: 15px; margin-top: 6px; }
   .home-page .hero-visual { padding-block: 24px; }
@@ -687,7 +714,7 @@
   .home-page .header-actions .icon-btn { width: 36px; padding: 0; }
   :root:not([data-view="library"]) #naiPet:not(.is-dragging,.is-airborne) { left: calc(var(--gutter) + 148px); }
   .section-line h2 { font-size: 25px; }
-  #frontShelf { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x proximity; margin: -10px calc(-1 * var(--gutter)); padding: 14px var(--gutter); }
+  #frontShelf { gap: 16px; margin: -10px calc(-1 * var(--gutter)); padding: 14px 8px; }
   .front-print { flex: 0 0 43%; scroll-snap-align: center; }
   #main #openFilters { font-size: 14px; padding-inline: 8px; min-height: 40px; }
   #main #randomBtn { padding: 0; }
@@ -740,4 +767,5 @@
 .home-page .upload-dialog-actions .btn { font-weight: 700; min-height: 44px; }
 @media (prefers-reduced-motion: reduce) {
   .home-page *, .home-page *::before, .home-page *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
+  #frontShelf { overflow-x: auto; touch-action: auto; }
 }
