@@ -174,31 +174,6 @@
 }
 
 /* 门户插画与图库控件使用独立布局，页面主色见 library.css。 */
-.naiwa-lid {
-  animation: naiwa-blink 6.5s 3s infinite;
-}
-
-@keyframes naiwa-blink {
-  0%,
-  91%,
-  100% {
-    y: 243px;
-    height: 314px;
-  }
-  94.5% {
-    y: 376px;
-    height: 48px;
-  }
-  97.5% {
-    y: 243px;
-    height: 314px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .naiwa-lid { animation: none; }
-}
-
 :root[data-theme="naiwa"] .pet-bubble {
   background: #fffdf0;
   border-color: #e0b93f;

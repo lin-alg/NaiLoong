@@ -47,6 +47,7 @@
 }
 
 /* 换姿势时保留眼睛的完整轮廓。闭眼和眨眼分别使用弧线和裁切。 */
+#talkToFrog:focus-visible { outline: none; }
 .cover-mascot { transform-origin: 310px 380px; }
 .cover-mascot .expression { transform-origin: 310px 200px; }
 .cover-mascot .left-hand { transform-origin: 172px 297px; }
@@ -54,7 +55,6 @@
 .cover-mascot .hug { transform-origin: 310px 305px; }
 .cover-mascot .laugh-mouth { transform-origin: 308px 213px; }
 .cover-mascot .pose { display: none; }
-[data-pose] .naiwa-lid { animation: none; }
 [data-pose] .smirk,
 :is([data-pose="laugh"], [data-pose="settle"], [data-pose="after-laugh"]) .open-eyes,
 :is([data-pose="laugh"], [data-pose="settle"], [data-pose="after-laugh"], [data-pose="peek"]) :is(.left-hand,.right-hand),

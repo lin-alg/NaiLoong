@@ -21,6 +21,8 @@
   const LOOK_X = 10;
   const LOOK_Y = 7;
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const between = (random, min, max) => min + random() * (max - min);
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   function gazeFromPointer(box, clientX, clientY) {
     const dx = clientX - (box.left + box.width / 2);
     const dy = clientY - (box.top + box.height / 2);
@@ -31,15 +33,260 @@
       y: clamp(dy / reachY * LOOK_Y, -LOOK_Y, LOOK_Y)
     };
   }
-  function randomGaze(random = Math.random) {
+  // 在椭圆内取点，并避开与上一次几乎相同的方向，减少机械感。
+  function randomGaze(random = Math.random, previous) {
+    let point = { x: 0, y: 0 };
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const angle = random() * Math.PI * 2;
+      const radius = 0.3 + Math.sqrt(random()) * 0.7;
+      point = {
+        x: Math.cos(angle) * LOOK_X * radius,
+        y: Math.sin(angle) * LOOK_Y * radius
+      };
+      if (!previous || distance(point, previous) > 2.4) return point;
+    }
+    return previous ? { x: -previous.x, y: -previous.y } : point;
+  }
+
+  // 注意力状态机只输出视线和眨眼，不直接操作 DOM，便于用固定时钟测试。
+  function createGazeController({ random = Math.random } = {}) {
+    let enabled = false;
+    let paused = false;
+    let state = "sleep";
+    let deadline = 0;
+    let pointer = null;
+    let pendingTarget = null;
+    let lastPointerAt = 0;
+    let lastTargetAt = 0;
+    let saccadeUntil = 0;
+    let position = { x: 0, y: 0 };
+    let target = { x: 0, y: 0 };
+    let micro = { x: 0, y: 0 };
+    let microUntil = 0;
+    let nextMicroAt = 0;
+    let closure = 0;
+    let blinkPhase = "open";
+    let blinkAt = 0;
+    let blinkCloseMs = 0;
+    let blinkHoldMs = 0;
+    let blinkOpenMs = 0;
+    let blinkRemaining = 0;
+    let nextBlinkAt = 0;
+    const active = () => enabled && !paused;
+
+    function startBlink(at, count = 1) {
+      if (!active() || blinkPhase !== "open") return;
+      blinkRemaining = count;
+      blinkPhase = "closing";
+      blinkAt = at;
+      blinkCloseMs = between(random, 70, 110);
+      blinkHoldMs = between(random, 30, 60);
+      blinkOpenMs = between(random, 90, 140);
+    }
+
+    function enter(next, at, desired) {
+      state = next;
+      pendingTarget = null;
+      if (next === "rest") {
+        target = { x: 0, y: 0 };
+        deadline = at + between(random, 900, 1800);
+      } else if (next === "notice") {
+        target = desired || (pointer ? gazeFromPointer(pointer.box, pointer.x, pointer.y) : { x: 0, y: 0 });
+        lastTargetAt = at;
+        saccadeUntil = at + 120;
+        deadline = at + between(random, 90, 160);
+        if (distance(position, target) > 4 && random() < 0.18) startBlink(at);
+      } else if (next === "track") {
+        target = pointer ? gazeFromPointer(pointer.box, pointer.x, pointer.y) : { x: 0, y: 0 };
+        lastTargetAt = at;
+        deadline = at + between(random, 1800, 4200);
+      } else if (next === "avert") {
+        target = randomGaze(random, position);
+        deadline = at + between(random, 450, 1100);
+      } else if (next === "wander") {
+        target = randomGaze(random, position);
+        deadline = at + between(random, 900, 2400);
+      }
+    }
+
+    function updateBlink(at) {
+      if (!active()) {
+        closure = 0;
+        blinkPhase = "open";
+        blinkRemaining = 0;
+        return;
+      }
+      if (blinkPhase === "open") {
+        if (at >= nextBlinkAt) startBlink(at, blinkRemaining || 1);
+        return;
+      }
+      const elapsed = at - blinkAt;
+      if (blinkPhase === "closing") {
+        const progress = clamp(elapsed / blinkCloseMs, 0, 1);
+        closure = progress * progress * (3 - 2 * progress);
+        if (progress >= 1) {
+          closure = 1;
+          blinkPhase = "held";
+          blinkAt = at;
+        }
+      } else if (blinkPhase === "held") {
+        closure = 1;
+        if (elapsed >= blinkHoldMs) {
+          blinkPhase = "opening";
+          blinkAt = at;
+        }
+      } else if (blinkPhase === "opening") {
+        const progress = clamp(elapsed / blinkOpenMs, 0, 1);
+        closure = 1 - progress * progress * (3 - 2 * progress);
+        if (progress >= 1) {
+          closure = 0;
+          blinkPhase = "open";
+          if (blinkRemaining > 1) {
+            blinkRemaining -= 1;
+            nextBlinkAt = at + between(random, 120, 220);
+          } else {
+            blinkRemaining = 0;
+            nextBlinkAt = at + between(random, 3200, 7000);
+          }
+        }
+      }
+    }
+
+    function updateMicro(at) {
+      if (at >= microUntil) micro = { x: 0, y: 0 };
+      if (state !== "track" || !pointer || blinkPhase !== "open" || at - lastPointerAt < 450 || at < nextMicroAt) return;
+      micro = { x: between(random, -0.55, 0.55), y: between(random, -0.45, 0.45) };
+      microUntil = at + 120;
+      nextMicroAt = at + between(random, 700, 1600);
+    }
+
+    function setEnabled(value, at) {
+      if (enabled === value) return;
+      enabled = value;
+      pointer = null;
+      pendingTarget = null;
+      micro = { x: 0, y: 0 };
+      closure = 0;
+      blinkPhase = "open";
+      blinkRemaining = 0;
+      if (!enabled) {
+        state = "sleep";
+        position = { x: 0, y: 0 };
+        target = { x: 0, y: 0 };
+        return;
+      }
+      if (paused) {
+        state = "paused";
+        return;
+      }
+      enter("rest", at);
+      nextBlinkAt = at + between(random, 1200, 3000);
+    }
+
+    function setPaused(value, at) {
+      if (paused === value) return;
+      paused = value;
+      closure = 0;
+      blinkPhase = "open";
+      blinkRemaining = 0;
+      pendingTarget = null;
+      if (paused) {
+        state = "paused";
+        target = { ...position };
+        return;
+      }
+      if (!enabled) return;
+      enter(pointer ? "notice" : "rest", at);
+      nextBlinkAt = at + between(random, 600, 1800);
+    }
+
+    function pointerMove(box, clientX, clientY, viewportWidth, at) {
+      if (clientX < viewportWidth / 2) {
+        pointer = null;
+        pendingTarget = null;
+        if (active() && state !== "rest") enter("rest", at);
+        return;
+      }
+      pointer = { box, x: clientX, y: clientY };
+      lastPointerAt = at;
+      micro = { x: 0, y: 0 };
+      if (!active()) return;
+      const desired = gazeFromPointer(box, clientX, clientY);
+      if (state !== "notice" && state !== "track") {
+        enter("notice", at, desired);
+        return;
+      }
+      if (state === "notice") {
+        target = desired;
+        lastTargetAt = at;
+        return;
+      }
+      const delta = distance(target, desired);
+      if (delta < 1.2) return;
+      if (at - lastTargetAt >= 90 || delta > 4) {
+        target = desired;
+        lastTargetAt = at;
+        if (delta > 5) saccadeUntil = at + 120;
+      } else {
+        pendingTarget = desired;
+      }
+    }
+
+    function pointerLeave(at) {
+      const hadPointer = Boolean(pointer);
+      pointer = null;
+      pendingTarget = null;
+      if (hadPointer && active() && (state === "notice" || state === "track" || state === "rest")) enter("wander", at);
+    }
+
+    function tick(at, dt) {
+      const oldX = position.x;
+      const oldY = position.y;
+      const oldClosure = closure;
+      if (active()) {
+        if (pendingTarget && at - lastTargetAt >= 90) {
+          target = pendingTarget;
+          pendingTarget = null;
+          lastTargetAt = at;
+        }
+        if (at >= deadline) {
+          if (state === "notice") enter("track", at);
+          else if (state === "track") enter("avert", at);
+          else if (state === "avert") enter(pointer && random() < 0.7 ? "notice" : "wander", at);
+          else if (state === "rest" || state === "wander") enter(pointer ? "notice" : "wander", at);
+        }
+        updateMicro(at);
+        updateBlink(at);
+        const renderTarget = { x: target.x + micro.x, y: target.y + micro.y };
+        const tau = at < saccadeUntil ? 0.05 : state === "track" ? 0.14 : state === "avert" ? 0.12 : 0.18;
+        const alpha = 1 - Math.exp(-Math.max(0, dt) / tau);
+        position.x += (renderTarget.x - position.x) * alpha;
+        position.y += (renderTarget.y - position.y) * alpha;
+        if (Math.abs(renderTarget.x - position.x) < 0.005) position.x = renderTarget.x;
+        if (Math.abs(renderTarget.y - position.y) < 0.005) position.y = renderTarget.y;
+      }
+      return {
+        x: position.x,
+        y: position.y,
+        closure,
+        state,
+        changed: Math.abs(position.x - oldX) > 0.005 || Math.abs(position.y - oldY) > 0.005 || Math.abs(closure - oldClosure) > 0.005
+      };
+    }
+
     return {
-      x: (random() * 2 - 1) * LOOK_X,
-      y: (random() * 2 - 1) * LOOK_Y
+      setEnabled, setPaused, pointerMove, pointerLeave, tick,
+      snapshot: () => ({
+        state, position: { ...position }, target: { ...target }, closure,
+        pointerActive: Boolean(pointer), deadline
+      })
     };
   }
 
   let portrait;
   let frame = 0;
+  let pauseGaze = () => {};
+  let resumeGaze = () => {};
   const timers = new Set();
   function reset() {
     if (frame) cancelAnimationFrame(frame);
@@ -47,18 +294,16 @@
     timers.forEach(clearTimeout);
     timers.clear();
     if (portrait) delete portrait.dataset.pose;
+    resumeGaze();
   }
 
-  // 笑声落下后先缓一口气，再留出一整拍让人看清鬼脸。
-  const breathMs = 360;
-  const peekMs = 1850;
+  // 笑声落下时同时闭嘴、眯眼，留一小拍让人看清鬼脸。
+  const peekMs = 1000;
   function finishLaugh() {
     reset();
-    portrait.dataset.pose = "after-laugh";
-    timers.add(setTimeout(() => {
-      portrait.dataset.pose = "peek";
-      timers.add(setTimeout(reset, peekMs));
-    }, breathMs));
+    pauseGaze();
+    portrait.dataset.pose = "peek";
+    timers.add(setTimeout(reset, peekMs));
   }
 
   function perform(voice, reduced, clock) {
@@ -70,6 +315,7 @@
       caption.textContent = voice.text;
       return;
     }
+    pauseGaze();
     portrait.style.setProperty("--phrase-duration", (action.endMs - action.beatMs) + "ms");
     let active = -1;
     let animations = [];
@@ -246,57 +492,84 @@
       document.getElementById("contribute")];
     pages.forEach(page => sizes.observe(page));
     setupPaging(pages, motion);
-    let gazeTimer = 0;
-    let pointerInside = false;
-    const setGaze = ({ x, y }) => {
-      portrait.style.setProperty("--look-x", x + "px");
-      portrait.style.setProperty("--look-y", y + "px");
-    };
-    const clearGaze = () => {
-      portrait.style.removeProperty("--look-x");
-      portrait.style.removeProperty("--look-y");
-    };
-    const canGaze = () => !motion.matches && !document.hidden && document.documentElement.dataset.view === "portal";
-    const stopRandomGaze = () => {
-      if (gazeTimer) clearTimeout(gazeTimer);
-      gazeTimer = 0;
-    };
-    const scheduleRandomGaze = () => {
-      stopRandomGaze();
-      if (!canGaze() || pointerInside) return;
-      gazeTimer = setTimeout(() => {
-        gazeTimer = 0;
-        if (!canGaze() || pointerInside) return;
-        setGaze(randomGaze());
-        scheduleRandomGaze();
-      }, 2600 + Math.random() * 3000);
-    };
-    const syncGaze = () => {
-      if (!canGaze()) {
-        stopRandomGaze();
-        clearGaze();
-      } else if (!pointerInside) {
-        scheduleRandomGaze();
+    const gaze = createGazeController({ random: Math.random });
+    const lid = portrait.querySelector(".naiwa-lid");
+    let gazeFrame = 0;
+    let lastGazeAt = 0;
+    let gazePaused = false;
+    let portraitVisible = true;
+    let portraitBox = portrait.getBoundingClientRect();
+    let portraitBoxDirty = false;
+    let lastGazeRender = "";
+    const canGaze = () => !motion.matches && !document.hidden && portraitVisible &&
+      document.documentElement.dataset.view === "portal";
+    const renderGaze = frame => {
+      const key = [frame.x.toFixed(2), frame.y.toFixed(2), frame.closure.toFixed(3)].join(",");
+      if (key === lastGazeRender) return;
+      lastGazeRender = key;
+      portrait.style.setProperty("--look-x", frame.x.toFixed(2) + "px");
+      portrait.style.setProperty("--look-y", frame.y.toFixed(2) + "px");
+      if (lid) {
+        lid.setAttribute("y", (243 + frame.closure * 133).toFixed(2));
+        lid.setAttribute("height", (314 - frame.closure * 266).toFixed(2));
       }
+    };
+    const gazeLoop = at => {
+      gazeFrame = 0;
+      if (!canGaze() || gazePaused) return;
+      const dt = lastGazeAt ? Math.min((at - lastGazeAt) / 1000, 0.1) : 1 / 60;
+      lastGazeAt = at;
+      renderGaze(gaze.tick(at, dt));
+      gazeFrame = requestAnimationFrame(gazeLoop);
+    };
+    const syncGazeLoop = () => {
+      const now = performance.now();
+      gaze.setEnabled(canGaze(), now);
+      renderGaze(gaze.tick(now, 0));
+      if (canGaze() && !gazePaused) {
+        if (!gazeFrame) {
+          lastGazeAt = 0;
+          gazeFrame = requestAnimationFrame(gazeLoop);
+        }
+      } else if (gazeFrame) {
+        cancelAnimationFrame(gazeFrame);
+        gazeFrame = 0;
+      }
+    };
+    const setGazePaused = value => {
+      if (gazePaused === value) return;
+      gazePaused = value;
+      gaze.setPaused(value, performance.now());
+      syncGazeLoop();
+    };
+    pauseGaze = () => setGazePaused(true);
+    resumeGaze = () => setGazePaused(false);
+    const syncGaze = () => {
+      portraitBoxDirty = true;
+      syncGazeLoop();
     };
     window.addEventListener("pointermove", event => {
-      pointerInside = true;
-      stopRandomGaze();
-      if (!canGaze()) return;
-      if (event.clientX < window.innerWidth / 2) {
-        clearGaze();
-        return;
+      if (event.pointerType === "touch") return;
+      if (portraitBoxDirty) {
+        portraitBox = portrait.getBoundingClientRect();
+        portraitBoxDirty = false;
       }
-      setGaze(gazeFromPointer(portrait.getBoundingClientRect(), event.clientX, event.clientY));
+      gaze.pointerMove(portraitBox, event.clientX, event.clientY, window.innerWidth, performance.now());
     });
-    const releasePointer = () => {
-      pointerInside = false;
-      scheduleRandomGaze();
-    };
+    const releasePointer = () => gaze.pointerLeave(performance.now());
     document.documentElement.addEventListener("pointerleave", releasePointer);
+    document.addEventListener("pointerout", event => {
+      if (!event.relatedTarget) releasePointer();
+    });
     window.addEventListener("blur", releasePointer);
     window.addEventListener("hashchange", syncGaze);
-    scheduleRandomGaze();
+    window.addEventListener("resize", syncGaze, { passive: true });
+    window.addEventListener("scroll", () => { portraitBoxDirty = true; }, { passive: true });
+    new IntersectionObserver(([entry]) => {
+      portraitVisible = entry.isIntersecting;
+      syncGazeLoop();
+    }).observe(portrait);
+    syncGazeLoop();
     let line = 0;
     portrait.addEventListener("click", async () => {
       const voices = api.voices();
@@ -327,5 +600,5 @@
     setupStage(api, motion);
   }
 
-  window.NaiPortal = { mount, reset, cues, gazeFromPointer, randomGaze };
+  window.NaiPortal = { mount, reset, cues, gazeFromPointer, randomGaze, createGazeController };
 })();
