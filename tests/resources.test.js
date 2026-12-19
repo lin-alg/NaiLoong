@@ -4,7 +4,7 @@ const vm = require("vm");
 
 const source = fs.readFileSync("assets/js/app.js", "utf8").replace(
   'document.addEventListener("DOMContentLoaded", init);',
-  "window.resources = { fetchJSON, loadHomeImage, loadPetSheet, originalFile, fileExtension, onBackdrop, copyImage, shareProblem };"
+  "window.resources = { fetchJSON, loadHomeImage, loadPetSheet, originalFile, fileExtension, onBackdrop, copyImage, shareProblem, pagerMarkup };"
 );
 
 function setup(fetch, extra = {}) {
@@ -24,6 +24,11 @@ function setup(fetch, extra = {}) {
 }
 
 (async () => {
+  const merged = setup().pagerMarkup(1, 8, 128, 1, 32);
+  assert.match(merged, /aria-current="page"[^>]*>1–2</);
+  assert.doesNotMatch(merged, /data-page="[12]"/, "expanded pages are already in view");
+  assert.match(merged, /data-page="3"/);
+  assert.match(setup().pagerMarkup(3, 4, 53, 33, 53), />3–4<\/span>/);
   const events = {};
   const dialog = {
     addEventListener(name, handler) { events[name] = handler; },

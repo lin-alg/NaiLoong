@@ -186,26 +186,27 @@
     return { rows, byId, roles, dimensions, terms, setById, minCount };
   }
 
-  function facetValues(index, dimension, counts, selected = []) {
+  function facetValues(index, dimension, counts, selected = [], scoped = false) {
     const active = new Set(selected);
-    const minimum = Number(index.minCount) || 0;
+    const minimum = scoped ? 1 : Number(index.minCount) || 0;
     return dimension.values.filter(value =>
       active.has(value.id) || (counts[dimension.id]?.get(value.id) || 0) >= minimum
     );
   }
 
   // 给无条件浏览穿插各套作品的封面，始终只展示一次，搜索与系列顺序独立。
-  function browseRows(index) {
+  function browseRows(index, reorder = rows => rows) {
     const covers = new Set();
     for (const set of index.setById.values()) {
       const cover = index.byId.get(set.cover);
       if (cover && set.rows.includes(cover)) covers.add(cover);
     }
-    if (!covers.size) return index.rows;
-    const sequence = [...covers];
+    const source = reorder(index.rows);
+    if (!covers.size) return source;
+    const sequence = reorder([...covers]);
     const rows = [];
     let next = 0;
-    for (const row of index.rows) {
+    for (const row of source) {
       if (covers.has(row)) continue;
       rows.push(row);
       if (next < sequence.length && rows.length % 3 === 1) rows.push(sequence[next++]);

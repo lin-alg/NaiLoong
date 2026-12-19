@@ -264,12 +264,25 @@
     const selectedChar = filters => filters.role?.length === 1 && index.roles.get(filters.role[0]);
     const currentSet = () => index.setById.get(state.setId);
     const source = () => state.view === "favorites" ? favorites.rows() : currentSet()?.rows || index.rows;
-    let browsing;
+    // 历史记录只保存一个随机种子，不复制整座图库，也不改变分享链接。
+    let browsing, browseSeed;
+    let firstRestore = true;
+    function browseOrder() {
+      if (!browsing) {
+        let seed = browseSeed;
+        const random = () => {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        browsing = search.browseRows(index, rows => shuffle(rows, random));
+      }
+      return browsing;
+    }
+    const pageState = () => ({ pageSize: state.pageSize, browseSeed });
     let shelfScroller;
     function calculate(filters) {
       const plain = state.view === "library" && !state.query.trim() && !Object.keys(filters).length;
-      if (plain && !browsing) browsing = search.browseRows(index);
-      return search.query(plain ? browsing : source(), state.query, filters);
+      return search.query(plain ? browseOrder() : source(), state.query, filters);
     }
 
     function options(filters, counts) {
@@ -278,7 +291,7 @@
         { key: "media", title: "图片类型", items: choices.map(id => [id, media[id]]) }
       ];
       for (const dim of index.dimensions) {
-        const items = search.facetValues(index, dim, counts, filters[dim.id]).map(v => [v.id, v.zh]);
+        const items = search.facetValues(index, dim, counts, filters[dim.id], state.view !== "library").map(v => [v.id, v.zh]);
         groups.push({ key: dim.id, title: dim.zh, items });
       }
       const char = selectedChar(filters);
@@ -295,8 +308,12 @@
     function choice(filters, counts, key, value, label, count = true) {
       const on = value === "" ? !filters[key] : !!filters[key]?.includes(value);
       const total = counts[key]?.get(value) || 0;
+      // 切换角色会清除其专属标签，此时其他角色的当前计数不能预测切换结果。
+      const resetsTags = key === "role" && Object.keys(filters).some(k => k === "sub" || k.startsWith("tag:"));
+      const unavailable = value && !on && !total && !resetsTags;
       return '<button class="filter-choice" type="button" data-filter="' + esc(key) + '" data-value="' + esc(value) +
-        '" aria-pressed="' + on + '"><span>' + (on && value ? "✓ " : "") + esc(label) + "</span>" +
+        '" aria-pressed="' + on + '"' + (unavailable ? ' disabled title="当前范围没有' + esc(label) + '"' : "") +
+        '><span>' + (on && value ? "✓ " : "") + esc(label) + "</span>" +
         (count && value ? "<small>" + total + "</small>" : "") + "</button>";
     }
 
@@ -341,10 +358,10 @@
             '" aria-label="移除' + esc(label) + '">' + esc(label) + ' ×</button>');
         }
       }
-      $("conditions").innerHTML = buttons.length ? buttons.join("") +
-        '<button class="btn btn-ghost" id="clearFilters">清除筛选</button>' : "";
+      $("conditions").innerHTML = buttons.join("") + (buttons.length > 1 ?
+        '<button class="btn btn-ghost" id="clearFilters">全部清除</button>' : "");
       $("openFilters").textContent = "筛选" + (buttons.length ? " (" + buttons.length + ")" : "");
-      $("allResults").hidden = state.view === "library" && (!buttons.length || !state.query.trim());
+      $("allResults").hidden = state.view === "library" || !state.query.trim() || !result.rows.length;
     }
 
     function drawScope() {
@@ -363,7 +380,8 @@
           groups.map(value => choice(state.filters, result.counts, key, value, value)).join("");
       } else if (state.view === "favorites") {
         html = '<div class="favorite-heading"><div><h2>我的收藏</h2><p>只保存在此浏览器。导出文件可在另一台设备导入。</p></div>' +
-          '<div class="favorite-actions"><button class="btn btn-secondary" id="exportFavorites">导出备份</button> ' +
+          '<div class="favorite-actions">' +
+          (favorites.rows().length || favorites.missing() ? '<button class="btn btn-secondary" id="exportFavorites">导出备份</button> ' : '') +
           '<button class="btn btn-secondary" id="importFavorites">导入备份</button></div></div>' +
           (favorites.missing() ? '<p class="favorite-missing" role="status">' + favorites.missing() + ' 张收藏暂时无法匹配到图库图片。</p>' : '');
       } else if (char && !state.query) {
@@ -381,7 +399,7 @@
       } else links.innerHTML = "";
       input.placeholder = set ? "搜这一套" : state.view === "favorites" ? "在收藏里找" : "搜表情、角色或动作";
       input.ariaLabel = set ? "搜索当前专题" : state.view === "favorites" ? "搜索收藏" : "搜索表情";
-      $("quick").innerHTML = index.dimensions.flatMap(dim => search.facetValues(index, dim, result.counts, state.filters[dim.id])
+      $("quick").innerHTML = result.rows.length < 2 ? "" : index.dimensions.flatMap(dim => search.facetValues(index, dim, result.counts, state.filters[dim.id], state.view !== "library")
         .filter(v => v.quick && (result.counts[dim.id]?.get(v.id) || state.filters[dim.id]?.includes(v.id)))
         .map(v => choice(state.filters, result.counts, dim.id, v.id, v.zh, false))).join("");
     }
@@ -574,7 +592,7 @@
         choice(state.filters, result.counts, "media", value, media[value] || "全部", false)).join("");
       drawConditions();
       $("resultCount").innerHTML = result.rows.length.toLocaleString("zh-CN") + " 张<span>表情</span>";
-      $("randomBtn").disabled = !result.rows.length;
+      $("randomBtn").hidden = result.rows.length < 2;
       drawEmpty();
       renderCards(page, result.rows.length, state.pageSize);
     }
@@ -588,7 +606,7 @@
       render();
       const hash = route.format(state);
       if (location.hash !== hash) {
-        history[replace || (typing && edit) ? "replaceState" : "pushState"]({ pageSize: state.pageSize }, "", hash);
+        history[replace || (typing && edit) ? "replaceState" : "pushState"](pageState(), "", hash);
       }
       typing = edit;
       if (patch.view === "library") document.title = "奶-hub 表情库";
@@ -616,15 +634,24 @@
       composing = false;
       typing = false;
       state = route.parse(hash, index, route.sizes.includes(size) ? size : preferredSize);
+      const saved = history.state?.fromLibrary || history.state;
+      const newVisit = firstRestore && state.view === "library" && !state.query && !Object.keys(state.filters).length &&
+        state.page === 1 && !(state.batches > 1) && !location.hash.startsWith("#m/") &&
+        global.performance?.getEntriesByType?.("navigation")[0]?.type === "reload";
+      firstRestore = false;
+      const seed = !newVisit && Number.isInteger(saved?.browseSeed) ? saved.browseSeed : Math.floor(Math.random() * 4294967296);
+      if (seed !== browseSeed) browsing = null;
+      browseSeed = seed;
       const requested = state.page;
       const requestedBatches = state.batches || 1;
       if (state.invalid) announce("链接中的部分条件已失效，已显示可用内容");
       input.value = state.query;
       render();
       if (state.view !== "discover" && (state.invalid || state.page !== requested || state.batches !== requestedBatches) && !location.hash.startsWith("#m/")) {
-        history.replaceState({ pageSize: state.pageSize }, "", route.format(state));
-      } else if (!location.hash.startsWith("#m/") && !history.state?.drawer && history.state?.pageSize !== state.pageSize) {
-        history.replaceState({ pageSize: state.pageSize }, "", location.href);
+        history.replaceState(pageState(), "", route.format(state));
+      } else if (!location.hash.startsWith("#m/") && !history.state?.drawer &&
+        (history.state?.pageSize !== state.pageSize || history.state?.browseSeed !== browseSeed)) {
+        history.replaceState({ ...history.state, ...pageState() }, "", location.href);
       }
     }
 
@@ -641,6 +668,7 @@
       drawFilters($("draftFilters"), draft, preview.counts);
       $("applyDraft").textContent = preview.rows.length ? "查看 " + preview.rows.length.toLocaleString("zh-CN") + " 张表情" : "没有匹配的表情";
       $("applyDraft").disabled = !preview.rows.length;
+      $("resetDraft").disabled = !Object.keys(draft).length;
     }
 
     function closeDrawer(apply) {
@@ -664,7 +692,7 @@
     }
     $("openFilters").onclick = () => {
       finishInput();
-      history.pushState({ drawer: true, pageSize: state.pageSize }, "", location.href);
+      history.pushState({ ...pageState(), drawer: true }, "", location.href);
       showDrawer();
     };
     $("closeFilters").onclick = () => closeDrawer(false);
@@ -740,7 +768,7 @@
       state.batches++;
       render(true);
       typing = false;
-      history.replaceState({ pageSize: state.pageSize }, "", route.format(state));
+      history.replaceState(pageState(), "", route.format(state));
       const first = $("grid").children[slot];
       if (first && (event.detail === 0 || $("moreMemes").hidden)) first.querySelector(".card-open").focus({ preventScroll: true });
     };
@@ -779,7 +807,7 @@
         render();
         if (dialog.open) drawDraft();
         else if (before !== state.page && !location.hash.startsWith("#m/")) {
-          history.replaceState({ pageSize: state.pageSize }, "", route.format(state));
+          history.replaceState(pageState(), "", route.format(state));
         }
       }
     };

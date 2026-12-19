@@ -23,6 +23,8 @@ const thresholdDimension = { id: "reaction", values: [{ id: "laugh" }, { id: "qu
 const thresholdCounts = { reaction: new Map([["laugh", 2], ["question", 1]]) };
 assert.deepEqual(search.facetValues({ minCount: 2 }, thresholdDimension, thresholdCounts).map(value => value.id), ["laugh"]);
 assert.deepEqual(search.facetValues({ minCount: 2 }, thresholdDimension, thresholdCounts, ["question"]).map(value => value.id), ["laugh", "question"]);
+assert.deepEqual(search.facetValues({ minCount: 25 }, thresholdDimension, thresholdCounts, [], true).map(v => v.id),
+  ["laugh", "question"], "small collections can filter by any represented concept");
 const run = (q, filters = {}) => search.query(index.rows, q, filters);
 assert.equal(run("奶茄").rows[0].subId, "static");
 assert.equal(run("奶海豚").rows[0].charMeta.id, "other");
@@ -195,6 +197,8 @@ const collection = search.catalog([
   { id: "second", title: "第二套", cover: "c", members: [{ id: "c" }, { id: "b" }] }
 ]);
 assert.deepEqual(search.browseRows(collection).map(row => row.item.id), ["a", "e", "b", "d", "c"]);
+assert.deepEqual(search.browseRows(collection, rows => [...rows].reverse()).map(row => row.item.id),
+  ["d", "c", "b", "a", "e"], "both ordinary rows and interleaved covers change order without repeats");
 assert.deepEqual(collection.rows.map(row => row.item.id), ["a", "b", "c", "d", "e"]);
 assert.deepEqual(search.browseRows(index), index.rows);
 assert.deepEqual(search.related(collection, collection.byId.get("c"), 4).map(row => row.item.id), ["b", "e", "a", "d"]);
@@ -315,6 +319,24 @@ assert.deepEqual(search.related(collection, collection.byId.get("c"), 4).map(row
   assert.match(libraryCss, /#frontShelf\s*\{[^}]*scrollbar-width:\s*none/s);
   assert.match(libraryCss, /--shelf-tilt/);
   const library = window.NaiLibrary.create({ index, renderCards() {}, esc: String, preferredSize: 16 });
+  const displayed = () => library.rows().map(row => row.item.url);
+  history.state = { browseSeed: 123, pageSize: 4 };
+  library.restore("#library?size=4");
+  const firstVisit = displayed();
+  assert.equal(new Set(firstVisit).size, index.rows.length);
+  history.state = { browseSeed: 456, pageSize: 4 };
+  library.restore("#library?size=4");
+  assert.notDeepEqual(displayed(), firstVisit);
+  history.state = { browseSeed: 123, pageSize: 4 };
+  library.restore("#library?size=4&page=2");
+  assert.deepEqual(displayed(), firstVisit, "page changes restore the same shuffled order");
+  library.restore("#library?q=奶茄");
+  assert.equal(get("randomBtn").hidden, true);
+  assert.match(get("subTabs").innerHTML, /data-value="animated"[^>]* disabled/);
+  assert.deepEqual(displayed(), ["b"]);
+  library.restore("#library");
+  assert.deepEqual(displayed(), firstVisit);
+  location.hash = "#library";
   library.restore("#library?size=4&batches=2");
   assert.equal(get("moreMemes").hidden, true);
   library.restore("#library?size=4");

@@ -30,6 +30,7 @@
   let library, catalog, favorites, detail, origin, lastHash;
   let visibleRows = [];
   let undoFavoriteRow = null;
+  let favoriteNoticeTimer;
   const uploadState = {
     entries: [],
     request: null,
@@ -410,6 +411,21 @@
     };
   }
 
+  function showFavoriteNotice() {
+    const notice = $("favoriteNotice");
+    notice.hidden = false;
+    notice.classList.add("is-floating");
+    clearTimeout(favoriteNoticeTimer);
+    function tuckAway() {
+      if (!notice.hidden && notice.matches(":focus-within, :hover")) {
+        favoriteNoticeTimer = setTimeout(tuckAway, 1000);
+      } else {
+        notice.classList.remove("is-floating");
+      }
+    }
+    favoriteNoticeTimer = setTimeout(tuckAway, 7000);
+  }
+
   function toggleFavorite(row) {
     const removed = favorites.has(row);
     const added = favorites.toggle(row);
@@ -418,8 +434,14 @@
       library.render();
       return;
     }
-    undoFavoriteRow = removed ? row : null;
-    $("undoFavorite").hidden = !removed;
+    if (removed) {
+      undoFavoriteRow = row;
+      $("removedFavorite").textContent = "已取消收藏「" + row.item.title + "」";
+      showFavoriteNotice();
+    } else if (row === undoFavoriteRow) {
+      undoFavoriteRow = null;
+      $("favoriteNotice").hidden = true;
+    }
     if (library.isFavorites()) {
       const index = visibleRows.indexOf(row);
       library.refresh();
@@ -547,20 +569,23 @@
         "</option>"
     ).join("");
 
-    const numbers = pageNumbers(page, pageCount)
-      .map((p) => {
-        if (p === "…") return '<span class="pager-ellipsis" aria-hidden="true">…</span>';
-        const on = p === page ? " is-on" : "";
+    // 追加的多页合成一个当前位置，避免页码指回已经显示的表情。
+    const last = Math.ceil(rangeEnd / state.pageSize);
+    const numbers = pageNumbers(page, pageCount - (last - page))
+      .map((slot) => {
+        if (slot === "…") return '<span class="pager-ellipsis" aria-hidden="true">…</span>';
+        if (slot === page) {
+          const label = last === page ? page : page + "–" + last;
+          return '<span class="pager-btn pager-num is-on" aria-current="page" aria-label="当前第 ' +
+            label + ' 页">' + label + '</span>';
+        }
+        const p = slot < page ? slot : slot + last - page;
         return (
-          '<button class="pager-btn pager-num' +
-          on +
-          '" type="button" data-page="' +
+          '<button class="pager-btn pager-num" type="button" data-page="' +
           p +
           '" aria-label="第 ' +
           p +
-          ' 页"' +
-          (p === page ? ' aria-current="page"' : "") +
-          ">" +
+          ' 页">' +
           p +
           "</button>"
         );
@@ -579,7 +604,7 @@
       '<button class="pager-btn" type="button" data-page="prev"' +
       (page <= 1 ? " disabled" : "") +
       ">‹ 上一页</button>" +
-      numbers +
+      '<div class="pager-numbers">' + numbers + '</div>' +
       '<button class="pager-btn" type="button" data-page="next"' +
       (rangeEnd >= matched ? " disabled" : "") +
       ">下一页 ›</button>" +
@@ -967,6 +992,7 @@
 
   function closeDetail(navigate = true) {
     if (!detail) return;
+    if (detail.row === undoFavoriteRow) showFavoriteNotice();
     detail.controller.abort();
     if (detail.objectUrl) URL.revokeObjectURL(detail.objectUrl);
     detail = null;
@@ -991,7 +1017,7 @@
     if (trigger) {
       library.finishInput();
       origin = { hash: location.hash, scroll: window.scrollY, id: item.id, index: visibleRows.indexOf(row),
-        random: trigger === el.randomBtn, pageSize: state.pageSize };
+        random: trigger === el.randomBtn, pageSize: state.pageSize, browseSeed: history.state?.browseSeed };
     }
     if (!fromRoute && item.id) {
       const replacing = location.hash.startsWith("#m/") && !!detail;
@@ -1257,11 +1283,17 @@
       const hit = window.MemeSearch.query([detail.row], word).rows.length;
       $("trialResult").textContent = !word ? "" : hit ? "已经能搜到，请换个词。" : "当前搜不到。补进关键词后就能搜到这张图。仅本地预览。";
     };
+    $("dismissFavorite").onclick = () => {
+      const card = el.grid.children[visibleRows.indexOf(undoFavoriteRow)];
+      undoFavoriteRow = null;
+      $("favoriteNotice").hidden = true;
+      focusQuietly(card?.querySelector("[data-favorite-toggle]") || el.resultCount);
+    };
     $("undoFavorite").onclick = () => {
       const row = undoFavoriteRow;
       const restored = favorites.undo();
       undoFavoriteRow = null;
-      $("undoFavorite").hidden = true;
+      $("favoriteNotice").hidden = true;
       library.refresh();
       if (!restored) return;
       const card = row ? el.grid.children[visibleRows.indexOf(row)] : null;

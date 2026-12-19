@@ -248,7 +248,11 @@
       <div id="results">
         <div id="scope"></div>
         <p id="storageWarning" role="status" hidden></p>
-        <button id="undoFavorite" class="btn btn-secondary" hidden>已取消收藏，撤销</button>
+        <div class="favorite-notice" id="favoriteNotice" hidden>
+          <span id="removedFavorite" role="status"></span>
+          <button id="undoFavorite" type="button">撤销</button>
+          <button id="dismissFavorite" type="button" aria-label="关闭收藏提示">×</button>
+        </div>
         <input id="importFile" type="file" accept=".json,application/json" hidden>
         <div class="search-bar" id="searchBar">
           <form class="library-search" id="searchForm" role="search" autocomplete="off">
@@ -263,7 +267,7 @@
           <div id="subTabs" role="group" aria-label="表情类型"></div>
           <div id="quick" role="group" aria-label="聊天反应"></div>
           <span id="resultCount" role="status" aria-live="polite" tabindex="-1">正在载入…</span>
-          <button class="btn btn-ghost" id="randomBtn" type="button" disabled title="从当前结果中随机打开一张"><span data-icon="lucide:dices" aria-hidden="true"></span>手气不错</button>
+          <button class="btn btn-ghost" id="randomBtn" type="button" hidden title="从当前结果中随机打开一张"><span data-icon="lucide:dices" aria-hidden="true"></span>手气不错</button>
         </div>
         <div id="conditions"></div>
         <nav id="matchedSets" aria-label="相关专题"></nav>
