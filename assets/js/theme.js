@@ -39,7 +39,8 @@
   }
 
   function syncControls(theme) {
-    var label = "主题：" + THEME_NAMES[theme];
+    var next = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
+    var label = "切换主题（当前" + THEME_NAMES[theme] + "，切换到" + THEME_NAMES[next] + "）";
     var toggle = document.getElementById("themeToggle");
     var mobileToggle = document.getElementById("mobileTheme");
     var icon = document.getElementById("themeIcon");
@@ -60,15 +61,6 @@
       }
     }
     if (meta) meta.setAttribute("content", THEME_COLORS[theme]);
-
-    document.querySelectorAll("[data-naiwa-toggle]").forEach(function (node) {
-      var on = theme === "naiwa";
-      var action = on ? "切换到浅色主题" : "切换到奶蛙主题";
-      node.classList.toggle("is-on", on);
-      node.setAttribute("aria-pressed", String(on));
-      node.title = action;
-      node.setAttribute("aria-label", action);
-    });
   }
 
   function announce(previous, theme) {
@@ -93,10 +85,6 @@
     return apply(THEMES[(index + 1) % THEMES.length]);
   }
 
-  function toggleNaiwa() {
-    return apply(current() === "naiwa" ? "light" : "naiwa");
-  }
-
   function init() {
     return apply(readTheme() || current());
   }
@@ -104,7 +92,6 @@
   window.NaiTheme = {
     apply: apply,
     cycle: cycle,
-    toggleNaiwa: toggleNaiwa,
     current: current,
     init: init
   };

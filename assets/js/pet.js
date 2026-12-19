@@ -35,6 +35,8 @@
   ];
 
   let node = null;
+  let cover = null;
+  let runNext = true;
   let sprite = null;
   let bubble = null;
   let config = null;
@@ -71,6 +73,12 @@
 
   function groundY() {
     return 0;
+  }
+
+  // 首屏会随翻页滚动，拖拽和落地也必须使用同一条底边。
+  function floorBottom() {
+    if (!cover) return viewport().height;
+    return cover.getBoundingClientRect().bottom - parseFloat(getComputedStyle(node).bottom);
   }
 
   function floorClearance(angle) {
@@ -159,9 +167,12 @@
     return node ? node.offsetWidth : 0;
   }
 
+  function rightLimit() {
+    return Math.max(4, (cover ? cover.clientWidth : viewport().width) - petWidth() - 8);
+  }
+
   function clampX(value) {
-    const max = Math.max(0, viewport().width - petWidth() - 8);
-    return Math.min(max, Math.max(4, value));
+    return Math.min(rightLimit(), Math.max(4, value));
   }
 
   function animationFor(id) {
@@ -192,7 +203,7 @@
       frameElapsed = 0;
       return;
     }
-    frameElapsed += ms;
+    frameElapsed += state === "run" && cover ? ms * 1.6 : ms;
     let guard = 0;
     while (frameElapsed >= (anim.durations[frameIndex] || 120) && guard++ < 60) {
       frameElapsed -= anim.durations[frameIndex] || 120;
@@ -207,7 +218,7 @@
 
   function setState(next, holdMs) {
     state = next;
-    anim = animationFor(next);
+    anim = animationFor(cover && next === "run" ? (facing > 0 ? "walk-right" : "walk-left") : next);
     frameIndex = 0;
     frameElapsed = 0;
     stateUntil = holdMs ? Date.now() + holdMs : 0;
@@ -221,6 +232,15 @@
   // 走路朝向由素材行决定（walk-right / walk-left），不需要镜像翻转。
   function faceForMovement() {
     const wanted = velocity.x >= 0 ? "walk-right" : "walk-left";
+    if (cover && state === "run") {
+      anim = animationFor(wanted);
+      frameIndex = 0;
+      frameElapsed = 0;
+      paintFrame();
+      // 自动漫游至少到达一侧边缘，转身跑一小段后再停下做其他动作。
+      if (!stateUntil) stateUntil = Date.now() + 1000 + Math.random() * 500;
+      return;
+    }
     if (state !== "run" && state !== wanted) {
       const remaining = stateUntil ? Math.max(1, stateUntil - Date.now()) : 0;
       setState(wanted, remaining);
@@ -265,11 +285,13 @@
       setState("idle", 2500);
       return;
     }
-    const action = nextFromDeck();
+    const action = cover && runNext ? "run" : nextFromDeck();
+    runNext = action !== "run";
     if (action === "walk" || action === "run") {
       const range = action === "run" ? RUN_SPEED : WALK_SPEED;
       velocity.x = (range[0] + Math.random() * (range[1] - range[0])) * facing;
-      setState(action === "run" ? "run" : facing >= 0 ? "walk-right" : "walk-left", 1600 + Math.random() * 2600);
+      const patrol = cover && action === "run";
+      setState(action === "run" ? "run" : facing >= 0 ? "walk-right" : "walk-left", patrol ? 0 : 1600 + Math.random() * 2600);
     } else if (action === "turn") {
       facing *= -1;
       setState("idle", 1200 + Math.random() * 1500);
@@ -290,7 +312,6 @@
     frameId = window.requestAnimationFrame(tick);
     const dt = Math.min(0.05, (now - lastTick) / 1000 || 0);
     lastTick = now;
-    const size = viewport().height;
     advanceFrame(dt * 1000);
 
     if (falling) {
@@ -300,7 +321,7 @@
       velocity.x *= Math.exp(-AIR_DRAG * dt);
       angularVelocity += (-UPRIGHT_STRENGTH * Math.sin(rotation) - UPRIGHT_DAMPING * angularVelocity) * dt;
       rotation += angularVelocity * dt;
-      const limit = Math.max(0, viewport().width - petWidth() - 8);
+      const limit = rightLimit();
       if (x < 4) {
         x = 4;
         velocity.x = Math.abs(velocity.x) * WALL_RESTITUTION;
@@ -342,7 +363,7 @@
       } else {
         node.classList.add("is-airborne");
       }
-      if (y > size) {
+      if (y > (cover ? cover.offsetHeight : viewport().height)) {
         y = groundY();
         velocity.y = 0;
       }
@@ -353,7 +374,7 @@
 
     if (isMoving() && !drag) {
       x += velocity.x * dt;
-      const limit = Math.max(0, viewport().width - petWidth() - 8);
+      const limit = rightLimit();
       if (x <= 4) {
         x = 4;
         facing = 1;
@@ -369,11 +390,15 @@
     }
 
     if (stateUntil && Date.now() >= stateUntil) {
+      if (state === "sleep") {
+        wake();
+        return;
+      }
       stateUntil = 0;
       if (state !== "idle") setState("idle", 1200);
       else if (!reducedMotion) pickIdleAction();
       else setState("idle", 3000);
-      if (Date.now() - lastTouch > SLEEP_AFTER) setState("sleep", 0);
+      if (Date.now() - lastTouch > SLEEP_AFTER) sleep();
     }
   }
 
@@ -386,12 +411,17 @@
     window.setTimeout(() => sprite && sprite.classList.remove("is-squash"), 260);
   }
 
+  function sleep() {
+    // 首屏小睡后继续巡游，其他页面仍等用户互动再醒来。
+    setState("sleep", cover && !reducedMotion ? 10000 : 0);
+  }
+
   function wake() {
     lastTouch = Date.now();
     if (state === "sleep") setState("idle", 1600);
     if (!sleepTimer) {
       sleepTimer = window.setInterval(() => {
-        if (Date.now() - lastTouch > SLEEP_AFTER && !drag && state === "idle") setState("sleep", 0);
+        if (Date.now() - lastTouch > SLEEP_AFTER && !drag && state === "idle") sleep();
       }, 3000);
     }
   }
@@ -434,7 +464,7 @@
     const rect = node.getBoundingClientRect();
     // 图库为静止的桌宠预留了位置。开始拖动时以实际显示位置接手。
     x = rect.left;
-    y = viewport().height - rect.bottom;
+    y = floorBottom() - rect.bottom;
     node.classList.remove("is-airborne");
     applyTransform();
     drag = {
@@ -474,8 +504,9 @@
     drag.t = now;
     x = clampX(event.clientX - drag.dx);
     const floor = floorClearance(rotation);
-    const maxY = Math.max(floor, viewport().height - rect.height);
-    y = Math.min(maxY, Math.max(floor, viewport().height - (event.clientY - drag.dy) - rect.height));
+    const bottom = floorBottom();
+    const maxY = Math.max(floor, Math.min(bottom, viewport().height) - rect.height);
+    y = Math.min(maxY, Math.max(floor, bottom - (event.clientY - drag.dy) - rect.height));
     facing = stepX > 0.6 ? 1 : stepX < -0.6 ? -1 : facing;
     applyTransform();
   }
@@ -496,6 +527,9 @@
     } catch (err) {
     }
     if (quick) {
+      y = groundY();
+      rotation = 0;
+      applyTransform();
       speak();
       return;
     }
@@ -643,6 +677,29 @@
   }
 
 
+  function syncPlacement() {
+    if (!node) return;
+    cover = document.documentElement.dataset.view === "portal" ? document.querySelector(".cover-wrap") : null;
+    const parent = cover || document.body;
+    if (node.parentElement === parent) return;
+    // 切换视图或跨过断点时结束旧坐标系里的拖动和抛掷。
+    closeMenu();
+    drag = null;
+    falling = false;
+    rotation = angularVelocity = 0;
+    node.classList.remove("is-dragging", "is-airborne");
+    parent.appendChild(node);
+    if (cover) {
+      x = clampX(24);
+      facing = 1;
+      runNext = true;
+      lastTouch = Date.now();
+    }
+    y = groundY();
+    setState("idle", 1400);
+    applyTransform();
+  }
+
   function build() {
     node = document.createElement("div");
     node.className = "pet";
@@ -671,6 +728,7 @@
     cellW = Math.round((cellH * fw) / fh);
     node.style.setProperty("--pet-h", cellH + "px");
     node.style.setProperty("--pet-w", cellW + "px");
+    node.style.setProperty("--pet-ratio", fw + " / " + fh);
     node.style.setProperty("--pet-cols", String(Number(config.columns) || 8));
     node.style.setProperty("--pet-rows", String(Number(config.rows) || 9));
     // 素材地址必须直接写进 background-image：放进 CSS 自定义属性时，
@@ -721,6 +779,7 @@
     });
     window.addEventListener("resize", () => {
       if (!node) return;
+      syncPlacement();
       x = clampX(x);
       const floor = floorClearance(rotation);
       y = Math.min(Math.max(floor, y), Math.max(floor, viewport().height - node.offsetHeight));
@@ -751,13 +810,16 @@
       const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
       const onChange = (event) => {
         reducedMotion = event.matches;
+        if (reducedMotion && isMoving()) setState("idle", 1400);
+        if (!reducedMotion && cover && state === "sleep") wake();
       };
       if (typeof mq.addEventListener === "function") mq.addEventListener("change", onChange);
       else if (typeof mq.addListener === "function") mq.addListener(onChange);
     }
 
     build();
-    x = Math.max(8, viewport().width - cellW - 40);
+    syncPlacement();
+    if (!cover) x = Math.max(8, viewport().width - cellW - 40);
     y = groundY();
     setState("idle", 1400);
     applyTransform();
@@ -787,7 +849,7 @@
     drag = null;
     sleepTimer = 0;
     if (node) node.remove();
-    node = sprite = bubble = null;
+    cover = node = sprite = bubble = null;
     closeMenu();
     running = false;
   }
@@ -812,6 +874,7 @@
     show: show,
     hide: hide,
     setPaused: setPaused,
+    syncPlacement,
     isHidden: isHidden
   };
 })();

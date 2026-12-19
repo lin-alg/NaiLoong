@@ -651,6 +651,7 @@
     const detailRow = hash.startsWith("#m/") ? catalog?.byId.get(hash.slice(3)) : null;
     const setTitle = hash.startsWith("#set/") ? catalog?.setById.get(hash.slice(5).split("?")[0])?.title : "";
     document.documentElement.dataset.view = view;
+    window.NaiPet?.syncPlacement();
     document.title = view === "portal" ? "奶-hub — 奶家人的圣地" : view === "contribute" ? "参与奶-hub" :
       hash.startsWith("#m/") ? (detailRow?.item.title || "表情详情") + " · 奶-hub" :
         /^#favorites(?:\?|$)/.test(hash) ? "我的收藏 · 奶-hub" :
@@ -1341,10 +1342,6 @@
     }
   }
 
-  function toggleNaiwaTheme() {
-    window.NaiTheme.toggleNaiwa();
-  }
-
   function cycleTheme() {
     window.NaiTheme.cycle();
   }
@@ -1826,10 +1823,6 @@
       if (Math.random() < EASTER_EGG.chance) playEasterEgg();
     });
 
-    (el.naiwaToggles || []).forEach((node) => {
-      node.addEventListener("click", toggleNaiwaTheme);
-    });
-
     document.querySelectorAll("[data-pet-toggle]").forEach((node) => {
       node.addEventListener("click", togglePet);
     });
@@ -2049,7 +2042,6 @@
     el.retryBtn = $("retryBtn");
     el.toast = $("toast");
     el.themeToggle = $("themeToggle");
-    el.naiwaToggles = Array.from(document.querySelectorAll("[data-naiwa-toggle]"));
     el.mobileMenuToggle = $("mobileMenuToggle");
     el.mobileNav = $("mobileNav");
     el.randomBtn = $("randomBtn");

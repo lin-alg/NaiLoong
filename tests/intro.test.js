@@ -198,6 +198,40 @@ const portalCss = fs.readFileSync("assets/css/portal.css", "utf8");
 assert.match(portalCss, /#talkToFrog:focus-visible\s*\{\s*outline:\s*none;?\s*\}/,
   "the homepage Naiwa button must not show the default tab focus ring");
 const petSource = fs.readFileSync("assets/js/pet.js", "utf8");
+assert.doesNotMatch(libraryCss, /\.cover-wrap #naiPet[^{]*\{[^}]*transform:\s*none/,
+  "the cover must not override pet movement");
+// 驱动实际移动循环，检查宽、窄首屏的边界和折返帧。
+for (const width of [375, 1366]) {
+  let time = 0;
+  const node = { offsetWidth: 54, dataset: {}, style: { setProperty() {} } };
+  const sprite = { style: {}, classList: { toggle() {} } };
+  const pet = {
+    window: { innerWidth: width, requestAnimationFrame() {} },
+    document: { dispatchEvent() {} }, CustomEvent: class {},
+    Date: { now: () => time }, configData: JSON.parse(fs.readFileSync("data/pet.json", "utf8")),
+    nodeStub: node, spriteStub: sprite
+  };
+  vm.runInNewContext(petSource.replace("window.NaiPet =", `
+    config = configData; node = nodeStub; sprite = spriteStub;
+    cover = { clientWidth: window.innerWidth }; x = 24;
+    setState("idle", 1400);
+    window.step = now => { tick(now); return { x, y, id: anim.id }; };
+    window.NaiPet =`), pet);
+  let peak = 0;
+  let turned = false;
+  for (time = 0; time < 10000 && !turned; time += 25) {
+    const frame = pet.window.step(time);
+    assert.equal(frame.y, 0);
+    assert.ok(frame.x >= 4 && frame.x <= width - 62);
+    if (frame.x < peak) {
+      assert.equal(frame.id, "walk-left");
+      turned = true;
+    }
+    peak = Math.max(peak, frame.x);
+  }
+  assert.equal(peak, width - 62);
+  assert.ok(turned);
+}
 assert.match(petSource, /localStorage\.removeItem\("nai-pet-off"\)/, "showing the pet must clear the persisted off state");
 assert.match(petSource, /if \(stored === "1"\)/, "pet must remain visible by default");
 console.log("portal performance cues and reduced motion passed");

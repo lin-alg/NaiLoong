@@ -14,6 +14,7 @@
     position: relative;
   }
   .cover-wrap, .portal-sheet { background: var(--bg); }
+  .cover-wrap { box-shadow: inset 0 -2px var(--text); }
   [data-view="portal"] .portal-sheet { grid-template-rows: auto auto; align-content: stretch; }
   .portal-sheet .front-page { border-top: none; display: grid; align-items: center; }
   .portal-sheet .hero-visual { align-self: center; }
@@ -250,6 +251,13 @@
   .home-page .portal-sheet .hero-visual h2 { margin-bottom: 10px; }
   .home-page[data-view="portal"] .contribute { padding-block: 22px; }
   .home-page[data-view="portal"] .contribute .quest-card { padding-block: 14px; }
+}
+@media (min-width: 761px) and (min-aspect-ratio: 19/10) {
+  :root.home-page .cover-wrap:has(#naiPet:not([hidden])) {
+    --pet-space: clamp(59px, 9.5dvh, 86px);
+  }
+  :root.home-page .cover-wrap .hero-inner { padding-bottom: var(--pet-space, 14px); }
+  .cover-art svg { max-height: max(330px, calc(var(--page-height) - 22px - var(--pet-space, 0px))); }
 }
 [data-theme="dark"][data-view="portal"] .contribute {
   background: var(--surface);

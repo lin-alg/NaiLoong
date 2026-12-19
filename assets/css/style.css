@@ -2464,7 +2464,6 @@ code {
     display: none;
   }
 
-  .header-actions [data-naiwa-toggle],
   .header-actions [data-pet-toggle] {
     display: none;
   }

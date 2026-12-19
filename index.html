@@ -47,21 +47,20 @@
       </nav>
 
       <div class="header-actions">
-        <button id="naiwaToggle" class="btn btn-ghost btn-sm hide-sm is-on" type="button" data-naiwa-toggle aria-pressed="true" aria-label="切换到浅色主题" title="切换到浅色主题"><span data-icon="lucide-lab:frog-face" aria-hidden="true"></span><span>奶蛙</span></button>
-
         <button id="petToggle" class="btn btn-ghost btn-sm hide-sm" type="button" data-pet-toggle aria-pressed="true" title="让奶蛙躲起来"><span data-icon="lucide:paw-print" aria-hidden="true"></span><span>桌宠</span></button>
 
-        <button id="themeToggle" class="btn btn-ghost icon-btn" type="button" aria-label="主题：奶蛙" title="主题：奶蛙">
+        <button id="themeToggle" class="btn btn-ghost" type="button" aria-label="切换主题" title="切换主题">
           <span id="themeIcon" data-icon="tabler:baby-bottle" aria-hidden="true"></span>
+          <span>主题</span>
         </button>
 
-        <a class="btn btn-secondary hide-sm star-btn" data-repo-link data-repo-suffix="/stargazers" href="#" rel="noopener" title="觉得有趣就给项目点个 Star 吧~">
+        <a class="btn btn-secondary hide-sm star-btn" data-repo-link href="#" rel="noopener" title="前往 GitHub 给项目点 Star">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"/></svg>
           <span id="starCount">Star</span>
         </a>
 
-        <button class="upload-now" type="button" data-upload-trigger>
-          <span data-icon="lucide:upload" data-icon-size="19" aria-hidden="true"></span>上传图片
+        <button class="upload-now" type="button" data-upload-trigger aria-label="上传图片">
+          <span data-icon="lucide:upload" data-icon-size="19" aria-hidden="true"></span><span>上传<span class="upload-extra">图片</span></span>
         </button>
         <button class="btn btn-ghost icon-btn menu-toggle" id="mobileMenuToggle" type="button" aria-expanded="false" aria-controls="mobileNav" aria-label="打开菜单" title="打开菜单">
           <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M1.75 3.25A.75.75 0 0 1 2.5 2.5h11a.75.75 0 0 1 0 1.5h-11a.75.75 0 0 1-.75-.75Zm0 4.75a.75.75 0 0 1 .75-.75h11a.75.75 0 0 1 0 1.5h-11a.75.75 0 0 1-.75-.75Zm0 4.75a.75.75 0 0 1 .75-.75h11a.75.75 0 0 1 0 1.5h-11a.75.75 0 0 1-.75-.75Z"/></svg>
@@ -84,15 +83,11 @@
           <span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M3 2.5h6.25L13 6.25v7.25H3z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M9 2.75v3.5h3.5M5.25 9h5.5M5.25 11.25h5.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           <span>仓库主页</span>
         </a>
-        <button class="mobile-nav-toggle is-on" type="button" data-naiwa-toggle aria-pressed="true" aria-label="切换到浅色主题" title="切换到浅色主题">
-          <span class="mobile-nav-icon" data-icon="lucide-lab:frog-face" aria-hidden="true"></span>
-          <span>奶蛙主题</span>
-        </button>
         <button class="mobile-nav-toggle" type="button" data-pet-toggle aria-pressed="true">
           <span class="mobile-nav-icon" data-icon="lucide:paw-print" aria-hidden="true"></span>
           <span>奶蛙桌宠</span>
         </button>
-        <button class="mobile-nav-toggle" type="button" id="mobileTheme"><span class="mobile-nav-icon" data-icon="lucide:sun-moon" aria-hidden="true"></span>切换配色主题</button>
+        <button class="mobile-nav-toggle" type="button" id="mobileTheme"><span class="mobile-nav-icon" data-icon="lucide:sun-moon" aria-hidden="true"></span>切换主题</button>
       </nav>
     </div>
   </header>
