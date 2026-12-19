@@ -200,8 +200,8 @@
       nextBlinkAt = at + between(random, 600, 1800);
     }
 
-    function pointerMove(box, clientX, clientY, viewportWidth, at) {
-      if (clientX < viewportWidth / 2) {
+    function pointerMove(box, clientX, clientY, viewportWidth, at, onPortrait = false) {
+      if (!onPortrait && clientX < viewportWidth / 2) {
         pointer = null;
         pendingTarget = null;
         if (active() && state !== "rest") enter("rest", at);
@@ -405,7 +405,6 @@
     }
     for (const tile of tiles) {
       tile.addEventListener("pointerenter", () => play(tile));
-      tile.addEventListener("focus", () => play(tile));
     }
     new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
@@ -548,15 +547,22 @@
       portraitBoxDirty = true;
       syncGazeLoop();
     };
-    window.addEventListener("pointermove", event => {
-      if (event.pointerType === "touch") return;
+    function follow(event) {
+      const onPortrait = portrait.contains(event.target);
+      if (event.pointerType === "touch" && (!onPortrait || !event.isPrimary)) return;
       if (portraitBoxDirty) {
         portraitBox = portrait.getBoundingClientRect();
         portraitBoxDirty = false;
       }
-      gaze.pointerMove(portraitBox, event.clientX, event.clientY, window.innerWidth, performance.now());
-    });
+      gaze.pointerMove(portraitBox, event.clientX, event.clientY, window.innerWidth, performance.now(), onPortrait);
+    }
+    window.addEventListener("pointermove", follow);
+    portrait.addEventListener("pointerdown", follow);
     const releasePointer = () => gaze.pointerLeave(performance.now());
+    portrait.addEventListener("pointercancel", releasePointer);
+    portrait.addEventListener("pointerup", event => {
+      if (event.pointerType === "touch") releasePointer();
+    });
     document.documentElement.addEventListener("pointerleave", releasePointer);
     document.addEventListener("pointerout", event => {
       if (!event.relatedTarget) releasePointer();
@@ -573,8 +579,13 @@
     let line = 0;
     portrait.addEventListener("click", async () => {
       const voices = api.voices();
-      const voice = voices.length && voices[line++ % voices.length];
-      if (!voice) return;
+      const voice = voices?.length && voices[line++ % voices.length];
+      if (!voice) {
+        const caption = document.getElementById("coverVoice");
+        if (!voices) caption.setAttribute("aria-busy", "true");
+        caption.textContent = voices ? "今天失声了…" : "等我清清嗓子…";
+        return;
+      }
       const action = voice.action;
       let started = false;
       const onEnd = () => {
@@ -585,8 +596,13 @@
         perform(voice, motion.matches, clock);
       });
       if (result === false) {
-        perform(voice, true, () => Infinity);
-        timers.add(setTimeout(reset, action?.endMs || 2000));
+        // 设备拒绝播放或音频加载失败时，仍按同一份时间表演完动作。
+        const start = performance.now();
+        perform(voice, motion.matches, () => performance.now() - start);
+        timers.add(setTimeout(() => {
+          if (action?.pose === "laugh" && !motion.matches) finishLaugh();
+          else reset();
+        }, action?.endMs || 2000));
       }
     });
     motion.addEventListener("change", () => {

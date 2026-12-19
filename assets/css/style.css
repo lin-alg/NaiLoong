@@ -2203,35 +2203,6 @@ code {
   backdrop-filter: blur(4px);
 }
 
-.coming-soon-dialog {
-  justify-items: center;
-  gap: var(--sp-5);
-  width: min(360px, calc(100vw - 32px));
-  max-width: none;
-  margin: auto;
-  padding: var(--sp-8);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  color: var(--text);
-  text-align: center;
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
-}
-
-.coming-soon-dialog[open] {
-  display: grid;
-}
-
-.coming-soon-dialog::backdrop {
-  background: var(--dialog-backdrop-strong);
-  backdrop-filter: blur(4px);
-}
-
-.coming-soon-dialog p {
-  font-size: 18px;
-  line-height: 1.5;
-}
-
 .upload-dialog-content {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);

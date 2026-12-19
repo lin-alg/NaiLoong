@@ -56,6 +56,9 @@ leftHalf.pointerMove(gazeBox, 10, 50, 100, 210);
 assert.equal(leftHalf.snapshot().state, "rest");
 assert.equal(leftHalf.snapshot().target.x, 0);
 assert.equal(leftHalf.snapshot().target.y, 0);
+leftHalf.pointerMove(gazeBox, 10, 50, 100, 220, true);
+assert.equal(leftHalf.snapshot().state, "notice", "touches on the portrait also work on its left half");
+assert.ok(leftHalf.snapshot().target.x < 0);
 
 const departed = createGazeController({ random });
 departed.setEnabled(true, 0);
@@ -178,12 +181,14 @@ const html = fs.readFileSync("index.html", "utf8");
 assert.ok(!html.includes("intro-projectile"));
 assert.ok(!html.includes("playIntro"));
 assert.equal((html.match(/class="hero-tile /g) || []).length, 4);
+assert.doesNotMatch(html, /<(button|a) class="hero-tile /, "unfinished previews must not be dead-end controls");
 const frogTag = (html.match(/<button\b[^>]*\bid="talkToFrog"[^>]*>/) || [""])[0];
 assert.ok(frogTag, "homepage Naiwa illustration must stay in the document");
 assert.ok(!/\shidden(?:\s|=|>)/.test(frogTag), "homepage Naiwa illustration must not be hidden");
 const petToggleTag = (html.match(/<button\b[^>]*\bid="petToggle"[^>]*>/) || [""])[0];
 assert.match(petToggleTag, /aria-pressed="true"/, "pet default state must match the initial button state");
 const libraryCss = fs.readFileSync("assets/css/library.css", "utf8");
+assert.match(libraryCss, /\.cover-art\s*\{[^}]*-webkit-tap-highlight-color:\s*transparent/);
 assert.match(
   libraryCss,
   /:root\.home-page \.hero-inner\s*\{[^}]*grid-template-columns:\s*1\.02fr 1fr/s,

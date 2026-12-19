@@ -21,7 +21,7 @@
   const el = {};
   const state = {
     manifest: [],
-    coverVoices: [],
+    coverVoices: null,
     tagDimensions: {},
     chars: new Map(),
     pageSize: DEFAULT_PAGE_SIZE,
@@ -1452,8 +1452,7 @@
 
   function syncPetPause() {
     if (!window.NaiPet) return;
-    const modalOpen = (el.imageDialog && el.imageDialog.open) || (el.uploadDialog && el.uploadDialog.open) ||
-      (el.comingSoonDialog && el.comingSoonDialog.open);
+    const modalOpen = el.imageDialog.open || el.uploadDialog.open || $("filterDialog").open;
     window.NaiPet.setPaused(modalOpen);
   }
 
@@ -1704,16 +1703,7 @@
     document.querySelectorAll("[data-upload-trigger]").forEach((button) => {
       button.addEventListener("click", openUploadDialog);
     });
-    document.querySelectorAll("[data-coming-soon]").forEach((tile) => {
-      tile.addEventListener("click", (event) => {
-        event.preventDefault();
-        if (typeof el.comingSoonDialog.showModal === "function") el.comingSoonDialog.showModal();
-        else el.comingSoonDialog.setAttribute("open", "");
-        syncPetPause();
-      });
-    });
-    el.comingSoonClose.addEventListener("click", () => el.comingSoonDialog.close());
-    onBackdrop(el.comingSoonDialog, () => el.comingSoonDialog.close());
+    $("filterDialog").addEventListener("toggle", syncPetPause);
     onBackdrop($("filterDialog"), () => $("closeFilters").click());
     el.uploadChoose.addEventListener("click", () => el.uploadInput.click());
     el.uploadInput.addEventListener("change", selectUploadFiles);
@@ -1844,7 +1834,7 @@
       node.addEventListener("click", togglePet);
     });
 
-    [el.imageDialog, el.uploadDialog, el.comingSoonDialog].forEach((dlg) => {
+    [el.imageDialog, el.uploadDialog, $("filterDialog")].forEach((dlg) => {
       dlg.addEventListener("close", syncPetPause);
     });
 
@@ -1915,7 +1905,7 @@
         setMobileMenu(false);
         focusQuietly(el.mobileMenuToggle);
       }
-      if (el.uploadDialog.open || el.imageDialog.open || el.comingSoonDialog.open) return;
+      if (el.uploadDialog.open || el.imageDialog.open || $("filterDialog").open) return;
       const tag = document.activeElement && document.activeElement.tagName;
       if (event.key === "/" && !$("results").hidden && !$("searchBar").hidden && document.documentElement.dataset.view === "library" && !$("filterDialog").open && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
         event.preventDefault();
@@ -2064,8 +2054,6 @@
     el.mobileNav = $("mobileNav");
     el.randomBtn = $("randomBtn");
     el.uploadDialog = $("uploadDialog");
-    el.comingSoonDialog = $("comingSoonDialog");
-    el.comingSoonClose = $("comingSoonClose");
     el.uploadDialogClose = $("uploadDialogClose");
     el.uploadChoose = $("uploadChoose");
     el.uploadInput = $("uploadInput");
@@ -2119,6 +2107,16 @@
     });
   }
 
+  function setCoverVoices(lines) {
+    state.coverVoices = lines;
+    const caption = $("coverVoice");
+    if (caption.hasAttribute("aria-busy")) {
+      caption.removeAttribute("aria-busy");
+      caption.textContent = lines.length ? "戳我一下！" : "今天失声了…";
+    }
+    return lines;
+  }
+
   async function loadLibrary() {
     el.grid.innerHTML = skeletonMarkup(8);
     try {
@@ -2135,7 +2133,7 @@
       state.tagDimensions = tagDimensions;
       // 封面使用清单中首个配有语音的角色，避免受上一次图库筛选或响应顺序影响。
       const lead = manifest.find(meta => meta.voice);
-      const leadVoice = loadVoice(lead).then(lines => (state.coverVoices = lines));
+      const leadVoice = loadVoice(lead).then(setCoverVoices);
       const loaded = await Promise.all(manifest.map(loadChar));
       loaded.forEach(char => state.chars.set(char.meta.id, char));
       catalog = window.MemeSearch.catalog(loaded, facets.dimensions, sets.sets, facets.minCount);
@@ -2159,6 +2157,7 @@
         char.voice = await (meta === lead ? leadVoice : loadVoice(meta));
       });
     } catch (err) {
+      if (!state.coverVoices) setCoverVoices([]);
       el.grid.innerHTML = "";
       $("results").hidden = true;
       el.errorState.hidden = false;
