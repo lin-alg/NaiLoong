@@ -461,13 +461,14 @@
         <ul class="upload-list" id="uploadList" aria-label="待上传图片"></ul>
         <div class="upload-progress" aria-live="polite">
           <div class="upload-progress-head">
-            <span id="uploadProgressStatus">等待选择图片</span>
+            <span id="uploadProgressStatus" tabindex="-1">等待选择图片</span>
             <span id="uploadProgressCount">0 / 0</span>
           </div>
           <div class="upload-progress-track" id="uploadProgressTrack" role="progressbar" aria-label="上传进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <span id="uploadProgressBar"></span>
           </div>
         </div>
+        <button class="btn btn-secondary" type="button" id="uploadStop" hidden>停止上传</button>
         <div class="upload-dialog-actions">
           <button class="btn btn-ghost" id="uploadCancel" type="button">取消</button>
           <button class="btn btn-primary" id="uploadSubmit" type="button" disabled>开始上传</button>

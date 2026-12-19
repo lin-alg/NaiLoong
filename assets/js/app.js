@@ -32,6 +32,7 @@
   let undoFavoriteRow = null;
   const uploadState = {
     entries: [],
+    request: null,
     uploading: false
   };
   const cache = new Map();
@@ -158,7 +159,7 @@
   }
 
   function renderUploadList() {
-    const labels = { pending: "等待上传", uploading: "上传中", success: "上传成功", error: "上传失败", invalid: "无法上传" };
+    const labels = { pending: "等待上传", uploading: "上传中", success: "上传成功", error: "上传失败", invalid: "无法上传", unknown: "结果未确认" };
     el.uploadList.innerHTML = uploadState.entries.map((entry, index) => {
       const file = entry.file;
       const size = file.size < 1024 * 1024
@@ -177,17 +178,21 @@
     }).join("");
     const entries = uploadState.entries;
     const invalid = entries.some((entry) => entry.status === "invalid");
-    const remaining = entries.filter((entry) => entry.status !== "success");
+    const remaining = entries.filter((entry) => entry.status !== "success" && entry.status !== "unknown");
     el.uploadSubmit.disabled = uploadState.uploading || !remaining.length || invalid;
     el.uploadSubmit.hidden = entries.length > 0 && !remaining.length;
+    const hasPending = entries.some(entry => entry.status === "pending");
     el.uploadSubmit.textContent = uploadState.uploading ? "正在上传…" :
-      entries.some((entry) => entry.status === "error") ? "重试失败图片" : "开始上传";
+      hasPending && entries.some(entry => entry.status === "unknown") ? "继续未上传图片" :
+      !hasPending && entries.some(entry => entry.status === "error") ? "重试失败图片" : "开始上传";
+    el.uploadStop.hidden = !uploadState.uploading;
     el.uploadChoose.querySelector("span:last-child").textContent = !entries.length ? "选择图片" :
       remaining.length ? "重新选择图片" : "继续上传其他图片";
     el.uploadSelection.classList.toggle("is-error", invalid);
     el.uploadSelection.textContent = entries.length
       ? "已选择 " + entries.length + " / " + MAX_UPLOAD_FILES + " 张" + (invalid ? "，请移除不符合要求的图片。" : "")
       : "支持 JPG、PNG、GIF 和 WebP";
+    if (uploadState.uploading) el.uploadSelection.textContent = "停止上传不会撤回服务已接收的图片。";
   }
 
   function setUploadProgress(percent, processed, total, message) {
@@ -222,6 +227,8 @@
   function uploadOne(entry, onProgress) {
     return new Promise((resolve, reject) => {
       const request = new XMLHttpRequest();
+      uploadState.request = request;
+      request.addEventListener("abort", () => reject(new DOMException("服务可能已接收此图，继续上传时会跳过。", "AbortError")));
       request.open("POST", CONFIG.uploadUrl);
       request.timeout = 120000;
       request.upload.addEventListener("progress", (event) => {
@@ -249,10 +256,26 @@
     });
   }
 
+  function summarizeUpload() {
+    const entries = uploadState.entries;
+    const total = entries.length;
+    const done = entries.filter(item => item.status === "success").length;
+    const failed = entries.filter(item => item.status === "error").length;
+    const unknown = entries.filter(item => item.status === "unknown").length;
+    const processed = done + failed + unknown;
+    const summary = ["成功 " + done + " 张"];
+    if (failed) summary.push("失败 " + failed + " 张");
+    if (unknown) summary.push("结果未确认 " + unknown + " 张");
+    if (total > processed) summary.push("未上传 " + (total - processed) + " 张");
+    setUploadProgress(total ? processed / total * 100 : 0, processed, total,
+      !total ? "等待选择图片" : !processed ? "等待上传" : summary.join("，"));
+  }
+
   async function startUpload() {
     const entries = uploadState.entries;
     if (uploadState.uploading || !entries.length || entries.some((entry) => entry.status === "invalid")) return;
-    const pending = entries.filter((entry) => entry.status !== "success");
+    const status = entries.some(entry => entry.status === "pending") ? "pending" : "error";
+    const pending = entries.filter(entry => entry.status === status);
     if (!pending.length) return;
     uploadState.uploading = true;
     [el.uploadInput, el.uploadChoose, el.uploadCancel, el.uploadDialogClose].forEach((node) => { node.disabled = true; });
@@ -263,6 +286,7 @@
         entry.status = "uploading";
         entry.message = "";
         renderUploadList();
+        if (entry === pending[0]) focusQuietly(el.uploadStop);
         setUploadProgress(processed / entries.length * 100, processed, entries.length, "正在上传：" + entry.file.name);
         try {
           await uploadOne(entry, (fraction) => {
@@ -271,25 +295,25 @@
           });
           entry.status = "success";
         } catch (error) {
-          entry.status = "error";
+          entry.status = error.name === "AbortError" ? "unknown" : "error";
           entry.message = error.message || "上传失败，请稍后重试。";
+          if (entry.status === "unknown") break;
         }
         processed += 1;
         renderUploadList();
         setUploadProgress(processed / entries.length * 100, processed, entries.length, "已处理 " + processed + " 张");
       }
     } finally {
+      uploadState.request = null;
       uploadState.uploading = false;
       [el.uploadInput, el.uploadChoose, el.uploadCancel, el.uploadDialogClose].forEach((node) => { node.disabled = false; });
       el.uploadDialog.setAttribute("aria-busy", "false");
       renderUploadList();
     }
-    const failed = entries.filter((entry) => entry.status === "error").length;
-    setUploadProgress(100, entries.length, entries.length, failed
-      ? "成功 " + (entries.length - failed) + " 张，失败 " + failed + " 张"
-      : "已上传 " + entries.length + " 张图片");
+    summarizeUpload();
     el.uploadCancel.textContent = "关闭";
-    focusQuietly(failed ? el.uploadSubmit : el.uploadCancel);
+    focusQuietly(entries.some(entry => entry.status === "unknown") ? el.uploadProgressStatus :
+      el.uploadSubmit.hidden ? el.uploadCancel : el.uploadSubmit);
   }
 
   function closeUploadDialog() {
@@ -1662,6 +1686,7 @@
     el.uploadChoose.addEventListener("click", () => el.uploadInput.click());
     el.uploadInput.addEventListener("change", selectUploadFiles);
     el.uploadSubmit.addEventListener("click", startUpload);
+    el.uploadStop.addEventListener("click", () => uploadState.request?.abort());
     el.uploadCancel.addEventListener("click", closeUploadDialog);
     el.uploadDialogClose.addEventListener("click", closeUploadDialog);
     el.uploadDialog.addEventListener("cancel", (event) => {
@@ -1676,12 +1701,7 @@
       if (entry.preview) URL.revokeObjectURL(entry.preview);
       uploadState.entries.splice(index, 1);
       renderUploadList();
-      const total = uploadState.entries.length;
-      const done = uploadState.entries.filter(item => item.status === "success").length;
-      const failed = uploadState.entries.filter(item => item.status === "error").length;
-      setUploadProgress(total ? (done + failed) / total * 100 : 0, done + failed, total,
-        !total ? "等待选择图片" : failed ? "成功 " + done + " 张，失败 " + failed + " 张" :
-          done ? "已上传 " + done + " 张图片" : "等待上传");
+      summarizeUpload();
       const controls = [...el.uploadList.querySelectorAll("[data-upload-remove]")];
       const next = controls.find(node => Number(node.dataset.uploadRemove) >= index) || controls.at(-1);
       focusQuietly(next || el.uploadChoose);
@@ -2024,6 +2044,7 @@
     el.uploadProgressTrack = $("uploadProgressTrack");
     el.uploadProgressBar = $("uploadProgressBar");
     el.uploadSubmit = $("uploadSubmit");
+    el.uploadStop = $("uploadStop");
     el.uploadCancel = $("uploadCancel");
     el.imageDialog = $("imageDialog");
     el.imageDialogTitle = $("imageDialogTitle");
