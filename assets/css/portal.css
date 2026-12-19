@@ -33,13 +33,40 @@
   font: 900 clamp(24px, 2.1vw, 38px)/1.15 var(--display);
   transform: skew(-6deg);
 }
-.hero-visual .hero-tile { row-gap: 10px; text-align: center; }
+.hero-visual .hero-tile {
+  grid-template-columns: minmax(0,1fr);
+  row-gap: 10px;
+  padding: 0;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
 .hero-visual .hero-art { transform-origin: 50% 90%; }
 .hero-visual .hero-tile:is(:hover,:focus-visible) .hero-label { text-decoration: underline 3px; text-underline-offset: 6px; }
 .home-page .hero-visual .hero-art-other { aspect-ratio: 192 / 208; height: auto; max-width: 100%; }
 .home-page .hero-visual .hero-art { min-width: 0; }
-.hero-visual .hero-tile { grid-template-columns: minmax(0,1fr); }
 .hero-visual .hero-label { line-height: 1.3; }
+.front-page .section-line a { flex-shrink: 0; padding-inline: 13px; border: 2px solid currentColor; border-radius: 3px; }
+.front-page .section-line a, .contribute .link, .footer-links .link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-underline-offset: .25em;
+  outline-color: currentColor;
+}
+:is(.front-page .section-line, .contribute, .footer-links) a:is(:hover,:focus-visible,:active) {
+  text-decoration: underline 2px currentColor;
+}
+.home-page .footer-inner { align-items: center; }
+.home-page .footer-links, .quest-links, .quest-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(14px, 2vw, 24px);
+}
+.footer-links .link { min-width: 44px; justify-content: center; }
+@media (max-width: 360px) {
+  .home-page .footer-links { width: 100%; justify-content: space-between; gap: 0; }
+}
 @media (max-width: 760px) {
   .home-page .hero-visual h2 { margin-bottom: 0; }
   .home-page .hero-visual [data-coming-soon] .hero-label::after { content: "筹备中"; display: block; margin-top: 3px; }
@@ -183,14 +210,34 @@
 }
 [data-view="portal"] .contribute .quest-card h3 { margin: 0 0 6px; }
 [data-view="portal"] .contribute .quest-card p { margin: 4px 0 7px; }
-[data-view="portal"] .contribute .link { color: var(--accent); }
-[data-view="portal"] .contribute .link:hover { text-decoration: underline; }
-[data-view="portal"] .contribute .quest-help { grid-column: 1 / -1; text-align: right; }
+.quest-links { margin-top: 10px; }
+.quest-links .link:first-child {
+  padding: 0 14px;
+  border-radius: 3px;
+  color: var(--bg);
+  background: var(--text);
+  font-weight: 900;
+  outline-color: var(--text);
+}
+.quest-links .link:first-child:is(:hover,:focus-visible,:active),
+.front-page .section-line a:is(:hover,:focus-visible,:active) {
+  background: var(--primary);
+  color: var(--text-on-primary);
+  text-decoration: none;
+  border-color: var(--primary);
+}
+.quest-links .link + .link, .quest-help .link {
+  color: inherit;
+  font-size: 15px;
+  text-decoration: underline 1px;
+}
+[data-view="portal"] .contribute .quest-help { grid-column: 1 / -1; justify-content: flex-end; }
 @media (max-width: 950px) {
+  [data-view="contribute"] .quest { grid-template-columns: minmax(0,1fr); }
   [data-view="portal"] .contribute .container { display: block; }
   [data-view="portal"] .contribute .section-head { margin-bottom: 32px; }
   [data-view="portal"] .contribute .section-lead { max-width: none; }
-  [data-view="portal"] .contribute .quest-help { text-align: left; }
+  [data-view="portal"] .contribute .quest-help { justify-content: flex-start; }
 }
 @media (max-width: 580px) {
   [data-view="portal"] .contribute .quest-card { padding-left: 0; }

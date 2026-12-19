@@ -114,9 +114,10 @@
     el.toast.hidden = false;
     requestAnimationFrame(() => el.toast.classList.add("is-on"));
     clearTimeout(toast._timer);
+    clearTimeout(toast._hide);
     toast._timer = setTimeout(() => {
       el.toast.classList.remove("is-on");
-      setTimeout(() => {
+      toast._hide = setTimeout(() => {
         el.toast.hidden = true;
       }, 200);
     }, 1800);
@@ -170,18 +171,23 @@
         (entry.message ? '<p class="upload-item-message">' + esc(entry.message) + '</p>' : '') + '</div>' +
         '<span class="upload-item-status">' + (entry.status === "uploading" ? '<span class="upload-spinner" aria-hidden="true"></span>' : '') +
         labels[entry.status] + '</span>' +
-        '<button class="btn btn-ghost icon-btn upload-remove" type="button" data-upload-remove="' + index + '" aria-label="移除 ' + esc(file.name) + '" title="移除图片"' +
-        (uploadState.uploading ? ' disabled' : '') + '>' + el.uploadDialogClose.innerHTML + '</button></li>';
+        (entry.status === "success" ? "" :
+          '<button class="btn btn-ghost icon-btn upload-remove" type="button" data-upload-remove="' + index + '" aria-label="移除 ' + esc(file.name) + '" title="移除图片"' +
+          (uploadState.uploading ? ' disabled' : '') + '>' + el.uploadDialogClose.innerHTML + '</button>') + '</li>';
     }).join("");
     const entries = uploadState.entries;
     const invalid = entries.some((entry) => entry.status === "invalid");
     const remaining = entries.filter((entry) => entry.status !== "success");
     el.uploadSubmit.disabled = uploadState.uploading || !remaining.length || invalid;
-    el.uploadSubmit.textContent = entries.some((entry) => entry.status === "error") ? "重试失败图片" : "开始上传";
+    el.uploadSubmit.hidden = entries.length > 0 && !remaining.length;
+    el.uploadSubmit.textContent = uploadState.uploading ? "正在上传…" :
+      entries.some((entry) => entry.status === "error") ? "重试失败图片" : "开始上传";
+    el.uploadChoose.querySelector("span:last-child").textContent = !entries.length ? "选择图片" :
+      remaining.length ? "重新选择图片" : "继续上传其他图片";
     el.uploadSelection.classList.toggle("is-error", invalid);
     el.uploadSelection.textContent = entries.length
       ? "已选择 " + entries.length + " / " + MAX_UPLOAD_FILES + " 张" + (invalid ? "，请移除不符合要求的图片。" : "")
-      : "支持JPEG、PNG、GIF、WebP格式";
+      : "支持 JPG、PNG、GIF 和 WebP";
   }
 
   function setUploadProgress(percent, processed, total, message) {
@@ -198,9 +204,9 @@
     el.uploadInput.value = "";
     if (!files.length) return;
     if (files.length > MAX_UPLOAD_FILES) {
-      el.uploadSelection.textContent = "每次最多选择 10 张图片，请重新选择。";
+      el.uploadSelection.textContent = "每次最多选择 " + MAX_UPLOAD_FILES + " 张。" +
+        (uploadState.entries.length ? "已保留上次选择的图片。" : "请重新选择。");
       el.uploadSelection.classList.add("is-error");
-      el.uploadSubmit.disabled = true;
       return;
     }
     releaseUploadFiles();
@@ -281,8 +287,9 @@
     const failed = entries.filter((entry) => entry.status === "error").length;
     setUploadProgress(100, entries.length, entries.length, failed
       ? "成功 " + (entries.length - failed) + " 张，失败 " + failed + " 张"
-      : "全部 " + entries.length + " 张图片上传成功");
+      : "已上传 " + entries.length + " 张图片");
     el.uploadCancel.textContent = "关闭";
+    focusQuietly(failed ? el.uploadSubmit : el.uploadCancel);
   }
 
   function closeUploadDialog() {
@@ -295,6 +302,7 @@
     if (el.uploadDialog.open) return;
     if (typeof el.uploadDialog.showModal === "function") el.uploadDialog.showModal();
     else el.uploadDialog.setAttribute("open", "");
+    focusQuietly(el.uploadChoose);
     syncPetPause();
   }
 
@@ -452,6 +460,8 @@
       '">' +
       ICON_ZOOM +
       "</button>" +
+      (row.media === "static" && canCopyImage() ?
+        '<button class="card-copy" type="button" aria-label="复制图片：' + esc(item.title) + '">复制图片</button>' : "") +
       (row.media === "animated" ? '<span class="motion-label">动图</span>' : "") +
       '<div class="card-media"><img data-original-url="' +
       link +
@@ -536,11 +546,11 @@
     return (
       '<div class="pager-info"><strong>' +
       matched +
-      "</strong> 条结果 · 第 " +
+      "</strong> 张表情 · 第 " +
       rangeStart +
       "-" +
       rangeEnd +
-      ' 条</div>' +
+      ' 张</div>' +
       '<div class="pager-nav">' +
       '<button class="pager-btn" type="button" data-page="prev"' +
       (page <= 1 ? " disabled" : "") +
@@ -552,7 +562,7 @@
       "</div>" +
       '<label class="pager-size">每页 <select class="page-size-select" aria-label="每页表情数">' +
       options +
-      "</select>条</label>"
+      "</select>张</label>"
     );
   }
 
@@ -582,8 +592,8 @@
       if (window.GhImg) window.GhImg.decorate(img);
       if (img.complete && img.naturalWidth > 0) img.classList.add("is-loaded");
     });
-    el.pagerBottom.hidden = !total;
-    el.pagerBottom.innerHTML = total ? pagerMarkup(page.number, page.pages, total, page.start + 1, page.start + page.items.length) : "";
+    el.pagerBottom.hidden = page.pages <= 1;
+    el.pagerBottom.innerHTML = el.pagerBottom.hidden ? "" : pagerMarkup(page.number, page.pages, total, page.start + 1, page.start + page.items.length);
   }
 
   function applyRoute() {
@@ -633,8 +643,12 @@
         const target = $("contribute");
         target?.scrollIntoView({ behavior: prefersReducedMotion() ? "instant" : "smooth", block: "start" });
         focusQuietly(target);
+      } else if (hash === "#discover" && history.state?.discoverCard) {
+        const card = [...$("discover").querySelectorAll("a")].find(link => link.hash === history.state.discoverCard);
+        window.scrollTo({ top: history.state.scroll, behavior: "instant" });
+        focusQuietly(card || $("discover").querySelector("h1"));
       } else {
-        window.scrollTo(0, 0);
+        window.scrollTo({ top: 0, behavior: "instant" });
         if (view === "library") focusQuietly($("discover").hidden ? el.resultCount : $("discover").querySelector("h1"));
       }
     }
@@ -646,7 +660,7 @@
     if (!media) return;
     img.remove();
     media.classList.add("is-broken");
-    media.innerHTML = "<span>图裂了 · broken link</span>";
+    media.innerHTML = "<span>预览加载失败，点开查看原图</span>";
   }
 
   function saveBlob(blob, name) {
@@ -698,8 +712,39 @@
     return "";
   }
 
+  function canCopyImage() {
+    return navigator.clipboard?.write && window.ClipboardItem && window.createImageBitmap;
+  }
+
+  async function clipboardPng(source) {
+    const file = await source;
+    if (!file || file.type === "image/gif") throw new Error("请下载原图");
+    if (file.type === "image/png") return file;
+    const bitmap = await createImageBitmap(file);
+    const canvas = document.createElement("canvas");
+    try {
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      canvas.getContext("2d").drawImage(bitmap, 0, 0);
+    } finally {
+      bitmap.close();
+    }
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+    if (!blob) throw new Error("图片转换失败");
+    return blob;
+  }
+
+  function copyImage(source) {
+    // 在点击事件内申请写入，原图下载和转换完成后再交付 PNG。
+    const png = clipboardPng(source);
+    png.catch(() => {}); // 权限被拒时浏览器可能不会读取这个 Promise。
+    return navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+  }
+
   async function downloadOriginal(url) {
-    const file = await (detail?.url === url ? detail.file : originalFile(url));
+    const active = detail?.url === url ? detail : null;
+    if (active?.original === null) loadDetailImage(active);
+    const file = await (active ? active.file : originalFile(url));
     if (!file) throw new Error("无法直接下载");
     saveBlob(file, file.name);
   }
@@ -950,14 +995,18 @@
     $("openOriginal").href = url;
     el.imageDialogDownload.dataset.url = url;
     $("detailStatus").textContent = "";
-    $("shareImage").hidden = true;
-    $("shareLink").hidden = !navigator.share;
-    $("copyImage").hidden = true;
+    $("shareLink").hidden = true;
+    $("shareCheck").hidden = true;
+    $("shareCheck").open = false;
+    $("copyImage").hidden = row.media !== "static" || !canCopyImage();
+    $("imageDialogDownload").disabled = false;
     syncDetailFavorite();
     const info = item.info || {};
-    const concepts = catalog.dimensions.flatMap(dim => (info[dim.id] || []).map(id => catalog.terms.get(dim.id).get(id)?.zh));
-    const tags = [charMeta.name, ...concepts, ...(info.aliases || []), ...(info.keywords || []), ...labels];
-    el.imageDialogTags.innerHTML = [...new Set(tags.filter(Boolean))].map(label => '<span class="tag">' + esc(label) + "</span>").join("");
+    const links = window.LibraryRoute.tagLinks(row, catalog, state.pageSize);
+    el.imageDialogTags.innerHTML = Array.from(links, ([label, href]) =>
+      '<a class="tag" href="' + esc(href) + '" aria-label="在图库中查找：' + esc(label) + '">' + esc(label) + '</a>').join("");
+    el.imageDialogTags.scrollTop = 0;
+    el.imageDialogTags.scrollLeft = 0;
     el.imageDialogTags.hidden = !el.imageDialogTags.childElementCount;
     $("related").innerHTML = row.sets.map(id => {
       const set = catalog.setById.get(id);
@@ -986,20 +1035,25 @@
       $("related").appendChild(link);
     });
     $("contributeTerm").open = false;
+    const words = [...(info.aliases || []), ...(info.keywords || [])];
     $("termSource").textContent = [item.title, charMeta.name, "data/" + charMeta.subcategories.find(sub => sub.id === subId).file,
-      item.id || item.url, "已有叫法 " + [...(info.aliases || []), ...(info.keywords || [])].join("、")].join(" · ");
+      item.id || item.url, words.length ? "已有叫法 " + words.join("、") : ""].filter(Boolean).join(" · ");
     $("trialTerm").value = "";
     $("trialResult").textContent = "";
 
     $("related").hidden = !row.sets.length;
+    $("related").scrollLeft = 0;
     el.imageDialog.querySelector(".detail-tools").scrollTop = 0;
     loadDetailImage(current);
     if (!el.imageDialog.open) el.imageDialog.showModal();
+    if (!el.imageDialog.contains(document.activeElement)) focusQuietly(el.imageDialogClose);
     syncPetPause();
   }
 
   function loadDetailImage(current) {
     const { row, url } = current;
+    current.original = undefined;
+    $("copyImage").disabled = true;
     const { item, charMeta, subId } = row;
     // 切图后旧节点晚到的 load / error 不能改写新图的状态。
     const image = new Image();
@@ -1025,7 +1079,8 @@
       image.hidden = false;
       preview.hidden = true;
       el.imageDialogStatus.hidden = true;
-      $("retryOriginal").hidden = true;
+      // 跨域图片可能能显示，但读不到用于分享、下载的文件。
+      $("retryOriginal").hidden = current.original !== null;
     };
     image.onerror = () => {
       if (detail !== current || window.GhImg?.advance(image)) return;
@@ -1037,21 +1092,82 @@
     current.file = originalFile(url, current.controller.signal).catch(() => null);
     current.file.then(file => {
       if (detail !== current) return;
+      current.original = file;
       if (file) {
         current.objectUrl = URL.createObjectURL(file);
         image.src = current.objectUrl;
-        let canShare = false;
-        try { canShare = !!(navigator.share && navigator.canShare?.({ files: [file] })); } catch (err) {}
-        $("shareImage").hidden = !canShare;
-        $("shareLink").hidden = canShare || !navigator.share;
-        $("copyImage").hidden = !(row.media === "static" && file.type !== "image/gif" && navigator.clipboard?.write && window.ClipboardItem);
+        $("copyImage").disabled = file.type === "image/gif";
       } else {
         image.src = url;
         window.GhImg?.decorate(image);
         $("retryOriginal").hidden = false;
-        $("detailStatus").textContent = "无法读取文件，可打开原图后长按或右键保存。";
+        if ($("shareCheck").hidden) showDetailStatus("未能读取文件。可重试，或点「原图 ↗」打开后保存。");
       }
+      if (current.waitingToShare) {
+        current.waitingToShare = false;
+        const message = shareProblem(file);
+        showDetailStatus(message || "原图已准备好，再点一次「分享原图」。", !!message);
+      }
+      if (!$("shareCheck").hidden) updateShareReport(current);
     });
+  }
+
+  function shareBlocked() {
+    const policy = window.document?.permissionsPolicy || window.document?.featurePolicy;
+    return policy?.features?.().includes("web-share") && policy.allowsFeature("web-share") === false;
+  }
+
+  // undefined 表示正在读取，null 表示读取失败。文件分享必须由用户点击直接触发。
+  function shareProblem(file) {
+    if (window.isSecureContext === false) {
+      return "浏览器限制了当前连接的分享功能。请用 HTTPS 打开，或下载原图后发送。";
+    }
+    if (shareBlocked()) return "页面权限策略禁止系统分享。请下载原图后发送。";
+    if (typeof navigator.share !== "function") return "浏览器未提供系统分享接口。请下载原图后发送。";
+    if (typeof navigator.canShare !== "function") return "浏览器无法检测文件分享。请下载原图后发送。";
+    if (file === undefined) return "正在准备原图…";
+    if (!file) return "无法读取原图文件。请重试，或点「原图 ↗」打开后保存。";
+    try {
+      if (navigator.canShare({ files: [file] })) return "";
+    } catch {}
+    return "此浏览器无法直接分享这张图。请下载后以文件发送。";
+  }
+
+  const detailUrl = active => active.row.item.id
+    ? new URL("#m/" + active.row.item.id, location.href).href
+    : new URL(active.url, location.href).href;
+
+  function updateShareReport(active) {
+    const file = active.original;
+    const hasShare = typeof navigator.share === "function";
+    const canCheck = typeof navigator.canShare === "function";
+    const check = payload => {
+      if (!canCheck) return "无法检测";
+      try { return navigator.canShare(payload) ? "支持" : "不支持"; }
+      catch { return "检测失败"; }
+    };
+    const link = check({ url: detailUrl(active) });
+    const image = file ? file.type + "，" + check({ files: [file] }) : file === null ? "读取失败" : "读取中";
+    $("shareReport").textContent = [
+      location.protocol.slice(0, -1).toUpperCase() + (window.isSecureContext ? " · 安全上下文" : " · 非安全上下文"),
+      "navigator.share " + (hasShare ? "可用" : "未提供"),
+      "navigator.canShare " + (canCheck ? "可用" : "未提供"),
+      "链接分享 · " + link, "原图 · " + image,
+      shareBlocked() ? "web-share 权限被禁用" : "",
+      active.shareError ? "系统返回 · " + active.shareError : ""
+    ].filter(Boolean).join("\n");
+    $("shareLink").hidden = !window.isSecureContext || !hasShare || shareBlocked() || (canCheck && link !== "支持");
+  }
+
+  function showDetailStatus(message, report = false) {
+    $("detailStatus").textContent = message;
+    $("shareCheck").hidden = !report;
+    $("shareCheck").open = false;
+    $("shareLink").hidden = true;
+    if (report) updateShareReport(detail);
+    const tools = el.imageDialog.querySelector(".detail-tools");
+    const bottom = $("detailStatus").parentElement.getBoundingClientRect().bottom;
+    tools.scrollTop += Math.max(0, bottom - tools.getBoundingClientRect().bottom + 6);
   }
 
   function bindLibraryActions() {
@@ -1072,43 +1188,44 @@
       openDetail(detail.row);
       focusQuietly(el.imageDialogClose);
     };
-    const detailUrl = active => active.row.item.id
-      ? new URL("#m/" + active.row.item.id, location.href).href
-      : new URL(active.url, location.href).href;
+    $("shareCheck").ontoggle = () => {
+      if ($("shareCheck").open) $("shareCheck").scrollIntoView({ block: "nearest", behavior: "instant" });
+    };
     $("copyLink").onclick = async () => {
       const active = detail;
       const url = detailUrl(active);
       const copied = await copyText(url, el.imageDialog);
-      if (detail === active) $("detailStatus").textContent = copied ? "链接已复制" : "请手动复制 " + url;
+      if (detail === active) showDetailStatus(copied ? "链接已复制" : "请手动复制 " + url);
     };
     $("shareImage").onclick = $("shareLink").onclick = async event => {
       const active = detail;
-      try {
-        if (event.currentTarget.id === "shareLink") await navigator.share({ url: detailUrl(active) });
-        else {
-          const file = await active.file;
-          if (detail === active && file) await navigator.share({ files: [file] });
+      const link = event.currentTarget.id === "shareLink";
+      active.shareError = "";
+      if (!link) {
+        const message = shareProblem(active.original);
+        if (message) {
+          active.waitingToShare = active.original === undefined && window.isSecureContext && !shareBlocked() &&
+            typeof navigator.share === "function" && typeof navigator.canShare === "function";
+          showDetailStatus(message, !active.waitingToShare);
+          return;
         }
+      }
+      try {
+        await navigator.share(link ? { url: detailUrl(active) } : { files: [active.original] });
+        if (detail === active) showDetailStatus("");
       } catch (err) {
-        if (err.name !== "AbortError" && detail === active) $("detailStatus").textContent = "分享失败，请下载原图或复制链接。";
+        if (detail !== active || err.name === "AbortError") return;
+        active.shareError = err.name;
+        showDetailStatus(link ? "分享链接失败，请复制链接。" : "无法调起文件分享，请下载原图后发送。", !link);
       }
     };
     $("copyImage").onclick = async () => {
       const active = detail;
       try {
-        const file = await active.file;
-        const bitmap = await createImageBitmap(file);
-        const canvas = document.createElement("canvas");
-        canvas.width = bitmap.width;
-        canvas.height = bitmap.height;
-        canvas.getContext("2d").drawImage(bitmap, 0, 0);
-        bitmap.close();
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
-        if (detail !== active) return;
-        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-        if (detail === active) $("detailStatus").textContent = "已复制图片";
+        await copyImage(active.file);
+        if (detail === active) showDetailStatus("已复制图片");
       } catch (err) {
-        if (detail === active) $("detailStatus").textContent = "复制图片失败，请下载或复制链接。";
+        if (detail === active) showDetailStatus("复制图片失败，请下载原图或复制链接。");
       }
     };
     $("trialTerm").oninput = event => {
@@ -1505,6 +1622,26 @@
     playVoiceSrc(easterEggSource());
   }
 
+  // 原生 dialog 的遮罩和面板内边距共用事件目标。按下和松开都在外侧才取消。
+  function onBackdrop(dialog, dismiss) {
+    function outside(event) {
+      if (event.target !== dialog) return false;
+      const rect = dialog.getBoundingClientRect();
+      return event.clientX < rect.left || event.clientX >= rect.right ||
+        event.clientY < rect.top || event.clientY >= rect.bottom;
+    }
+    let startedOutside = false;
+    dialog.addEventListener("pointerdown", event => {
+      startedOutside = event.isPrimary && event.button === 0 && outside(event);
+    });
+    dialog.addEventListener("pointercancel", () => { startedOutside = false; });
+    dialog.addEventListener("click", event => {
+      const shouldClose = startedOutside && outside(event);
+      startedOutside = false;
+      if (shouldClose) dismiss();
+    });
+  }
+
   function bindEvents() {
     window.addEventListener("hashchange", applyRoute);
 
@@ -1520,13 +1657,8 @@
       });
     });
     el.comingSoonClose.addEventListener("click", () => el.comingSoonDialog.close());
-    el.comingSoonDialog.addEventListener("click", (event) => {
-      if (event.target !== el.comingSoonDialog) return;
-      const rect = el.comingSoonDialog.getBoundingClientRect();
-      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
-        el.comingSoonDialog.close();
-      }
-    });
+    onBackdrop(el.comingSoonDialog, () => el.comingSoonDialog.close());
+    onBackdrop($("filterDialog"), () => $("closeFilters").click());
     el.uploadChoose.addEventListener("click", () => el.uploadInput.click());
     el.uploadInput.addEventListener("change", selectUploadFiles);
     el.uploadSubmit.addEventListener("click", startUpload);
@@ -1535,11 +1667,7 @@
     el.uploadDialog.addEventListener("cancel", (event) => {
       if (uploadState.uploading) event.preventDefault();
     });
-    el.uploadDialog.addEventListener("click", (event) => {
-      if (event.target !== el.uploadDialog) return;
-      const rect = el.uploadDialog.getBoundingClientRect();
-      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeUploadDialog();
-    });
+    onBackdrop(el.uploadDialog, closeUploadDialog);
     el.uploadList.addEventListener("click", (event) => {
       const button = event.target.closest("[data-upload-remove]");
       if (!button || uploadState.uploading) return;
@@ -1548,8 +1676,14 @@
       if (entry.preview) URL.revokeObjectURL(entry.preview);
       uploadState.entries.splice(index, 1);
       renderUploadList();
-      setUploadProgress(0, 0, uploadState.entries.length, "等待上传");
-      const next = el.uploadList.querySelectorAll("[data-upload-remove]")[Math.min(index, uploadState.entries.length - 1)];
+      const total = uploadState.entries.length;
+      const done = uploadState.entries.filter(item => item.status === "success").length;
+      const failed = uploadState.entries.filter(item => item.status === "error").length;
+      setUploadProgress(total ? (done + failed) / total * 100 : 0, done + failed, total,
+        !total ? "等待选择图片" : failed ? "成功 " + done + " 张，失败 " + failed + " 张" :
+          done ? "已上传 " + done + " 张图片" : "等待上传");
+      const controls = [...el.uploadList.querySelectorAll("[data-upload-remove]")];
+      const next = controls.find(node => Number(node.dataset.uploadRemove) >= index) || controls.at(-1);
       focusQuietly(next || el.uploadChoose);
     });
     el.uploadDialog.addEventListener("close", () => {
@@ -1561,6 +1695,9 @@
     });
 
     el.mobileMenuToggle.addEventListener("click", () => setMobileMenu(el.mobileNav.hidden));
+    document.addEventListener("focusin", event => {
+      if (!el.mobileNav.hidden && !el.mobileNav.contains(event.target) && event.target !== el.mobileMenuToggle) setMobileMenu(false);
+    });
     el.mobileNav.addEventListener("click", (event) => {
       if (event.target.closest("a")) setMobileMenu(false);
     });
@@ -1597,6 +1734,22 @@
     );
 
     el.grid.addEventListener("click", async (event) => {
+      const copy = event.target.closest(".card-copy");
+      if (copy) {
+        if (copy.hasAttribute("aria-busy")) return;
+        copy.setAttribute("aria-busy", "true");
+        copy.textContent = "复制中…";
+        try {
+          await copyImage(originalFile(copy.closest(".card").dataset.originalUrl));
+          toast("已复制图片");
+        } catch {
+          toast("复制失败，请下载原图");
+        } finally {
+          copy.removeAttribute("aria-busy");
+          copy.textContent = "复制图片";
+        }
+        return;
+      }
       const favoriteButton = event.target.closest("[data-favorite-toggle]");
       if (favoriteButton) {
         toggleFavorite(visibleRows[favoriteButton.closest(".card").dataset.index]);
@@ -1620,6 +1773,8 @@
     });
 
     document.addEventListener("contextmenu", (event) => {
+      if (event.pointerType === "touch" || event.sourceCapabilities?.firesTouchEvents ||
+        (!event.pointerType && window.matchMedia("(pointer: coarse)").matches)) return;
       const target = imageTargetOf(event.target);
       if (target) {
         event.preventDefault();
@@ -1666,16 +1821,18 @@
       const active = detail;
       const url = el.imageDialogDownload.dataset.url;
       if (!url || url === "#") return;
+      el.imageDialogDownload.disabled = true;
+      showDetailStatus("正在准备下载…");
       try {
         await downloadOriginal(url);
-        if (detail === active) $("detailStatus").textContent = "原图下载已开始";
+        if (detail === active) showDetailStatus("原图下载已开始");
       } catch (err) {
-        if (detail === active) $("detailStatus").textContent = "下载受限，请打开原图后长按或右键保存。";
+        if (detail === active) showDetailStatus("下载受限，请点「原图 ↗」打开后长按或右键保存。");
+      } finally {
+        if (detail === active) el.imageDialogDownload.disabled = false;
       }
     });
-    el.imageDialog.addEventListener("click", (event) => {
-      if (event.target === el.imageDialog) closeDetail();
-    });
+    onBackdrop(el.imageDialog, closeDetail);
     el.imageDialog.addEventListener("close", () => {
       if (el.imageDialog.open) return;
       closeContextMenu(false);
@@ -1708,7 +1865,7 @@
       }
       if (el.uploadDialog.open || el.imageDialog.open || el.comingSoonDialog.open) return;
       const tag = document.activeElement && document.activeElement.tagName;
-      if (event.key === "/" && !$("results").hidden && document.documentElement.dataset.view === "library" && !$("filterDialog").open && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+      if (event.key === "/" && !$("results").hidden && !$("searchBar").hidden && document.documentElement.dataset.view === "library" && !$("filterDialog").open && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
         event.preventDefault();
         el.searchInput.focus();
         el.searchInput.select();

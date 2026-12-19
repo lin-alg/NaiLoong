@@ -18,7 +18,8 @@
           "id": "question",
           "zh": "疑惑",
           "en": "Confused",
-          "synonyms": ["问号", "困惑", "不解"]
+          "synonyms": ["问号", "困惑", "不解"],
+          "quick": true
         },
         {
           "id": "angry",
@@ -42,7 +43,8 @@
           "id": "peek",
           "zh": "探头",
           "en": "Peeking",
-          "synonyms": ["张望", "偷看"]
+          "synonyms": ["张望", "偷看"],
+          "quick": true
         },
         {
           "id": "speechless",

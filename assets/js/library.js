@@ -274,7 +274,8 @@
 
     function options(filters, counts) {
       const groups = [
-        { key: "role", title: "角色", items: [...index.roles].map(([id, char]) => [id, char.meta.name]) }
+        { key: "role", title: "角色", items: [...index.roles].map(([id, char]) => [id, char.meta.name]) },
+        { key: "media", title: "图片类型", items: choices.map(id => [id, media[id]]) }
       ];
       for (const dim of index.dimensions) {
         const items = search.facetValues(index, dim, counts, filters[dim.id]).map(v => [v.id, v.zh]);
@@ -306,7 +307,7 @@
       target.innerHTML = groups.filter(group => group.items.length).map(({ key, title, items }, i) =>
         '<details data-key="' + esc(key) + '"' + (expanded.has(key) || (first && i < 3) || filters[key] ? " open" : "") +
         "><summary>" + esc(title) + "</summary>" +
-        (key === "role" ? choice(filters, counts, key, "", "全部角色") : "") +
+        (key === "role" || key === "media" ? choice(filters, counts, key, "", key === "role" ? "全部角色" : "全部") : "") +
         items.map(([id, name]) => choice(filters, counts, key, id, name)).join("") + "</details>"
       ).join("");
     }
@@ -316,7 +317,10 @@
       const values = new Set(next[key] || []);
       if (!value) values.clear();
       else if (values.has(value)) values.delete(value);
-      else values.add(value);
+      else {
+        if (key === "media") values.clear();
+        values.add(value);
+      }
       if (values.size) next[key] = [...values];
       else delete next[key];
       if (key === "role") {
@@ -328,7 +332,6 @@
     function drawConditions() {
       const { filters } = state;
       const groups = options(filters, result.counts);
-      groups.push({ key: "media", items: Object.entries(media) });
       const buttons = [];
       for (const [key, values] of Object.entries(filters)) {
         const group = groups.find(g => g.key === key);
@@ -341,7 +344,7 @@
       $("conditions").innerHTML = buttons.length ? buttons.join("") +
         '<button class="btn btn-ghost" id="clearFilters">清除筛选</button>' : "";
       $("openFilters").textContent = "筛选" + (buttons.length ? " (" + buttons.length + ")" : "");
-      $("allResults").hidden = !buttons.length && state.view === "library";
+      $("allResults").hidden = state.view === "library" && (!buttons.length || !state.query.trim());
     }
 
     function drawScope() {
@@ -353,16 +356,16 @@
         const groups = [...new Set(set.rows.flatMap(row => row.facets[key] || []))];
         const sets = [...index.setById.values()];
         const next = sets[(sets.indexOf(set) + 1) % sets.length];
-        html = '<div class="scope-heading"><a class="link" href="#discover">← 全部专题</a>' +
-          (sets.length > 1 ? '<a class="link" href="#set/' + esc(next.id) + '">下一套 →</a>' : '') +
-          '</div><h2>' + esc(set.title) + ' <small>' + set.rows.length + ' 张</small></h2>' +
+        html = '<nav class="scope-heading" aria-label="专题导航"><a class="btn btn-secondary" href="#discover">← 全部专题</a>' +
+          (sets.length > 1 ? '<a class="btn btn-secondary" href="#set/' + esc(next.id) + '" aria-label="下一套：' + esc(next.title) + '">下一套 →</a>' : '') +
+          '</nav><h2>' + esc(set.title) + ' <small>' + set.rows.length + ' 张</small></h2>' +
           (set.description ? "<p>" + esc(set.description) + "</p>" : "") +
           groups.map(value => choice(state.filters, result.counts, key, value, value)).join("");
       } else if (state.view === "favorites") {
-        html = '<h2>我的收藏</h2><p>保存在此浏览器' +
-          (favorites.missing() ? " · " + favorites.missing() + " 张暂时不可用" : "") + '</p>' +
-          '<button class="btn btn-secondary" id="exportFavorites">导出收藏</button> ' +
-          '<button class="btn btn-secondary" id="importFavorites">导入收藏</button>';
+        html = '<div class="favorite-heading"><div><h2>我的收藏</h2><p>只保存在此浏览器。导出文件可在另一台设备导入。</p></div>' +
+          '<div class="favorite-actions"><button class="btn btn-secondary" id="exportFavorites">导出备份</button> ' +
+          '<button class="btn btn-secondary" id="importFavorites">导入备份</button></div></div>' +
+          (favorites.missing() ? '<p class="favorite-missing" role="status">' + favorites.missing() + ' 张收藏暂时无法匹配到图库图片。</p>' : '');
       } else if (char && !state.query) {
         html = '<strong>' + esc(char.meta.name) + '</strong> ' + esc(char.meta.desc || "");
       }
@@ -373,10 +376,11 @@
         links.innerHTML = [...ids].slice(0, 3).map(id => {
           const collection = index.setById.get(id);
           return '<a href="#set/' + esc(id) + '">' + preview(coverOf(collection)) +
-            '<span>逛逛「' + esc(collection.title) + '」</span> ↗</a>';
+            '<span>' + esc(collection.title) + '</span><small>专题 · ' + collection.rows.length + ' 张 →</small></a>';
         }).join("");
       } else links.innerHTML = "";
-      input.placeholder = set ? "搜这一套" : state.view === "favorites" ? "在收藏里找" : "搜表情、角色或标签";
+      input.placeholder = set ? "搜这一套" : state.view === "favorites" ? "在收藏里找" : "搜表情、角色或动作";
+      input.ariaLabel = set ? "搜索当前专题" : state.view === "favorites" ? "搜索收藏" : "搜索表情";
       $("quick").innerHTML = index.dimensions.flatMap(dim => search.facetValues(index, dim, result.counts, state.filters[dim.id])
         .filter(v => v.quick && (result.counts[dim.id]?.get(v.id) || state.filters[dim.id]?.includes(v.id)))
         .map(v => choice(state.filters, result.counts, dim.id, v.id, v.zh, false))).join("");
@@ -387,9 +391,10 @@
       empty.hidden = result.rows.length > 0;
       if (empty.hidden) return;
       const noFavorites = state.view === "favorites" && !favorites.rows().length;
-      empty.querySelector("h3").textContent = noFavorites ? "还没有可用的收藏" : "没找到匹配的表情";
+      empty.querySelector("h3").textContent = noFavorites ? (favorites.missing() ? "暂时无法显示收藏" : "还没有收藏") : "没找到匹配的表情";
       const message = empty.querySelector("p");
-      message.textContent = noFavorites ? "点表情上的星星，下次回来就在这里。" : "试试更短的词，或帮表情补个叫法。";
+      message.textContent = noFavorites ? "点亮表情上的星星，就能收藏它。" : "换个短词，试试图里的动作或物件。";
+      empty.classList.toggle("empty-favorites", noFavorites);
       $("emptyContribute").hidden = noFavorites;
       if (noFavorites && favorites.warning()) message.textContent = favorites.warning();
       if (noFavorites) {
@@ -449,10 +454,10 @@
       if (rest.length) sample.push(rest[0]);
       if (rest.length > 1) sample.push(rest[Math.floor(rest.length / 2)]);
       const type = set.kind === "series" ? "系列" : "特辑";
-      return '<a class="set-cover" href="#set/' + esc(set.id) + '">' +
+      return '<a class="set-cover" href="#set/' + esc(set.id) + '" aria-label="打开' + esc(type + '：' + set.title + '，共 ' + set.rows.length + ' 张表情') + '">' +
         '<div class="set-prints" data-size="' + sample.length + '">' + sample.map(preview).join("") +
         '<span>' + type + ' / ' + String(position + 1).padStart(2, "0") + '</span></div>' +
-        '<div class="set-name"><strong>' + esc(set.title) + '</strong><span>' + set.rows.length + ' 张</span></div>' +
+        '<div class="set-name"><strong>' + esc(set.title) + '</strong><span>' + set.rows.length.toLocaleString("zh-CN") + ' 张</span></div>' +
         (set.description ? '<p>' + esc(set.description) + '</p>' : '') + '</a>';
     }
 
@@ -495,23 +500,48 @@
         if (samples.length < 3) samples.push(row);
       }
       const cards = [...index.roles.values()].filter(({ total }) => total).map(({ meta, total }) =>
-        '<a class="role-cover" href="#/' + esc(meta.id) + '">' +
+        '<a class="role-cover" href="#/' + esc(meta.id) + '" aria-label="浏览' + esc(meta.name + '，共 ' + total.toLocaleString("zh-CN") + ' 张表情') + '">' +
         '<div class="sample-strip">' + roleSamples.get(meta.id).map(preview).join("") + '</div>' +
         '<div class="role-name"><strong>' + esc(meta.name) + '</strong><span>' + total.toLocaleString("zh-CN") + ' 张</span></div>' +
         '<p>' + esc(meta.desc || "") + '</p></a>');
       const setSection = (title, id, items) => items.length ?
-        '<section class="discover-section" aria-labelledby="' + id + '"><h2 id="' + id + '">' + title + '</h2>' +
+        '<section class="discover-section" aria-labelledby="' + id + '"><h2 tabindex="-1" id="' + id + '">' + title + '</h2>' +
         '<div class="set-list">' + items.map(setCard).join("") + '</div></section>' : '';
+      const jump = (id, title, count) => count ?
+        '<button type="button" aria-controls="' + id + '">' + title + ' <small>' + count + '</small></button>' : '';
       target.innerHTML = '<div class="section-line"><h1 tabindex="-1">专题</h1>' +
-        (sets.length ? '<button type="button" id="randomSet">随便逛一套 ↗</button>' : '') + '</div>' +
+        (sets.length ? '<button type="button" id="randomSet">随机逛一套 ↗</button>' : '') + '</div>' +
+        '<nav class="discover-jumps" aria-label="跳到专题分区">' +
+        jump("discoverSeries", "系列", series.length) + jump("discoverCollections", "精选特辑", collections.length) +
+        jump("discoverRoles", "角色图鉴", cards.length) + '</nav>' +
         setSection("系列", "discoverSeries", series) +
         setSection("精选特辑", "discoverCollections", collections) +
-        '<section class="discover-section" aria-labelledby="discoverRoles"><h2 id="discoverRoles">角色图鉴</h2>' +
+        '<section class="discover-section" aria-labelledby="discoverRoles"><h2 tabindex="-1" id="discoverRoles">角色图鉴</h2>' +
         '<div class="role-list">' + cards.join("") + '</div></section>';
+      target.addEventListener("click", event => {
+        const button = event.target.closest(".discover-jumps button");
+        if (button) {
+          const heading = $(button.getAttribute("aria-controls"));
+          heading.focus({ preventScroll: true });
+          heading.scrollIntoView({ block: "start", behavior: "instant" });
+        }
+        const card = event.target.closest(".set-cover, .role-cover");
+        if (card && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+          history.replaceState({ ...history.state, discoverCard: card.hash, scroll: global.scrollY }, "", location.href);
+        }
+      });
       if (sets.length) $("randomSet").onclick = () => {
         location.hash = "#set/" + sets[Math.floor(Math.random() * sets.length)].id;
       };
       loadCovers(target);
+    }
+
+    function markNavigation(view) {
+      const target = view === "set" ? "#discover" : "#" + view;
+      document.querySelectorAll(".header-nav a, .mobile-nav a, .library-bottom a").forEach(link => {
+        if (link.hash === target) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+      });
     }
 
     function render(append = false) {
@@ -520,11 +550,11 @@
       $("discover").hidden = !finding;
       $("results").hidden = finding;
       $("main").classList.toggle("discovering", finding);
-      document.querySelectorAll(".header-nav a, .library-bottom a").forEach(link => {
-        if (link.hash === "#" + state.view || (state.view === "set" && link.hash === "#discover")) link.setAttribute("aria-current", "page");
-        else link.removeAttribute("aria-current");
-      });
+      markNavigation(state.view);
       if (finding) { result = null; discover(); return; }
+      const emptyCollection = state.view === "favorites" && !favorites.rows().length && !state.query && !Object.keys(state.filters).length;
+      $("searchBar").hidden = emptyCollection;
+      $("resultToolbar").hidden = emptyCollection;
       if (!append) result = calculate(state.filters);
       const page = search.page(result.rows, state.page, state.pageSize);
       state.page = page.number;
@@ -543,7 +573,7 @@
       $("subTabs").innerHTML = ["", ...choices].map(value =>
         choice(state.filters, result.counts, "media", value, media[value] || "全部", false)).join("");
       drawConditions();
-      $("resultCount").textContent = result.rows.length.toLocaleString("zh-CN") + " 张表情";
+      $("resultCount").innerHTML = result.rows.length.toLocaleString("zh-CN") + " 张<span>表情</span>";
       $("randomBtn").disabled = !result.rows.length;
       drawEmpty();
       renderCards(page, result.rows.length, state.pageSize);
@@ -552,6 +582,7 @@
     function change(patch, edit = false, replace = false) {
       if (!state || location.hash.startsWith("#m/")) return;
       clearTimeout(timer);
+      const priorQuery = state.query;
       Object.assign(state, { page: 1, batches: 1, query: input.value }, patch);
       input.value = state.query;
       render();
@@ -560,6 +591,8 @@
         history[replace || (typing && edit) ? "replaceState" : "pushState"]({ pageSize: state.pageSize }, "", hash);
       }
       typing = edit;
+      if (patch.view === "library") document.title = "奶-hub 表情库";
+      if (state.query !== priorQuery || patch.view) global.scrollTo({ top: 0, behavior: "instant" });
     }
 
     // 抽屉和详情各占一个历史位置。先结算输入，避免延迟查询覆盖下一层的地址。
@@ -570,11 +603,7 @@
     }
 
     function leave() {
-      document.querySelectorAll(".header-nav a, .library-bottom a").forEach(link => {
-        if (link.hash === "#contribute" && document.documentElement.dataset.view === "contribute") {
-          link.setAttribute("aria-current", "page");
-        } else link.removeAttribute("aria-current");
-      });
+      markNavigation(document.documentElement.dataset.view);
       clearTimeout(timer);
       composing = false;
       state = null;
@@ -610,7 +639,7 @@
     function drawDraft() {
       const preview = calculate(draft);
       drawFilters($("draftFilters"), draft, preview.counts);
-      $("applyDraft").textContent = preview.rows.length ? "查看 " + preview.rows.length + " 张表情" : "暂无结果，放宽筛选";
+      $("applyDraft").textContent = preview.rows.length ? "查看 " + preview.rows.length.toLocaleString("zh-CN") + " 张表情" : "没有匹配的表情";
       $("applyDraft").disabled = !preview.rows.length;
     }
 
@@ -627,24 +656,28 @@
     $("matchedSets").addEventListener("error", event => {
       if (event.target.tagName === "IMG") event.target.remove();
     }, true);
-    $("openFilters").onclick = () => {
-      finishInput();
+    function showDrawer() {
       draft = { ...state.filters };
       drawDraft();
-      history.pushState({ drawer: true, pageSize: state.pageSize }, "", location.href);
+      $("draftFilters").scrollTop = 0;
       dialog.showModal();
+    }
+    $("openFilters").onclick = () => {
+      finishInput();
+      history.pushState({ drawer: true, pageSize: state.pageSize }, "", location.href);
+      showDrawer();
     };
     $("closeFilters").onclick = () => closeDrawer(false);
     $("applyDraft").onclick = () => closeDrawer(true);
-    $("resetDraft").onclick = () => { draft = {}; drawDraft(); };
+    $("resetDraft").onclick = () => {
+      draft = {};
+      drawDraft();
+      $("draftFilters").scrollTop = 0;
+    };
     dialog.oncancel = event => { event.preventDefault(); closeDrawer(false); };
     global.addEventListener("popstate", () => {
       if (dialog.open) dialog.close();
-      else if (history.state?.drawer && state) {
-        draft = { ...state.filters };
-        drawDraft();
-        dialog.showModal();
-      }
+      else if (history.state?.drawer && state) showDrawer();
     });
 
     function filterClick(event) {

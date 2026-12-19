@@ -46,6 +46,17 @@ assert.equal(search.page(index.rows, 50, 4).items.length, 2);
 require("../assets/js/library-route.js");
 const route = globalThis.LibraryRoute;
 const parse = hash => route.parse(hash, index);
+const eggplant = run("奶茄").rows[0];
+const tagLinks = route.tagLinks(eggplant, index, 16);
+assert.deepEqual(parse(tagLinks.get("轻松")).filters, { role: ["frog"], "tag:smile": ["0"] });
+assert.deepEqual(parse(tagLinks.get("奶蛙")).filters, { role: ["frog"] });
+const withInfo = { ...eggplant, item: { ...eggplant.item, info: { form: ["food"], aliases: ["茄子"], keywords: ["#蔬菜"] } } };
+const facetIndex = search.catalog(chars, [{ id: "form", values: [{ id: "food", zh: "食物" }] }]);
+const links = route.tagLinks(withInfo, facetIndex, 32);
+assert.deepEqual(route.parse(links.get("食物"), facetIndex).filters, { form: ["food"] });
+assert.equal(parse(links.get("茄子")).query, "茄子");
+assert.equal(parse(links.get("#蔬菜")).query, "#蔬菜");
+assert.equal(parse(links.get("#蔬菜")).pageSize, 32);
 assert.deepEqual(parse("#/frog/static").filters, { role: ["frog"], media: ["static"] });
 assert.deepEqual(parse("#/other").filters, { role: ["other"] });
 assert.equal(parse("#gallery").view, "library");
@@ -213,6 +224,7 @@ assert.deepEqual(search.related(collection, collection.byId.get("c"), 4).map(row
     for (const fn of [...timers]) { timers.delete(fn); fn(); }
   };
   const window = Object.assign(new EventTarget(), {
+    scrollTo({ top }) { this.scrollY = top; },
     MemeSearch: search, LibraryRoute: route, matchMedia: () => new EventTarget()
   });
   vm.runInNewContext(fs.readFileSync("assets/js/library.js", "utf8"), {
@@ -310,16 +322,19 @@ assert.deepEqual(search.related(collection, collection.byId.get("c"), 4).map(row
   assert.equal(get("moreMemes").textContent, "再看 2 张 ↓");
   library.restore(location.hash);
   const input = get("searchInput");
+  window.scrollY = 900;
   input.dispatchEvent(new Event("compositionstart"));
   input.value = "nai";
   input.dispatchEvent(new Event("input"));
   flush();
   assert.equal(location.hash, "#library");
   assert.equal(library.rows().length, 6);
+  assert.equal(window.scrollY, 900, "an unfinished IME query must not move the page");
   input.value = "奶茄";
   input.dispatchEvent(new Event("compositionend"));
   flush();
   assert.equal(library.rows()[0].item.url, "b");
+  assert.equal(window.scrollY, 0, "new results must start in view");
   input.value = "奶海豚";
   input.dispatchEvent(new Event("input"));
   get("openFilters").onclick();

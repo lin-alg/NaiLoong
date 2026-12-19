@@ -84,5 +84,26 @@
     return "#" + path + (query ? "?" + query : "");
   }
 
-  global.LibraryRoute = { entry, parse, format, sizes };
+  function tagLinks(row, index, pageSize) {
+    const links = new Map();
+    const role = [row.charMeta.id];
+    const info = row.item.info || {};
+    function add(label, filters, query = "") {
+      if (!label || links.has(label)) return;
+      links.set(label, format({ view: "library", filters, query, pageSize }));
+    }
+    add(row.charMeta.name, { role });
+    for (const [key, terms] of index.terms) {
+      for (const id of info[key] || []) add(terms.get(id)?.zh, { [key]: [id] });
+    }
+    for (const word of [...(info.aliases || []), ...(info.keywords || [])]) add(word, {}, word);
+    // 旧标签只在所属角色和维度内有效，链接使用该维度的局部编号。
+    for (const id of row.tags) {
+      const tag = row.tagIndex.byFlat.get(id);
+      if (tag) add(tag.label, { role, ["tag:" + tag.cat]: [String(tag.local)] });
+    }
+    return links;
+  }
+
+  global.LibraryRoute = { entry, parse, format, sizes, tagLinks };
 })(typeof window !== "undefined" ? window : globalThis);

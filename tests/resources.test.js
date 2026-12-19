@@ -4,7 +4,7 @@ const vm = require("vm");
 
 const source = fs.readFileSync("assets/js/app.js", "utf8").replace(
   'document.addEventListener("DOMContentLoaded", init);',
-  "window.resources = { fetchJSON, loadHomeImage, loadPetSheet, originalFile, fileExtension };"
+  "window.resources = { fetchJSON, loadHomeImage, loadPetSheet, originalFile, fileExtension, onBackdrop, copyImage, shareProblem };"
 );
 
 function setup(fetch, extra = {}) {
@@ -24,6 +24,28 @@ function setup(fetch, extra = {}) {
 }
 
 (async () => {
+  const events = {};
+  const dialog = {
+    addEventListener(name, handler) { events[name] = handler; },
+    getBoundingClientRect: () => ({ left: 400, right: 800, top: 0, bottom: 600 })
+  };
+  let dismissed = 0;
+  setup().onBackdrop(dialog, () => dismissed++);
+  const pointer = clientX => ({ target: dialog, isPrimary: true, button: 0, clientX, clientY: 120 });
+  events.pointerdown(pointer(402));
+  events.click(pointer(402));
+  events.pointerdown(pointer(500));
+  events.click(pointer(100));
+  events.pointerdown(pointer(100));
+  events.click(pointer(410));
+  events.pointerdown(pointer(100));
+  events.pointercancel();
+  events.click(pointer(100));
+  assert.strictEqual(dismissed, 0, "padding, drags across the edge and cancelled gestures keep the panel open");
+  events.pointerdown(pointer(100));
+  events.click(pointer(100));
+  assert.strictEqual(dismissed, 1, "a backdrop click dismisses once");
+
   let requests = 0;
   const recovered = setup(async () => {
     requests += 1;
@@ -132,6 +154,35 @@ function setup(fetch, extra = {}) {
   assert.deepStrictEqual(attempts, ["first", "second"]);
   assert.strictEqual(file.name, "a_b.gif");
   assert.strictEqual(file.type, "image/gif");
+  const shareContext = { window: { isSecureContext: false }, navigator: {} };
+  const { shareProblem } = setup(null, shareContext);
+  assert.match(shareProblem(file), /HTTPS/, "LAN HTTP should explain the unavailable API");
+  shareContext.window.isSecureContext = true;
+  assert.match(shareProblem(file), /浏览器/);
+  shareContext.window.document = { featurePolicy: { features: () => ["web-share"], allowsFeature: () => false } };
+  assert.match(shareProblem(file), /权限策略/);
+  delete shareContext.window.document;
+  shareContext.navigator.share = () => { throw new Error("checking capability must not send anything"); };
+  assert.match(shareProblem(file), /无法检测/);
+  shareContext.navigator.canShare = () => false;
+  assert.match(shareProblem(undefined), /准备/);
+  assert.match(shareProblem(null), /读取/);
+  assert.match(shareProblem(file), /下载/);
+  shareContext.navigator.canShare = () => { throw new Error("unsupported"); };
+  assert.match(shareProblem(file), /下载/);
+  shareContext.navigator.canShare = data => data.files.length === 1 && data.files[0] === file && !data.url;
+  assert.equal(shareProblem(file), "", "only the original file should be offered for file sharing");
+  let writing = false;
+  const clipboard = setup(null, {
+    ClipboardItem: class { constructor(data) { this.data = data; } },
+    navigator: { clipboard: { write([item]) { writing = true; return item.data["image/png"]; } } }
+  });
+  const png = new Blob(["mock"], { type: "image/png" });
+  const write = clipboard.copyImage(Promise.resolve(png));
+  assert(writing, "the clipboard request must start during the click");
+  assert.strictEqual(await write, png);
+  await assert.rejects(clipboard.copyImage(file), "copy must not flatten a GIF");
+  await assert.rejects(clipboard.copyImage(Promise.reject(new Error("offline"))), /offline/);
   assert.deepStrictEqual(Buffer.from(await file.arrayBuffer()), gif);
   assert.strictEqual(await original.fileExtension(new Blob([gif], { type: "image/png" })), "");
   assert.strictEqual(await original.fileExtension(new Blob([], { type: "image/gif" })), "");
