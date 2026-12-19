@@ -133,7 +133,7 @@ body.contribute-page ::selection {
 .branch-guide i { width: 7px; height: 7px; border-radius: 50%; }
 .image-dot { background: var(--branch-image); }
 .work-dot { background: var(--branch-work); }
-.branch-guide a { display: inline-block; margin-top: 8px; }
+.branch-guide a { margin-top: 8px; min-height: 36px; border-color: var(--border); }
 .git-visual { margin-top: 22px; border: 1px solid var(--border-muted); border-radius: 8px; background: var(--surface-2); overflow: hidden; }
 .git-visual-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 15px 18px; border-bottom: 1px solid var(--border-muted); }
 .git-visual-heading h3 { font-size: 16px; margin-top: 3px; }
@@ -214,17 +214,12 @@ body.contribute-page ::selection {
 
 @media (max-width: 1011px) {
   .contribute-page .site-header .header-inner {
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: 44px auto;
-  }
-  .contribute-page .header-actions {
     display: flex;
-    grid-column: 1 / -1;
-    grid-row: 2;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    min-width: 0;
-    margin: 8px 0 0;
+  }
+  .contribute-page .header-actions .btn {
+    padding: 8px;
+    font-size: 14px;
+    min-height: 36px;
   }
 }
 
@@ -243,7 +238,9 @@ body.contribute-page ::selection {
   .intro-meme img { max-height: 125px; }
   .intro-meme figcaption { display: none; }
   .intro-copy .btn { padding: 7px 9px; font-size: 13px; }
-  .contribute-page .header-actions .btn { padding: 7px 9px; font-size: 12px; }
+  .contribute-page .header-actions { gap: 4px; }
+  .contribute-page .header-actions .btn { padding: 7px; font-size: 13px; }
+  .contribute-page .header-actions .btn-ghost span + span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .lesson { padding-top: 26px; padding-bottom: 36px; }
   .lesson-topline h2 { font-size: 19px; }
   .lesson-rail > ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -267,5 +264,7 @@ body.contribute-page ::selection {
   .contribute-page .footer-inner { align-items: flex-start; flex-direction: column; gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .intro-meme { display: none; }
+  .intro-inner { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

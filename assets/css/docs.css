@@ -117,18 +117,53 @@ body.docs-page .prose th {
   min-width: 0;
 }
 
+.docs-layout:has(.docs-index) :is(.sidebar, .docs-toolbar) {
+  display: none;
+}
+
+.docs-layout:has(.docs-index) .docs-content {
+  grid-column: 1 / -1;
+  width: min(100%, 38rem);
+  justify-self: center;
+}
+
+.docs-index {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.prose .docs-index a {
+  justify-content: space-between;
+  white-space: normal;
+  text-decoration: none;
+  color: var(--text);
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.prose .docs-index a:hover {
+  color: var(--accent);
+  border-color: currentColor;
+}
+
 .docs-toolbar {
   display: flex;
   justify-content: flex-end;
-  min-height: 24px;
-  margin-bottom: var(--sp-2);
+  max-width: 860px;
+  margin-bottom: var(--sp-4);
 }
 
 .docs-source {
-  display: inline-flex;
-  align-items: center;
+  min-height: 36px;
   gap: 4px;
-  font-size: 13px;
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.docs-source:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .docs-loading {
@@ -300,6 +335,32 @@ body.docs-page .prose th {
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 1011px) {
+  .docs-page .site-header .header-inner,
+  .docs-page .header-actions {
+    display: flex;
+  }
+
+  .docs-page .header-actions a {
+    padding-inline: var(--sp-2);
+    font-size: 14px;
+  }
+
+  .docs-page .sidebar-nav {
+    flex-wrap: wrap;
+    padding: 0;
+    overflow: visible;
+    gap: var(--sp-2);
+  }
+
+  .docs-page .side-item {
+    padding-inline: var(--sp-2);
+  }
+
+  .docs-page .side-item.is-active {
+    color: var(--accent);
+    border-color: currentColor;
+  }
+
   .docs-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-5);
@@ -307,6 +368,21 @@ body.docs-page .prose th {
 }
 
 @media (max-width: 543px) {
+  .docs-page .sidebar-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .docs-page .side-item {
+    justify-content: center;
+    text-align: center;
+    padding-inline: var(--sp-1);
+  }
+
+  .docs-page .side-name {
+    font-size: 13px;
+  }
+
   .docs-layout {
     padding-top: var(--sp-6);
     padding-bottom: var(--sp-10);

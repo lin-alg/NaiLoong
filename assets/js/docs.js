@@ -58,9 +58,9 @@
     el.sourceLink.hidden = true;
     renderNav();
     el.content.innerHTML =
-      "<h1>站点文档</h1><ul>" +
-      DOCS.map((doc) => '<li><a href="#/' + doc.id + '">' + doc.title + "</a></li>").join("") +
-      "</ul>";
+      '<h1>站点文档</h1><nav class="docs-index" aria-label="文档导航">' +
+      DOCS.map((doc) => '<a class="btn btn-secondary" href="#/' + doc.id + '">' + doc.title + '<span aria-hidden="true">→</span></a>').join("") +
+      "</nav>";
     scrollTop();
   }
 
@@ -98,11 +98,13 @@
       return;
     }
     currentId = id;
+    const fromNav = document.querySelector("#docNav :focus, .docs-index :focus");
     renderNav();
     document.title = doc.title + " · 奶-hub 文档";
     el.sourceLink.href = CONFIG.repo + "/blob/main/" + doc.file;
     el.sourceLink.hidden = false;
     el.content.innerHTML = '<p class="docs-loading">正在加载文档…</p>';
+    if (fromNav) el.docNav.querySelector('[aria-current="page"]').focus({ preventScroll: true });
     try {
       const text = await fetchText(doc.file);
       if (currentId !== id) return; // 加载期间已切走

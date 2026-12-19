@@ -208,6 +208,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
+    window.NaiIcons?.hydrate(document);
     window.NaiTheme.init();
     $("themeToggle").addEventListener("click", () => window.NaiTheme.cycle());
     render();
@@ -229,11 +230,13 @@
       const button = event.target.closest("[data-step]");
       if (button) changeStep(Number(button.dataset.step));
     });
-    document.addEventListener("keydown", (event) => {
-      if (event.altKey && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
-        event.preventDefault();
-        changeStep(current + (event.key === "ArrowRight" ? 1 : -1));
-      }
+    // 步骤导航与切换后的标题接收方向键，保留浏览器 Alt + 方向键历史导航。
+    $("lesson").addEventListener("keydown", (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (!event.target.closest("#stepNav, #lessonTitle, .lesson-controls")) return;
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+      event.preventDefault();
+      changeStep(current + (event.key === "ArrowRight" ? 1 : -1));
     });
   });
 })();
