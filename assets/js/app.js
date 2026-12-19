@@ -1032,7 +1032,7 @@
     const at = rows.indexOf(row);
     const current = { row, rows, at, url, controller: new AbortController() };
     detail = current;
-    $("imagePosition").textContent = at < 0 ? "" : (at + 1) + " / " + rows.length;
+    $("imagePosition").textContent = at < 0 ? "" : (at + 1) + "/" + rows.length;
     $("prevImage").disabled = at <= 0;
     $("nextImage").disabled = at < 0 || at >= rows.length - 1;
     el.imageDialogTitle.textContent = item.title;
@@ -1151,7 +1151,7 @@
         image.src = url;
         window.GhImg?.decorate(image);
         $("retryOriginal").hidden = false;
-        if ($("shareCheck").hidden) showDetailStatus("未能读取文件。可重试，或点「原图 ↗」打开后保存。");
+        if ($("shareCheck").hidden) showDetailStatus("未能读取文件。可重试，或点「在新标签页打开」后保存。");
       }
       if (current.waitingToShare) {
         current.waitingToShare = false;
@@ -1879,7 +1879,7 @@
         await downloadOriginal(url);
         if (detail === active) showDetailStatus("原图下载已开始");
       } catch (err) {
-        if (detail === active) showDetailStatus("下载受限，请点「原图 ↗」打开后长按或右键保存。");
+        if (detail === active) showDetailStatus("下载受限，请点「在新标签页打开」后长按或右键保存。");
       } finally {
         if (detail === active) el.imageDialogDownload.disabled = false;
       }
