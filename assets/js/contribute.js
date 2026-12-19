@@ -221,6 +221,10 @@
         }
       }).observe(document.querySelector(".branch-plot"));
     }
+    $("startLesson").addEventListener("click", (event) => {
+      event.preventDefault();
+      changeStep(0);
+    });
     $("previousStep").addEventListener("click", () => changeStep(current - 1));
     $("nextStep").addEventListener("click", () => changeStep((current + 1) % steps.length));
     $("copyCommand").addEventListener("click", copy);
