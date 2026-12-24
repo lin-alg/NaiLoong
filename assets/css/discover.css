@@ -48,3 +48,10 @@ p#discoverMatches { margin-block: 24px 48px; }
 @media (max-width: 359px) {
   .set-list .set-tile:not(:first-child) .set-cover .set-prints { aspect-ratio: 1.65; }
 }
+
+#scope .scope-heading { flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
+.set-pager { display: flex; align-items: center; gap: 10px; margin-left: auto; white-space: nowrap; }
+@media (max-width: 520px) {
+  .set-pager { width: 100%; justify-content: space-between; gap: 4px; }
+  #scope .set-pager .btn { padding-inline: 9px; }
+}

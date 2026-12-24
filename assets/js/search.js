@@ -582,10 +582,11 @@
   }
 
   // 先找同组里离当前成员最近的作品，再补同套的其他款式。跨合集去重。
-  function related(index, row, limit) {
+  function related(index, row, limit, activeSet) {
     const found = new Set();
+    const ids = row.sets.includes(activeSet) ? [activeSet, ...row.sets.filter(id => id !== activeSet)] : row.sets;
     for (const sameGroup of [true, false]) {
-      for (const id of row.sets) {
+      for (const id of ids) {
         const members = index.setById.get(id).rows;
         const position = members.indexOf(row);
         const key = "group:" + id;

@@ -686,7 +686,9 @@
     event.preventDefault();
     const card = { hash: link.hash, offset: link.getBoundingClientRect().top, scroll: window.scrollY };
     const listState = { browseSeed: history.state?.browseSeed, pageSize: history.state?.pageSize };
-    const ids = Array.from(list.querySelectorAll(".set-cover"), a => a.hash.slice(5));
+    const ids = list.id === "matchedSets"
+      ? window.MemeSearch.searchSets(catalog, $("searchInput").value).map(set => set.id)
+      : Array.from(list.querySelectorAll(".set-cover"), a => a.hash.slice(5));
     const hash = library.isSavedSets() && location.hash === "#favorites" ? "#favorites?tab=sets" : location.hash;
     history.replaceState({ ...history.state, returnCard: card }, "", hash);
     history.pushState({ setOrigin: { hash, card, ids, listState } }, "", link.hash);
@@ -787,7 +789,7 @@
       window.scrollTo({ top: previous.scroll, behavior: "instant" });
       const slot = previous.id ? visibleRows.findIndex(row => row.item.id === previous.id) : previous.index;
       const target = previous.random ? el.randomBtn : gridCard(slot)?.querySelector(".card-open");
-      focusQuietly(target && !target.disabled ? target : el.resultCount);
+      focusQuietly(target && !target.disabled ? target : library.isFavorites() && undoFavoriteRow ? $("undoFavorite") : el.resultCount);
     } else if (lastHash !== undefined) {
       if (view === "contribute") {
         const target = $("contribute");
@@ -1105,14 +1107,14 @@
     detail = null;
     el.imageDialog.close();
     if (!navigate) return;
-    if (origin && location.hash.startsWith("#m/")) history.back();
+    if (origin && location.hash.startsWith("#m/")) history.go(-1 - (history.state?.detailDepth || 0));
     else if (!origin) {
       history.replaceState(null, "", "#library");
       applyRoute();
     } else origin = null;
   }
 
-  function openDetail(row, trigger, fromRoute = false) {
+  function openDetail(row, trigger, fromRoute = false, explore = null) {
     if (!row) return;
     const { item, labels } = row;
     const data = imageCardData(item.url, item.title, labels);
@@ -1127,17 +1129,23 @@
         random: trigger === el.randomBtn, pageSize: state.pageSize, browseSeed: history.state?.browseSeed };
     }
     if (!fromRoute && item.id) {
-      const replacing = location.hash.startsWith("#m/") && !!detail;
-      history[replacing ? "replaceState" : "pushState"]({ fromLibrary: origin }, "", "#m/" + item.id);
+      const replacing = !explore && location.hash.startsWith("#m/") && !!detail;
+      const saved = history.state || {};
+      const detailDepth = explore ? (saved.detailDepth || 0) + 1 : replacing ? saved.detailDepth : 0;
+      const branch = explore || (replacing ? saved.branch : null);
+      history[replacing ? "replaceState" : "pushState"]({
+        fromLibrary: origin, detailDepth, branch, setOrigin: saved.setOrigin
+      }, "", "#m/" + item.id);
     }
     if (detail) {
       detail.controller.abort();
       if (detail.objectUrl) URL.revokeObjectURL(detail.objectUrl);
     }
-    let rows = origin ? library.rows() : catalog.rows;
+    const branch = history.state?.branch;
+    let rows = branch ? branch.map(id => catalog.byId.get(id)).filter(Boolean) : origin ? library.rows() : catalog.rows;
     if (!rows.includes(row) && row.sets.length) rows = catalog.setById.get(row.sets[0]).rows;
     const at = rows.indexOf(row);
-    const current = { row, rows, at, url, controller: new AbortController() };
+    const current = { row, rows, at, branch, url, controller: new AbortController() };
     detail = current;
     $("imagePosition").textContent = at < 0 ? "" : (at + 1) + "/" + rows.length;
     $("prevImage").disabled = at <= 0;
@@ -1217,18 +1225,28 @@
         link.onclick = event => {
           if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
-          openDetail(other);
+          openDetail(other, null, false, hits.map(hit => hit.row.item.id));
         };
         cards.append(link);
       }
     }
-    group("同套作品", window.MemeSearch.related(catalog, row, 3).map(row => ({ row })));
+    const activeSet = origin?.hash.match(/^#set\/([^?]+)/)?.[1];
+    group("同套作品", window.MemeSearch.related(catalog, row, 3, activeSet).map(row => ({ row })));
     group("相似表情", window.MemeSearch.similar(catalog, row));
     related.hidden = !related.childElementCount;
-    el.imageDialog.querySelector(".detail-tools").scrollTop = 0;
+    const tools = el.imageDialog.querySelector(".detail-tools");
+    tools.scrollTop = 0;
+    $("imagePosition").title = branch ? "当前推荐组" : "当前列表";
+    if (branch && at >= 0) $("imagePosition").textContent = "推荐 " + (at + 1) + "/" + rows.length;
     loadDetailImage(current);
     if (!el.imageDialog.open) el.imageDialog.showModal();
     if (!el.imageDialog.contains(document.activeElement)) focusQuietly(el.imageDialogClose);
+    if (fromRoute && history.state?.detailAnchor) {
+      const anchor = history.state.detailAnchor;
+      const target = [...el.imageDialog.querySelectorAll("a")].find(a => a.hash === anchor.hash);
+      if (target) focusQuietly(target);
+      tools.scrollTop = anchor.top;
+    }
     syncPetPause();
   }
 
@@ -1356,6 +1374,12 @@
     const step = delta => {
       if (detail && detail.at >= 0) openDetail(detail.rows[detail.at + delta]);
     };
+    el.imageDialog.addEventListener("click", event => {
+      const link = event.target.closest("#related a, #imageDialogTags a");
+      if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const detailAnchor = { hash: link.hash, top: el.imageDialog.querySelector(".detail-tools").scrollTop };
+      history.replaceState({ ...history.state, detailAnchor }, "", location.href);
+    }, true);
     $("prevImage").onclick = () => step(-1);
     $("nextImage").onclick = () => step(1);
     el.imageDialog.addEventListener("keydown", event => {

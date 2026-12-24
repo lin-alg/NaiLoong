@@ -428,10 +428,14 @@
         const label = !origin ? "全部专题" : back.startsWith("#favorites") ? "返回我的专题" :
           back.startsWith("#discover") ? "返回专题列表" : "返回表情库";
         const sets = origin?.ids?.length ? origin.ids.map(id => index.setById.get(id)).filter(Boolean) : [...index.setById.values()];
-        const next = sets[(sets.indexOf(set) + 1) % sets.length];
+        const at = sets.indexOf(set);
+        const previous = sets[(at + sets.length - 1) % sets.length];
+        const next = sets[(at + 1) % sets.length];
         html = '<nav class="scope-heading" aria-label="专题导航"><a data-set-back class="btn btn-secondary" href="' + esc(back) + '">← ' + label + '</a>' +
           (state.query || Object.keys(state.filters).length ? '<a class="btn btn-secondary" href="#set/' + esc(set.id) + '">看整套</a>' : '') +
-          (sets.length > 1 ? '<a class="btn btn-secondary" href="#set/' + esc(next.id) + '" aria-label="下一套：' + esc(next.title) + '">下一套 →</a>' : '') +
+          (at >= 0 && sets.length > 1 ? '<div class="set-pager"><a class="btn btn-secondary" href="#set/' + esc(previous.id) + '" aria-label="上一套：' + esc(previous.title) + '">← 上一套</a>' +
+            '<span>' + (at + 1) + ' / ' + sets.length + '</span>' +
+            '<a class="btn btn-secondary" href="#set/' + esc(next.id) + '" aria-label="下一套：' + esc(next.title) + '">下一套 →</a></div>' : '') +
           '</nav><h2>' + esc(set.title) + ' <small>' + set.rows.length + ' 张</small>' + setStar(set, true) + '</h2>' +
           (set.description ? "<p>" + esc(set.description) + "</p>" : "") +
           groups.map(value => choice(state.filters, result.counts, key, value, value)).join("");
@@ -528,7 +532,7 @@
       return set.rows.find(row => row.item.id === set.cover) || set.rows[0];
     }
 
-    function setCard(set, position) {
+    function setCard(set) {
       const cover = set.matchedRows?.[0] || coverOf(set);
       const rest = [...new Set([...(set.matchedRows || []), ...set.rows])].filter(row => row !== cover);
       const sample = [cover];
@@ -537,7 +541,7 @@
       const type = set.kind === "series" ? "系列" : "特辑";
       return '<div class="set-tile"><a class="set-cover" href="#set/' + esc(set.id) + '" aria-label="打开' + esc(type + '：' + set.title + '，共 ' + set.rows.length + ' 张表情') + '">' +
         '<div class="set-prints" data-size="' + sample.length + '">' + sample.map(preview).join("") +
-        '<span>' + (set.approximate ? "近似匹配" : type + ' / ' + String(position + 1).padStart(2, "0")) + '</span></div>' +
+        '<span>' + (set.approximate ? "近似匹配" : type) + '</span></div>' +
         '<div class="set-name"><strong>' + esc(set.title) + '</strong><span>' + set.rows.length.toLocaleString("zh-CN") + ' 张</span></div>' +
         (set.description ? '<p>' + esc(set.description) + '</p>' : '') + '</a>' + setStar(set) +
         (set.matchedRows?.length ? '<a class="set-matches" href="#set/' + esc(set.id) + '?q=' + encodeURIComponent(state.query) +

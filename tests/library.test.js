@@ -241,6 +241,7 @@ assert.deepEqual(search.browseRows(collection, rows => [...rows].reverse()).map(
   ["d", "c", "b", "a", "e"], "both ordinary rows and interleaved covers change order without repeats");
 assert.deepEqual(collection.rows.map(row => row.item.id), ["a", "b", "c", "d", "e"]);
 assert.deepEqual(search.browseRows(index), index.rows);
+assert.equal(search.related(collection, collection.byId.get("b"), 1, "second")[0].item.id, "c");
 assert.deepEqual(search.related(collection, collection.byId.get("c"), 4).map(row => row.item.id), ["b", "e", "a", "d"]);
 
 {
