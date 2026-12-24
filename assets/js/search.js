@@ -201,7 +201,7 @@
     }
     for (const row of rows) row.hay = row.fields.map(values => values.join(" ")).join(" ");
     const lexicon = vocabulary(rows, setById);
-    return { rows, byId, roles, dimensions, terms, setById, minCount, lexicon };
+    return { rows, byId, roles, dimensions, terms, setById, minCount, lexicon, recommendations: recommendationIndex(rows, terms, lexicon) };
   }
 
   function facetValues(index, dimension, counts, selected = [], scoped = false) {
@@ -602,6 +602,113 @@
     return [...found];
   }
 
+  // 同套顺序与相似表达分开计算。分类大类只用于加分，不能单独产生候选。
+  function recommendationIndex(rows, terms, lexicon) {
+    const postings = new Map(), signals = new Map();
+    const segmenter = typeof Intl.Segmenter === "function" && new Intl.Segmenter("zh", { granularity: "word" });
+    const dictionary = new Set(), synonyms = new Map();
+    for (const row of rows) for (const word of row.fields[1].concat(row.fields[3])) dictionary.add(word);
+    for (const value of terms.get("reaction")?.values() || []) {
+      for (const word of value.synonyms || []) synonyms.set(normalize(word), normalize(value.zh));
+    }
+    // 只用登记过的具体词补充分词遗漏，避免拆单字或遍历整个词表。
+    const prefixes = new Map();
+    for (const word of dictionary) {
+      if (word.length < 2) continue;
+      const start = word.slice(0, 2);
+      if (!prefixes.has(start)) prefixes.set(start, []);
+      prefixes.get(start).push(word);
+    }
+    const generic = /^(?:一个|一只|一起|什么|自己|没有|还是|大家|怎么|不是|不要|这个|那个|正在|可以|模式|系列|大学|学院|中国|表情|切换|看着|站在|坐在|变成|头上|手里|拿着|双手|少年|少女|世界|今天|时候|起来|里面|上面|下面|旁边|背后|东西|只有|这样|已经|最后|还有|突然|一下|我们|出来|不同|版本|黑色|白色|黄色|红色|蓝色|绿色|粉色|金色)$/u;
+    for (const row of rows) {
+      const words = new Map();
+      function record(word, weight) {
+        if (word.length < 2 || lexicon.context.has(word) || generic.test(word)) return;
+        words.set(word, Math.max(weight, words.get(word) || 0));
+        const synonym = synonyms.get(word);
+        if (synonym && synonym !== word) words.set(synonym, Math.max(2, words.get(synonym) || 0));
+      }
+      for (const word of [...row.fields[1], ...row.fields[3]]) record(word, 3);
+      if (row.fields[3].length) record(row.fields[3][0], 5);
+      for (const word of row.memberTerms || []) record(word, 2);
+      for (const slug of row.facets.reaction || []) {
+        const value = terms.get("reaction")?.get(slug);
+        if (value) record(normalize(value.zh), 4);
+      }
+      for (const text of row.fields[0].concat(row.fields[2])) {
+        const segments = segmenter ? [...segmenter.segment(text)] : [];
+        for (const part of segments) {
+          if (part.isWordLike && /^\p{Script=Han}{2,}$/u.test(part.segment)) record(part.segment, 2);
+        }
+        for (let j = 0; j < text.length - 1; j++) {
+          for (const word of prefixes.get(text.slice(j, j + 2)) || []) {
+            if (!text.startsWith(word, j) || !contains(text, word, row.fields[3])) continue;
+            if (segments.some(p => p.index <= j && p.segment.length > word.length &&
+                p.index + p.segment.length >= j + word.length)) continue;
+            record(word, 4);
+          }
+        }
+      }
+      signals.set(row, words);
+      for (const word of words.keys()) {
+        if (!postings.has(word)) postings.set(word, []);
+        postings.get(word).push(row);
+      }
+    }
+    return { postings, signals };
+  }
+
+  function sharedTitle(a, b, word) {
+    return a.fields[0].some(text => b.fields[0].some(other =>
+      text.includes(word) && other.includes(word) && text.length >= 3 &&
+      (other.includes(text) || text.includes(other) || (text.endsWith(word) && other.endsWith(word)))));
+  }
+
+  function similar(index, row, limit = 3) {
+    const { postings, signals } = index.recommendations;
+    const matches = new Map();
+    for (const [word, weight] of signals.get(row) || []) {
+      const bucket = postings.get(word);
+      if (bucket.length > 80) continue;
+      for (const other of bucket) {
+        if (!other.item.id || other === row || (other.item.url && other.item.url === row.item.url) ||
+            other.sets.some(id => row.sets.includes(id))) continue;
+        const strength = weight + signals.get(other).get(word);
+        const titleA = row.fields[0][0].includes(word), titleB = other.fields[0][0].includes(word);
+        if (strength <= 4 && word.length < 3 && !sharedTitle(row, other, word)) continue;
+        // 仅靠次要物件跨到另一张标题时，需要对方也有独立标注支持。
+        if (titleA !== titleB) {
+          const named = titleA ? row : other, described = titleA ? other : row;
+          if (described.fields[3].length === 1 && described.fields[3].includes(word) &&
+              !named.fields[3].includes(word) && !named.fields[1].includes(word)) continue;
+        }
+        // 标题里的实体比背景道具优先，双方都只在次要关键词中提到时降权。
+        const central = titleA && titleB;
+        const score = strength * (central ? 2 : 1) / Math.log2(3 + bucket.length);
+        const hit = matches.get(other) || { row: other, score: 0, best: 0 };
+        hit.score += score;
+        if (score > hit.best) {
+          hit.best = score;
+          hit.reason = word;
+        }
+        matches.set(other, hit);
+      }
+    }
+    for (const hit of matches.values()) {
+      if (hit.row.charMeta.id === row.charMeta.id) hit.score *= 1.15;
+      for (const key of index.terms.keys()) {
+        if (row.facets[key]?.some(v => hit.row.facets[key]?.includes(v))) hit.score *= 1.5;
+      }
+    }
+    const sorted = [...matches.values()].sort((a, b) => b.score - a.score);
+    const seen = new Set([row.item.title]);
+    return sorted.filter(hit => {
+      if (seen.has(hit.row.item.title) || hit.score < sorted[0].score * 0.65) return false;
+      seen.add(hit.row.item.title);
+      return true;
+    }).slice(0, limit);
+  }
+
   global.MemeSearch = {
     buildTagIndex,
     resolveRawTags,
@@ -610,6 +717,6 @@
     search,
     tokenize,
     matchedCount,
-    catalog, query, searchSets, page, mediaOf, related, browseRows, facetValues
+    catalog, query, searchSets, page, mediaOf, related, similar, browseRows, facetValues
   };
 })(typeof window !== "undefined" ? window : globalThis);

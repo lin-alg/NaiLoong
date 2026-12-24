@@ -55,6 +55,7 @@ latency.sort((a, b) => a - b);
 console.error({ counts: groups.map(g => g.length), covered, indexMs: indexed - start,
   p95Ms: latency[Math.floor(latency.length * 0.95)] });
 const offset = Number(process.argv[2] || 0);
+assert.ok(Number.isSafeInteger(offset) && offset >= 0);
 const sample = groups.flatMap((group, i) => {
   group.sort((a, b) => a.id.localeCompare(b.id));
   const size = Math.min(group.length, [30, 30, 40][i]);

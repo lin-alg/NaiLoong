@@ -283,6 +283,26 @@ assert.deepEqual(search.related(collection, collection.byId.get("c"), 4).map(row
   assert.equal(search.query(sets.rows, "十二星坐").rows.length, 0);
 }
 
+// 关联区分开呈现同套和跨套结果。宽泛分类和弱关联都不能独自触发推荐。
+{
+  const item = (id, title, info) => ({ id, title, url: id, info });
+  const sample = search.catalog([role("one", "飞行员", tags, { static: [
+    item("a", "起飞", { keywords: ["放风筝"] }),
+    item("b", "同组", { keywords: ["放风筝"] }),
+    item("c", "公园", { keywords: ["放风筝"] }),
+    item("d", "公园", { keywords: ["放风筝"] }),
+    item("e", "野餐", { related: ["放风筝"] }),
+    item("f", "休息", { scene: ["park"] }),
+    item("g", "散步", { scene: ["park"] })
+  ] })], [{ id: "scene", values: [{ id: "park", zh: "公园" }] }],
+  [{ id: "group", title: "初夏", members: [{ id: "a" }, { id: "b" }] }]);
+  const find = id => search.similar(sample, sample.byId.get(id)).map(hit => [hit.row.item.id, hit.reason]);
+  assert.deepEqual(find("a"), [["c", "放风筝"]]);
+  assert.deepEqual(find("e"), []);
+  assert.deepEqual(find("f"), []);
+  assert.deepEqual(search.related(sample, sample.byId.get("a"), 3).map(row => row.item.id), ["b"]);
+}
+
 // Changing the wording of a request must not erase a known subject. Use unrelated
 // fixture names here so this cannot be satisfied by special cases for the live catalog.
 {
