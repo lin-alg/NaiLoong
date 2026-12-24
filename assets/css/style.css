@@ -2758,3 +2758,28 @@ code {
     padding-left: 4px;
   }
 }
+
+/* 站内阅读页沿用主站标志和导航，正文保持独立的阅读配色。 */
+body:is(.docs-page,.contribute-page) .site-header {
+  background: var(--bg);
+  border-bottom: 2px solid var(--text);
+  backdrop-filter: none;
+}
+:root[data-theme="naiwa"] :is(.docs-page,.contribute-page) .site-header { background: #ffe45c; }
+:is(.docs-page,.contribute-page) .brand-face { width: 34px; flex: none; transform: rotate(-10deg); }
+body:is(.docs-page,.contribute-page) .site-header .brand-name {
+  font: 1000 22px/1 "Arial Black","Microsoft YaHei",sans-serif;
+  letter-spacing: -.06em; transform: skew(-8deg); -webkit-text-stroke: .6px;
+}
+body:is(.docs-page,.contribute-page) .brand { gap: 5px; }
+body:is(.docs-page,.contribute-page) .btn { border-radius: 2px; font-weight: 700; min-height: 44px; }
+body:is(.docs-page,.contribute-page) .btn-primary { box-shadow: 3px 3px var(--text); }
+body:is(.docs-page,.contribute-page) .site-header .btn-primary { background: var(--text); color: var(--bg); border-color: var(--text); box-shadow: none; }
+body:is(.docs-page,.contribute-page) .header-actions .icon-btn { width: 44px; }
+@media (max-width: 545px) {
+  body:is(.docs-page,.contribute-page) .site-header .brand-name { font-size: 18px; }
+  :is(.docs-page,.contribute-page) .brand-face { width: 27px; }
+  body:is(.docs-page,.contribute-page) .header-inner { gap: 4px; min-height: 58px; }
+  body:is(.docs-page,.contribute-page) .header-actions { gap: 0; }
+  body:is(.docs-page,.contribute-page) .header-actions .btn-ghost { min-width: 44px; }
+}

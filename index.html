@@ -280,8 +280,7 @@
         <p>换个关键词，或者点掉几个标签试试。</p>
         <button class="btn btn-primary" id="emptyReset" type="button">重置筛选</button>
         <div class="empty-links" id="emptyContribute">
-          <a class="btn btn-secondary" href="docs.html#/github-beginner-guide/给已有表情补一个叫法">补充关键词</a>
-          <a class="btn btn-secondary" href="#contribute">分享一张表情</a>
+          <a class="btn btn-secondary" href="#contribute">去投稿</a>
         </div>
       </div>
 
@@ -391,6 +390,7 @@
             <a class="image-dialog-source-link" id="imageDialogSourceLink" href="#" target="_blank" rel="noopener noreferrer">查看来源 ↗</a>
           </p>
         </div>
+        <span id="imagePosition" role="status" aria-live="polite" aria-atomic="true"></span>
         <button class="btn btn-ghost icon-btn image-dialog-close" id="imageDialogClose" type="button" autofocus aria-label="关闭原图">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 1 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/></svg>
         </button>
@@ -407,11 +407,10 @@
           <div class="detail-row detail-browse">
             <div class="detail-step">
               <button class="btn" id="prevImage" aria-label="上一张">‹</button>
-              <span id="imagePosition" role="status" aria-live="polite" aria-atomic="true"></span>
               <button class="btn" id="nextImage" aria-label="下一张">›</button>
             </div>
             <button class="btn" id="detailFavorite" aria-label="收藏">☆ 收藏</button>
-            <a id="openOriginal" class="btn" target="_blank" rel="noopener noreferrer">在新标签页打开</a>
+            <a id="openOriginal" class="btn" target="_blank" rel="noopener noreferrer" title="在新标签页打开原图">查看原图 ↗</a>
           </div>
           <div class="detail-row detail-send">
             <button class="btn btn-primary" id="shareImage" aria-describedby="detailStatus">分享原图</button>
@@ -428,10 +427,16 @@
           </details>
         </div>
         <div id="detailUndo" hidden role="status">已移出收藏 <button class="btn" type="button">撤销</button></div>
-        <details id="detailLinks"><summary>复制链接</summary>
-          <button class="btn" id="copyLink">复制详情页链接</button>
-          <button class="btn" id="copyOriginal">复制原图链接</button>
-        </details>
+        <div class="pick-bar">
+          <div id="pickSwitcher" role="group" aria-label="相关推荐"></div>
+          <details id="detailLinks">
+            <summary>复制链接</summary>
+            <div class="link-options">
+              <button class="btn" id="copyLink">复制详情页链接</button>
+              <button class="btn" id="copyOriginal">复制原图链接</button>
+            </div>
+          </details>
+        </div>
         <div id="related"></div>
       </div>
     </div>
@@ -442,7 +447,7 @@
       <div class="upload-dialog-head">
         <div>
           <h2 class="upload-dialog-title" id="uploadDialogTitle">上传图片</h2>
-          <p class="upload-dialog-subtitle">最多 10 张，每张不超过 5 MB。上传到独立服务的图片不会自动加入表情库。<a class="link" data-repo-link data-repo-suffix="/issues/1" href="#">去 GitHub 投稿 ↗</a></p>
+          <p class="upload-dialog-subtitle">每次最多 10 张，每张不超过 5 MB。<br>上传后不会加入表情库。<a class="link" data-repo-link data-repo-suffix="/issues/1" href="#">去 GitHub 投稿 ↗</a></p>
         </div>
         <button class="btn btn-ghost icon-btn upload-dialog-close" id="uploadDialogClose" type="button" aria-label="关闭上传窗口" title="关闭上传窗口">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 1 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/></svg>

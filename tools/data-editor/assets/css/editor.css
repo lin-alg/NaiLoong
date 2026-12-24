@@ -195,3 +195,19 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* 长分支名不挤占扫描和审核操作。 */
+.branch-readout > div { min-width: 0; overflow-wrap: anywhere; }
+.editor-page :is(.btn,.scan-panel,.git-flow,.branch-mark,.git-flow li > span) { border-radius: 2px; }
+.editor-header { border-bottom: 2px solid var(--text); }
+.editor-page .btn { min-height: 44px; }
+@media (max-width: 640px) {
+  .editor-page .editor-header-inner { display: flex; gap: 6px; min-height: 56px; }
+  .editor-header-actions { gap: 6px; }
+  .editor-main { padding-top: 18px; }
+  .git-flow { padding: 12px; }
+  .git-flow li { padding-bottom: 10px; }
+  .editor-page :is(input:not([type="checkbox"]),select) { min-height: 44px; font-size: 16px; }
+  .scan-controls > .btn { width: 100%; }
+  .editor-page .editor-header .btn { padding-inline: 6px; }
+}

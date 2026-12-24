@@ -67,3 +67,11 @@ assert.equal(stale.location.href, home + "?step=8&operation=4#lesson");
 stale.element("restartLesson").click();
 assert.equal(saved.size, 0);
 assert.deepEqual(openLesson(home).position(), ["STEP 1 OF 8", "操作 1 / 2"]);
+
+const narrow = openLesson(home);
+narrow.element("stepSelect").change({ target: { value: "2" } });
+assert.equal(narrow.position()[0], "STEP 3 OF 8");
+assert.equal(narrow.element("stepSelect").value, "2");
+assert.match(narrow.element("commandText").innerHTML, /<span>git fetch upstream preview<\/span>/);
+narrow.go(0);
+assert.equal(narrow.element("stepSelect").value, "0");

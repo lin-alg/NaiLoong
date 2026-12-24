@@ -542,5 +542,26 @@ assert.deepEqual(search.related(collection, collection.byId.get("c"), 4).map(row
   assert.doesNotMatch(get("discoverBody").innerHTML, /没有找到/);
   assert.match(document.title, /兔.*专题/);
   delete index.setsUnavailable;
+
+  const topicIndex = search.catalog([role("cat", "猫", tags, {
+    static: ["a", "b"].map(id => ({ id, title: "猫" + id, url: id }))
+  })], [], [
+    { id: "spring", title: "春日画册", kind: "series", members: [{ id: "a" }] },
+    { id: "autumn", title: "秋日画册", kind: "collection", members: [{ id: "b" }] }
+  ]);
+  const topics = window.NaiLibrary.create({ index: topicIndex, renderCards() {}, esc: String,
+    preferredSize: 16, favorites: { hasSet: () => false } });
+  get("matchedSets").childElementCount = 1;
+  topics.restore("#library?q=画册");
+  assert.equal(get("openFilters").hidden, true);
+  assert.match(get("matchedSets").innerHTML, /春日画册/);
+  assert.match(get("matchedSets").innerHTML, /秋日画册/);
+  assert.equal(get("matchedSets").innerHTML.match(/class="set-cover"/g).length, 2);
+  topics.restore("#library?q=猫");
+  assert.equal(get("openFilters").hidden, false);
+  assert.match(get("matchedSets").innerHTML, /全部 2 套/);
+  topics.restore("#discover");
+  assert.match(get("discoverBody").innerHTML, /id="discoverSeries">系列<\/h2>/);
+  assert.match(get("discoverBody").innerHTML, /id="discoverCollections">精选特辑<\/h2>/);
 }
 console.log("library and routes passed");

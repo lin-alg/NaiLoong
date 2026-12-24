@@ -369,7 +369,7 @@
       $("conditions").innerHTML = buttons.join("") + (buttons.length > 1 ?
         '<button class="btn btn-ghost" id="clearFilters">全部清除</button>' : "");
       $("openFilters").textContent = "筛选" + (buttons.length ? " (" + buttons.length + ")" : "");
-      $("allResults").hidden = state.view === "library" || !state.query.trim() || (!result.rows.length && !currentSet());
+      $("allResults").hidden = state.view === "library" || !state.query.trim() || !result.rows.length;
     }
 
     function setStar(set, full = false) {
@@ -386,10 +386,12 @@
       const images = favorites.rows().length;
       const sets = favorites.sets().length;
       const hasRecords = images || sets || favorites.missing() || favorites.missingSets().length;
-      return '<div class="favorite-heading"><div><h2>我的收藏</h2><p>只保存在此浏览器。备份包含表情和专题。</p></div>' +
-        '<div class="favorite-actions">' +
+      const backup = '<div class="favorite-actions">' +
         (hasRecords ? '<button class="btn btn-secondary" id="exportFavorites">导出备份</button>' : '') +
-        '<button class="btn btn-secondary" id="importFavorites">导入备份</button></div></div>' +
+        '<button class="btn btn-secondary" id="importFavorites">导入备份</button></div>';
+      return '<div class="favorite-heading"><h2>我的收藏</h2>' +
+        backup +
+        '</div><p class="saved-local">仅保存在当前浏览器</p>' +
         '<nav class="saved-tabs" aria-label="收藏类型">' +
         '<a href="#favorites?tab=images"' + (!savedTab() ? ' aria-current="page"' : '') + '>表情 ' + images + '</a>' +
         '<a href="#favorites?tab=sets"' + (savedTab() ? ' aria-current="page"' : '') + '>专题 ' + sets + '</a></nav>' +
@@ -413,7 +415,7 @@
       const empty = term ? "没有匹配的已收藏专题" : missing.length ? "专题暂时无法显示" : "还没有收藏专题";
       target.innerHTML = (missing.length ? '<div class="favorite-missing"><p>暂时找不到以下专题，已保留收藏。<button type="button" id="retrySaved">重新加载</button></p>' +
         missing.map(set => '<div>' + esc(set.title || set.id) + ' ' + setStar(set, true) + '</div>').join("") + '</div>' : "") +
-        (matches.length ? '<p role="status">' + matches.length + ' 套专题</p><div class="set-list">' + matches.map(setCard).join("") + '</div>' :
+        (matches.length ? (term ? '<p role="status">' + matches.length + ' 套专题</p>' : "") + '<div class="set-list">' + matches.map(setCard).join("") + '</div>' :
           '<div class="empty-state"><h3>' + empty + '</h3><p>点专题封面上的星星，保存整套作品。</p><a class="btn btn-primary" href="#discover' +
             (term ? '?q=' + encodeURIComponent(term) : '') + '">' + (term ? "去全部专题搜" : "去逛专题") + '</a></div>');
       if ($("retrySaved")) $("retrySaved").onclick = () => location.reload();
@@ -435,13 +437,13 @@
         const at = sets.indexOf(set);
         const previous = sets[(at + sets.length - 1) % sets.length];
         const next = sets[(at + 1) % sets.length];
-        html = '<nav class="scope-heading" aria-label="专题导航"><a data-set-back class="btn btn-secondary" href="' + esc(back) + '">← ' + label + '</a>' +
-          (state.query || Object.keys(state.filters).length ? '<a class="btn btn-secondary" href="#set/' + esc(set.id) + '">看整套</a>' : '') +
-          (at >= 0 && sets.length > 1 ? '<div class="set-pager"><a class="btn btn-secondary" href="#set/' + esc(previous.id) + '" aria-label="上一套：' + esc(previous.title) + '">← 上一套</a>' +
-            '<span>' + (at + 1) + ' / ' + sets.length + '</span>' +
-            '<a class="btn btn-secondary" href="#set/' + esc(next.id) + '" aria-label="下一套：' + esc(next.title) + '">下一套 →</a></div>' : '') +
-          '</nav><h2>' + esc(set.title) + ' <small>' + set.rows.length + ' 张</small>' + setStar(set, true) + '</h2>' +
-          (set.description ? "<p>" + esc(set.description) + "</p>" : "") +
+        html = '<nav class="scope-heading" aria-label="专题导航"><a data-set-back href="' + esc(back) + '">← ' + label + '</a>' +
+          (at >= 0 && sets.length > 1 ? '<div class="set-pager"><a href="#set/' + esc(previous.id) + '" aria-label="上一套：' + esc(previous.title) + '">‹ <span>上一套</span></a>' +
+            '<b>' + (at + 1) + ' / ' + sets.length + '</b>' +
+            '<a href="#set/' + esc(next.id) + '" aria-label="下一套：' + esc(next.title) + '"><span>下一套</span> ›</a></div>' : '') +
+          '</nav><div class="set-heading"><h2><span>' + esc(set.title) + '</span></h2>' + setStar(set, true) + '</div>' +
+          (set.description || state.query || Object.keys(state.filters).length ? "<p>" + esc(set.description || "") +
+            (state.query || Object.keys(state.filters).length ? '<a class="whole-set" href="#set/' + esc(set.id) + '">看整套 · ' + set.rows.length + ' 张</a>' : '') + "</p>" : "") +
           groups.map(value => choice(state.filters, result.counts, key, value, value)).join("");
       } else if (state.view === "favorites") {
         html = favoriteHeading();
@@ -452,12 +454,18 @@
       const links = $("matchedSets");
       const matches = state.view === "library" && state.query.trim() ? search.searchSets(index, state.query) : [];
       const first = matches[0];
-      links.innerHTML = first ? '<a href="#set/' + esc(first.id) + '">' +
+      const onlySets = !!first && !result.rows.length && !Object.keys(state.filters).length;
+      links.classList.toggle("topic-only", onlySets);
+      if (onlySets) {
+        $("resultCount").textContent = "找到 " + matches.length + " 套专题";
+        links.innerHTML = '<div class="set-list">' + matches.map(setCard).join("") + '</div>';
+        loadCovers(links);
+      } else links.innerHTML = first ? '<a href="#set/' + esc(first.id) + '">' +
         preview(first.matchedRows[0] || coverOf(first)) + '<span>' + esc(first.title) + '</span><small>' +
         (first.approximate ? "近似匹配 · " : "") + '整套 ' +
         first.rows.length + ' 张' + (first.matchedRows.length ? ' · ' + first.matchedRows.length + ' 张匹配' : '') + ' →</small></a>' +
-        (matches.length > 1 ? '<a href="#discover?q=' + encodeURIComponent(state.query) + '">查看全部 ' + matches.length + ' 套</a>' : '') : "";
-      if (first && !result.rows.length && !Object.keys(state.filters).length) $("resultCount").textContent = "找到 " + matches.length + " 套专题";
+        (matches.length > 1 ? '<a href="#discover?q=' + encodeURIComponent(state.query) + '">全部 ' + matches.length + ' 套</a>' : '') : "";
+      if (first && !onlySets) loadCovers(links);
       input.placeholder = set ? "搜这一套" : state.view === "favorites" ? "在收藏里找" : "搜表情、角色或动作";
       input.ariaLabel = set ? "搜索当前专题" : state.view === "favorites" ? "搜索收藏" : "搜索表情";
       $("quick").innerHTML = result.rows.length < 2 ? "" : index.dimensions.flatMap(dim => search.facetValues(index, dim, result.counts, state.filters[dim.id], state.view !== "library")
@@ -567,7 +575,7 @@
       const sample = [cover];
       if (rest.length) sample.push(rest[0]);
       if (rest.length > 1) sample.push(rest[set.matchedRows?.length >= 3 ? 1 : Math.floor(rest.length / 2)]);
-      const type = set.kind === "series" ? "系列" : "特辑";
+      const type = set.kind === "series" ? "系列" : "精选特辑";
       return '<div class="set-tile"><a class="set-cover" href="#set/' + esc(set.id) + '" aria-label="打开' + esc(type + '：' + set.title + '，共 ' + set.rows.length + ' 张表情') + '">' +
         '<div class="set-prints" data-size="' + sample.length + '">' + sample.map(preview).join("") +
         '<span>' + (set.approximate ? "近似匹配" : type) + '</span></div>' +
@@ -678,7 +686,7 @@
       $("discoverBody").innerHTML = '<nav class="discover-jumps" aria-label="专题分区">' +
         (finding ? tab("", "全部", sets.length) + tab("series", "系列", series.length) + tab("collection", "精选特辑", collections.length)
           : jump("discoverSeries", "系列", series.length) + jump("discoverCollections", "精选特辑", collections.length)) +
-        jump("discoverRoles", "角色图鉴", cards.length) + '</nav>' +
+        (finding && !index.setsUnavailable ? "" : jump("discoverRoles", "角色图鉴", cards.length)) + '</nav>' +
         (index.setsUnavailable ? '<p tabindex="-1" id="discoverMatches">专题数据暂不可用。<button class="btn" id="retrySets">重新加载专题</button></p>' :
           state.missingSet ? '<p id="discoverMatches" tabindex="-1">这套专题已失效。<a href="#discover">查看全部专题</a></p>' :
           finding ? setSection("「" + esc(state.query.trim()) + "」找到 " + shown.length + " 套专题", "discoverMatches", shown) ||
@@ -729,6 +737,9 @@
       $("searchBar").hidden = emptyCollection;
       $("resultToolbar").hidden = emptyCollection;
       if (!append) result = calculate(state.filters);
+      const nothingToFilter = !result.rows.length && !Object.keys(state.filters).length;
+      $("openFilters").hidden = nothingToFilter;
+      $("subTabs").hidden = nothingToFilter;
       const page = search.page(result.rows, state.page, state.pageSize);
       state.page = page.number;
       const batches = Math.min(state.batches || 1, page.pages - page.number + 1, Math.floor(128 / state.pageSize));
@@ -855,9 +866,6 @@
       }
     }
 
-    $("matchedSets").addEventListener("error", event => {
-      if (event.target.tagName === "IMG") event.target.remove();
-    }, true);
     function showDrawer() {
       draft = { ...state.filters };
       drawDraft();
@@ -866,6 +874,7 @@
     }
     $("openFilters").onclick = () => {
       finishInput();
+      if ($("openFilters").hidden) return;
       history.pushState({ ...pageState(), drawer: true }, "", location.href);
       showDrawer();
     };

@@ -661,7 +661,7 @@
   // 列表自身保留锚点。单独分享专题时，地址里不携带浏览记录。
   function navigateSet(event) {
     if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    const link = event.target.closest(".set-cover, .set-matches, .role-cover, #matchedSets a, #scope .scope-heading a, .library-bottom a, .header-nav a, #mobileNav a");
+    const link = event.target.closest(".set-cover, .set-matches, .role-cover, #matchedSets a, #scope .scope-heading a, #scope .whole-set, .library-bottom a, .header-nav a, #mobileNav a");
     if (!link) return;
     const from = history.state?.setOrigin;
     const backToList = (link.hash === "#discover" || link.hash === "#favorites") &&
@@ -1096,6 +1096,7 @@
       $("prevImage").disabled = detail.at <= 0;
       $("nextImage").disabled = detail.at < 0 || detail.at >= detail.rows.length - 1;
     }
+    $("detailFavorite").setAttribute("aria-label", on ? "取消收藏" : "收藏");
     $("detailFavorite").textContent = on ? "★ 已收藏" : "☆ 收藏";
     $("detailFavorite").setAttribute("aria-pressed", String(on));
   }
@@ -1152,6 +1153,7 @@
     $("prevImage").disabled = at <= 0;
     $("nextImage").disabled = at < 0 || at >= rows.length - 1;
     el.imageDialogTitle.textContent = item.title;
+    el.imageDialogTitle.title = item.title;
     document.title = item.title + " · 奶-hub 表情详情";
     el.imageDialogOwner.textContent = data.sourceOwner;
     el.imageDialogOwner.href = data.sourceOwnerUrl || "#";
@@ -1183,26 +1185,40 @@
         for (const tag of extra) tag.hidden = !show;
         toggle.textContent = show ? "收起" : "+" + extra.length + " 标签";
         toggle.setAttribute("aria-expanded", String(show));
-        tags.scrollTop = 0;
+        tags.scrollTop = show ? tags.scrollHeight : 0;
       }
       toggle.onclick = () => expand(extra[0].hidden);
-      tags.insertBefore(toggle, extra[0]);
-      expand(false);
+      tags.append(toggle);
+      expand(!!(fromRoute && history.state?.detailAnchor?.expanded));
     }
     $("detailLinks").open = false;
     const related = $("related");
     related.innerHTML = row.sets.map(id => {
       const set = catalog.setById.get(id);
-      return '<a class="link" href="#set/' + esc(id) + '">' + esc(set.title) + ' · 查看整套 ' + set.rows.length + ' 张 →</a>';
+      return '<a class="link" href="#set/' + esc(id) + '">' + esc(set.title) + ' · 全 ' + set.rows.length + ' 张 →</a>';
     }).join("");
+    const switcher = $("pickSwitcher");
+    switcher.replaceChildren();
     function group(title, hits) {
       if (!hits.length) return;
-      const heading = document.createElement("h3");
-      heading.textContent = title;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = title;
       const cards = document.createElement("div");
       cards.className = "detail-picks";
-      related.append(heading, cards);
-      for (const { row: other, reason } of hits) {
+      cards.id = "pickGroup" + switcher.childElementCount;
+      button.setAttribute("aria-controls", cards.id);
+      cards.hidden = !!switcher.childElementCount;
+      button.setAttribute("aria-pressed", String(!cards.hidden));
+      button.onclick = () => {
+        for (const tab of switcher.children) {
+          tab.setAttribute("aria-pressed", String(tab === button));
+          $(tab.getAttribute("aria-controls")).hidden = tab !== button;
+        }
+      };
+      switcher.append(button);
+      related.append(cards);
+      for (const { row: other } of hits) {
         const link = document.createElement("a");
         link.className = "link";
         link.href = "#m/" + other.item.id;
@@ -1217,12 +1233,8 @@
         }
         const label = document.createElement("span");
         label.textContent = other.item.title;
+        link.title = other.item.title;
         link.append(label);
-        if (reason) {
-          const why = document.createElement("small");
-          why.textContent = "同样有「" + reason + "」";
-          link.append(why);
-        }
         link.onclick = event => {
           if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
@@ -1234,6 +1246,8 @@
     const activeSet = origin?.hash.match(/^#set\/([^?]+)/)?.[1];
     group("同套作品", window.MemeSearch.related(catalog, row, 3, activeSet).map(row => ({ row })));
     group("相似表情", window.MemeSearch.similar(catalog, row));
+    switcher.hidden = !switcher.childElementCount;
+    if (switcher.childElementCount === 1) switcher.firstChild.disabled = true;
     related.hidden = !related.childElementCount;
     const tools = el.imageDialog.querySelector(".detail-tools");
     tools.scrollTop = 0;
@@ -1245,8 +1259,13 @@
     if (fromRoute && history.state?.detailAnchor) {
       const anchor = history.state.detailAnchor;
       const target = [...el.imageDialog.querySelectorAll("a")].find(a => a.hash === anchor.hash);
-      if (target) focusQuietly(target);
+      if (target) {
+        const group = target.closest(".detail-picks");
+        if (group?.hidden) switcher.querySelector('[aria-controls="' + group.id + '"]').click();
+        focusQuietly(target);
+      }
       tools.scrollTop = anchor.top;
+      el.imageDialogTags.scrollTop = anchor.tagsTop || 0;
     }
     syncPetPause();
   }
@@ -1378,7 +1397,8 @@
     el.imageDialog.addEventListener("click", event => {
       const link = event.target.closest("#related a, #imageDialogTags a");
       if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      const detailAnchor = { hash: link.hash, top: el.imageDialog.querySelector(".detail-tools").scrollTop };
+      const detailAnchor = { hash: link.hash, top: el.imageDialog.querySelector(".detail-tools").scrollTop,
+        expanded: !!el.imageDialogTags.querySelector('[aria-expanded="true"]'), tagsTop: el.imageDialogTags.scrollTop };
       history.replaceState({ ...history.state, detailAnchor }, "", location.href);
     }, true);
     $("prevImage").onclick = () => step(-1);
@@ -1388,12 +1408,24 @@
       if (event.key === "ArrowLeft") step(-1);
       if (event.key === "ArrowRight") step(1);
     });
-    el.imageDialog.oncancel = event => { event.preventDefault(); closeDetail(); };
+    el.imageDialog.oncancel = event => {
+      event.preventDefault();
+      if ($("detailLinks").open) {
+        $("detailLinks").open = false;
+        focusQuietly($("detailLinks").querySelector("summary"));
+      } else closeDetail();
+    };
+    el.imageDialog.addEventListener("click", event => {
+      if (!event.target.closest("#detailLinks")) $("detailLinks").open = false;
+    });
     $("detailFavorite").onclick = () => toggleFavorite(detail.row);
     $("detailPreview").onerror = () => { $("detailPreview").hidden = true; };
     $("retryOriginal").onclick = () => {
       openDetail(detail.row);
       focusQuietly(el.imageDialogClose);
+    };
+    $("detailLinks").ontoggle = () => {
+      if ($("detailLinks").open) $("detailLinks").querySelector(".link-options").scrollIntoView({ block: "nearest", behavior: "instant" });
     };
     $("shareCheck").ontoggle = () => {
       if ($("shareCheck").open) $("shareCheck").scrollIntoView({ block: "nearest", behavior: "instant" });

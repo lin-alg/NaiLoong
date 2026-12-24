@@ -161,7 +161,8 @@
     $("lessonTitle").textContent = step.title;
     $("stepTime").textContent = step.time;
     $("stepDescription").textContent = step.description;
-    $("commandText").textContent = step.commands;
+    $("commandText").innerHTML = step.commands.split("\n").map(line =>
+      '<span>' + esc(line) + '</span>').join("\n");
     $("commandHint").textContent = step.hint;
     $("stepCheck").textContent = "完成后确认：" + step.check;
     $("terminalBlock").hidden = !step.commands;
@@ -172,6 +173,9 @@
     $("lessonProgress").style.width = ((current + 1) / steps.length * 100) + "%";
     document.querySelector(".lesson-progress").setAttribute("aria-valuenow", String(current + 1));
     document.querySelector(".lesson-progress").setAttribute("aria-valuemax", String(steps.length));
+    $("stepSelect").innerHTML = steps.map((value, index) =>
+      '<option value="' + index + '">' + (index + 1) + ' · ' + esc(value.title) + '</option>').join("");
+    $("stepSelect").value = String(current);
     $("stepNav").innerHTML = steps.map((value, index) => '<li><button type="button" data-step="' + index + '"' + (index === current ? ' aria-current="step"' : "") + '><span class="step-nav-number">' + (index + 1) + '</span><span class="step-nav-name">' + value.title + '</span></button></li>').join("");
     renderDemo();
   }
@@ -282,6 +286,7 @@
     $("copyCommand").addEventListener("click", copy);
     $("demoPrevious").addEventListener("click", () => changeOperation(Math.max(0, operation - 1)));
     $("demoNext").addEventListener("click", () => changeOperation((operation + 1) % steps[current].operations.length));
+    $("stepSelect").addEventListener("change", event => changeStep(Number(event.target.value)));
     $("stepNav").addEventListener("click", (event) => {
       const button = event.target.closest("[data-step]");
       if (button) changeStep(Number(button.dataset.step));

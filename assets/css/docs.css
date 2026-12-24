@@ -396,3 +396,19 @@ body.docs-page .prose th {
     font-size: 20px;
   }
 }
+
+body.docs-page .prose :is(h1,h2,h3) { font-family: "Arial Black","Microsoft YaHei",sans-serif; font-weight: 850; }
+.docs-page .sidebar-nav .side-item { min-height: 44px; border-radius: 2px; }
+.docs-page .sidebar-nav .side-item.is-active { background: var(--text); color: var(--bg); border-color: var(--text); }
+.docs-page .prose .docs-index a { border: none; border-bottom: 1px solid var(--text); background: transparent; padding-inline: 2px; min-height: 56px; }
+.docs-page .docs-index { gap: 0; }
+.docs-page .prose .docs-index a:is(:hover,:focus-visible) { color: var(--accent); }
+.docs-page .docs-toolbar .docs-source { padding: 0; border: 0; color: var(--accent); background: none; }
+.docs-page .prose :is(pre,blockquote) { border-radius: 2px; }
+.docs-page .prose :is(h2,h3,h4) { scroll-margin-top: 84px; }
+@media (max-width: 543px) {
+  .docs-layout { gap: 10px; padding-top: 14px; }
+  .docs-page .sidebar-nav { gap: 4px; }
+  .docs-page .sidebar-nav .side-item { padding-inline: 2px; white-space: normal; }
+  .docs-page .docs-toolbar { margin-bottom: 4px; }
+}
