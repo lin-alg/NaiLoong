@@ -283,6 +283,46 @@ assert.deepEqual(search.related(collection, collection.byId.get("c"), 4).map(row
   assert.equal(search.query(sets.rows, "十二星坐").rows.length, 0);
 }
 
+// Changing the wording of a request must not erase a known subject. Use unrelated
+// fixture names here so this cannot be satisfied by special cases for the live catalog.
+{
+  const sample = search.catalog([role("pilot", "飞行员", tags, {
+    static: [
+      { id: "station", title: "候车厅小憩", info: { keywords: ["等火车"], related: ["打盹"] } },
+      { id: "book", title: "看书", info: { keywords: ["翻书"] } },
+      { id: "coat", title: "换衣服", info: { keywords: ["衣服"] } }
+    ],
+    animated: [
+      { id: "both", title: "读到最后一页", info: { keywords: ["等火车", "翻书"] } }
+    ]
+  })], [], [
+    { id: "train", title: "站台与车厢", members: [{ id: "station" }, { id: "both" }] },
+    { id: "pages", title: "纸上的故事", members: [{ id: "book" }] }
+  ]);
+  const ids = rows => rows.map(row => row.item.id);
+  const pictures = q => ids(search.query(sample.rows, q).rows);
+  const topics = q => search.searchSets(sample, q).map(set => set.id);
+  for (const term of ["等火车", "翻书", "打盹", "站台与车厢", "车厢", "纸上的故事", "看书"]) {
+    for (const q of [term + "的场景", "请帮我找一张" + term, "有没有" + term + "的表情包？"]) {
+      assert.deepEqual(pictures(q), pictures(term), q);
+      assert.deepEqual(topics(q), topics(term), q);
+    }
+  }
+  for (const q of ["等火车翻书", "飞行员在等火车的时候翻书", "翻书 等火车"]) {
+    const result = pictures(q);
+    assert.equal(result[0], "both");
+    assert.deepEqual(new Set(result), new Set(["both", "book", "station"]));
+    assert.deepEqual(new Set(topics(q)), new Set(["train", "pages"]));
+  }
+  assert.deepEqual(ids(search.query(sample.rows, "等火车的场景", { media: ["animated"] }).rows), ["both"]);
+  assert.deepEqual(ids(search.query(sample.rows.slice(0, 1), "等火车的场景").rows), ["station"]);
+  assert.equal(search.query(sample.rows, "关于打盹的表情包").directCount, 0);
+  assert.deepEqual(pictures("不想等火车"), []);
+  assert.deepEqual(pictures("洗衣服"), []);
+  assert.deepEqual(pictures("飞行员在洗衣服"), []);
+  assert.deepEqual(pictures("毫无关联的搜索内容"), []);
+}
+
 // Exercise the actual input listeners and delayed search, without a network or a real timer.
 {
   const vm = require("node:vm");
