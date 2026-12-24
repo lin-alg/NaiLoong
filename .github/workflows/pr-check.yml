@@ -61,6 +61,7 @@ jobs:
           node tests/search.test.js
           node tests/library.test.js
           node tests/favorites.test.js
+          node tests/contribute.test.js
           node tests/voice.test.js
 
       - name: Test GitHub image URL conversion

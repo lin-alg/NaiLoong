@@ -36,6 +36,7 @@
 
   let node = null;
   let cover = null;
+  let headerTrack = null;
   let runNext = true;
   let sprite = null;
   let bubble = null;
@@ -373,8 +374,10 @@
     }
 
     if (isMoving() && !drag) {
-      x += velocity.x * dt;
       const limit = rightLimit();
+      // 短导航栏给每次单程留出约一秒，避免在两个按钮间急促闪动。
+      const speed = headerTrack && cover === headerTrack ? Math.min(Math.abs(velocity.x), limit - 4) : Math.abs(velocity.x);
+      x += Math.sign(velocity.x) * speed * dt;
       if (x <= 4) {
         x = 4;
         facing = 1;
@@ -462,14 +465,14 @@
     if (drag) return;
     falling = false;
     const rect = node.getBoundingClientRect();
-    // 图库为静止的桌宠预留了位置。开始拖动时以实际显示位置接手。
-    x = rect.left;
+    // 从当前轨道内的实际位置开始拖动。
+    x = rect.left - (cover?.getBoundingClientRect().left || 0);
     y = floorBottom() - rect.bottom;
     node.classList.remove("is-airborne");
     applyTransform();
     drag = {
       id: event.pointerId,
-      dx: event.clientX - rect.left,
+      dx: event.clientX - x,
       dy: event.clientY - rect.top,
       moved: 0,
       lastX: event.clientX,
@@ -664,6 +667,7 @@
     }
     if (!node) return;
     node.hidden = false;
+    x = clampX(x);
     applyTransform();
     if (!frameId) {
       lastTick = performance.now();
@@ -679,7 +683,20 @@
 
   function syncPlacement() {
     if (!node) return;
-    cover = document.documentElement.dataset.view === "portal" ? document.querySelector(".cover-wrap") : null;
+    const view = document.documentElement.dataset.view;
+    cover = view === "portal" ? document.querySelector(".cover-wrap") : null;
+    if (view === "library" && window.matchMedia("(max-width: 900px)").matches) {
+      const actions = document.querySelector(".header-inner .header-actions");
+      if (actions && !headerTrack) {
+        headerTrack = document.createElement("div");
+        headerTrack.className = "pet-track";
+        actions.before(headerTrack);
+      }
+      cover = headerTrack;
+    } else if (headerTrack) {
+      headerTrack.remove();
+      headerTrack = null;
+    }
     const parent = cover || document.body;
     if (node.parentElement === parent) return;
     // 切换视图或跨过断点时结束旧坐标系里的拖动和抛掷。
@@ -849,6 +866,8 @@
     drag = null;
     sleepTimer = 0;
     if (node) node.remove();
+    headerTrack?.remove();
+    headerTrack = null;
     cover = node = sprite = bubble = null;
     closeMenu();
     running = false;

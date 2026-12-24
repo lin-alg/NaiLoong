@@ -1,0 +1,50 @@
+#discoverForm { margin-bottom: 18px; }
+#discoverMatches { overflow-wrap: anywhere; scroll-margin-top: 8px; }
+.discover-section h2#discoverMatches { font-size: clamp(20px, 5vw, 28px); line-height: 1.35; }
+#discoverMatches:focus { outline: none; color: var(--accent); }
+p#discoverMatches { margin-block: 24px 48px; }
+#discoverForm button { flex-shrink: 0; }
+.discover-jumps button[aria-pressed=true] {
+  color: var(--text);
+  box-shadow: inset 0 -4px var(--accent);
+}
+.set-tile { position: relative; min-width: 0; overflow-wrap: anywhere; }
+.set-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  gap: 5px;
+  font: 700 24px/1 var(--display);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--control-border);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.set-star[aria-pressed=true] { color: var(--accent); }
+.set-star:is(:hover,:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.set-tile .set-star { position: absolute; top: 7px; right: 7px; }
+#scope .set-star { border-radius: 4px; padding: 0 10px; vertical-align: middle; margin-left: 8px; }
+.set-star span { font: 700 15px/1.4 var(--body, sans-serif); }
+.saved-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--control-border); }
+.saved-tabs a { padding: 10px 0; min-height: 44px; font-weight: 800; color: var(--muted); text-decoration: none; }
+.saved-tabs [aria-current] { color: var(--text); box-shadow: inset 0 -4px var(--accent); }
+#results.saved-mode > :is(#resultToolbar,#conditions,#matchedSets,#grid,#moreMemes,#pagerBottom,#emptyState) { display: none; }
+#savedSets > p { margin-block: 15px; color: var(--muted); }
+#savedSets .set-list { grid-template-columns: repeat(auto-fill,minmax(min(100%,320px),1fr)); }
+@media (max-width: 720px) {
+  #savedSets .set-list { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #scope h2 .set-star { font-size: 20px; }
+}
+.set-matches { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; text-decoration: underline; }
+#matchedSets a:last-child:not(:first-child) { width: auto; padding-inline: 10px; }
+@media (max-width: 560px) {
+  .set-list .set-tile:first-child { grid-column: 1 / -1; }
+  .set-list .set-tile:not(:first-child) .set-cover .set-prints { aspect-ratio: 1.12; }
+  #matchedSets small { white-space: normal; }
+}
+@media (max-width: 359px) {
+  .set-list .set-tile:not(:first-child) .set-cover .set-prints { aspect-ratio: 1.65; }
+}

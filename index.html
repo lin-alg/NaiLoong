@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/library.css">
   <link rel="stylesheet" href="assets/css/portal.css">
+  <link rel="stylesheet" href="assets/css/discover.css">
   <script src="assets/js/library-route.js"></script>
   <script>
     document.documentElement.dataset.view = LibraryRoute.entry(location.hash, location.hostname);
@@ -239,15 +240,15 @@
   <main id="main" class="container layout" tabindex="-1">
     <div class="content" id="gallery">
       <div id="loadNotice" hidden role="status">部分数据加载失败，仅展示已读取的内容。<button class="btn btn-secondary" id="retryPartial">重新加载</button></div>
+      <div class="favorite-notice" id="favoriteNotice" hidden>
+        <span id="removedFavorite" role="status"></span>
+        <button id="undoFavorite" type="button">撤销</button>
+        <button id="dismissFavorite" type="button" aria-label="关闭收藏提示">×</button>
+      </div>
       <div id="discover" hidden></div>
       <div id="results">
         <div id="scope"></div>
         <p id="storageWarning" role="status" hidden></p>
-        <div class="favorite-notice" id="favoriteNotice" hidden>
-          <span id="removedFavorite" role="status"></span>
-          <button id="undoFavorite" type="button">撤销</button>
-          <button id="dismissFavorite" type="button" aria-label="关闭收藏提示">×</button>
-        </div>
         <input id="importFile" type="file" accept=".json,application/json" hidden>
         <div class="search-bar" id="searchBar">
           <form class="library-search" id="searchForm" role="search" autocomplete="off">
@@ -257,6 +258,7 @@
           </form>
           <button class="btn btn-secondary" id="allResults" hidden>搜全库</button>
         </div>
+        <section id="savedSets" aria-label="收藏的专题" hidden></section>
         <div class="result-toolbar" id="resultToolbar">
           <button class="btn btn-secondary" id="openFilters" aria-haspopup="dialog">筛选</button>
           <div id="subTabs" role="group" aria-label="表情类型"></div>
@@ -425,16 +427,6 @@
           </details>
         </div>
         <div id="related"></div>
-        <details id="contributeTerm">
-          <summary>补充关键词</summary>
-          <p id="termSource"></p>
-          <label>试一个新叫法 <input id="trialTerm" maxlength="50"></label>
-          <span id="trialResult" role="status"></span>
-          <div class="term-actions">
-            <a class="btn btn-secondary" href="docs.html#/github-beginner-guide/给已有表情补一个叫法">跟着教程修改 →</a>
-            <a class="btn btn-secondary" data-repo-link data-repo-suffix="/issues/new" href="#">去 GitHub 反馈 ↗</a>
-          </div>
-        </details>
       </div>
     </div>
   </dialog>

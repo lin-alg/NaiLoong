@@ -267,18 +267,22 @@
     // 历史记录只保存一个随机种子，不复制整座图库，也不改变分享链接。
     let browsing, browseSeed;
     let firstRestore = true;
+    function seededRandom() {
+      let seed = browseSeed;
+      return () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+    }
     function browseOrder() {
       if (!browsing) {
-        let seed = browseSeed;
-        const random = () => {
-          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-          return seed / 4294967296;
-        };
+        const random = seededRandom();
         browsing = search.browseRows(index, rows => shuffle(rows, random));
       }
       return browsing;
     }
-    const pageState = () => ({ pageSize: state.pageSize, browseSeed });
+    const pageState = () => ({ pageSize: state.pageSize, browseSeed,
+      ...(state.view === "set" && history.state?.setOrigin ? { setOrigin: history.state.setOrigin } : {}) });
     let shelfScroller;
     function calculate(filters) {
       const plain = state.view === "library" && !state.query.trim() && !Object.keys(filters).length;
@@ -361,7 +365,55 @@
       $("conditions").innerHTML = buttons.join("") + (buttons.length > 1 ?
         '<button class="btn btn-ghost" id="clearFilters">全部清除</button>' : "");
       $("openFilters").textContent = "筛选" + (buttons.length ? " (" + buttons.length + ")" : "");
-      $("allResults").hidden = state.view === "library" || !state.query.trim() || !result.rows.length;
+      $("allResults").hidden = state.view === "library" || !state.query.trim() || (!result.rows.length && !currentSet());
+    }
+
+    function setStar(set, full = false) {
+      const on = favorites.hasSet(set);
+      const label = on ? "取消收藏专题" : "收藏专题";
+      return '<button type="button" class="set-star" data-set-star="' + esc(set.id) +
+        '" aria-pressed="' + on + '" aria-label="' + label + '：' + esc(set.title || set.id) + '" title="' + label + '">' +
+        (on ? "★" : "☆") + (full ? '<span>' + (on ? "已收藏" : "收藏专题") + '</span>' : "") + '</button>';
+    }
+
+    const savedTab = () => state?.view === "favorites" && state.tab === "sets";
+    let lastTab;
+    function favoriteHeading() {
+      const images = favorites.rows().length;
+      const sets = favorites.sets().length;
+      const hasRecords = images || sets || favorites.missing() || favorites.missingSets().length;
+      return '<div class="favorite-heading"><div><h2>我的收藏</h2><p>只保存在此浏览器。备份包含表情和专题。</p></div>' +
+        '<div class="favorite-actions">' +
+        (hasRecords ? '<button class="btn btn-secondary" id="exportFavorites">导出备份</button>' : '') +
+        '<button class="btn btn-secondary" id="importFavorites">导入备份</button></div></div>' +
+        '<nav class="saved-tabs" aria-label="收藏类型">' +
+        '<a href="#favorites?tab=images"' + (!savedTab() ? ' aria-current="page"' : '') + '>表情 ' + images + '</a>' +
+        '<a href="#favorites?tab=sets"' + (savedTab() ? ' aria-current="page"' : '') + '>专题 ' + sets + '</a></nav>' +
+        (!savedTab() && favorites.missing() ? '<p class="favorite-missing" role="status">' + favorites.missing() + ' 张收藏暂时无法匹配到图库图片。</p>' : '');
+    }
+
+    function renderSavedSets() {
+      result = null;
+      $("scope").innerHTML = favoriteHeading();
+      $("storageWarning").textContent = favorites.warning();
+      $("storageWarning").hidden = !favorites.warning();
+      const all = favorites.sets();
+      const missing = favorites.missingSets();
+      const term = state.query.trim();
+      const ids = new Set(all.map(set => set.id));
+      const matches = term ? search.searchSets(index, term).filter(set => ids.has(set.id)) : all;
+      $("searchBar").hidden = !all.length && !term;
+      $("allResults").hidden = true;
+      input.placeholder = input.ariaLabel = "搜收藏的专题";
+      const target = $("savedSets");
+      const empty = term ? "没有匹配的已收藏专题" : missing.length ? "专题暂时无法显示" : "还没有收藏专题";
+      target.innerHTML = (missing.length ? '<div class="favorite-missing"><p>暂时找不到以下专题，已保留收藏。<button type="button" id="retrySaved">重新加载</button></p>' +
+        missing.map(set => '<div>' + esc(set.title || set.id) + ' ' + setStar(set, true) + '</div>').join("") + '</div>' : "") +
+        (matches.length ? '<p role="status">' + matches.length + ' 套专题</p><div class="set-list">' + matches.map(setCard).join("") + '</div>' :
+          '<div class="empty-state"><h3>' + empty + '</h3><p>点专题封面上的星星，保存整套作品。</p><a class="btn btn-primary" href="#discover' +
+            (term ? '?q=' + encodeURIComponent(term) : '') + '">' + (term ? "去全部专题搜" : "去逛专题") + '</a></div>');
+      if ($("retrySaved")) $("retrySaved").onclick = () => location.reload();
+      loadCovers(target);
     }
 
     function drawScope() {
@@ -371,32 +423,33 @@
       if (set) {
         const key = "group:" + set.id;
         const groups = [...new Set(set.rows.flatMap(row => row.facets[key] || []))];
-        const sets = [...index.setById.values()];
+        const origin = history.state?.setOrigin;
+        const back = origin?.hash || "#discover";
+        const label = !origin ? "全部专题" : back.startsWith("#favorites") ? "返回我的专题" :
+          back.startsWith("#discover") ? "返回专题列表" : "返回表情库";
+        const sets = origin?.ids?.length ? origin.ids.map(id => index.setById.get(id)).filter(Boolean) : [...index.setById.values()];
         const next = sets[(sets.indexOf(set) + 1) % sets.length];
-        html = '<nav class="scope-heading" aria-label="专题导航"><a class="btn btn-secondary" href="#discover">← 全部专题</a>' +
+        html = '<nav class="scope-heading" aria-label="专题导航"><a data-set-back class="btn btn-secondary" href="' + esc(back) + '">← ' + label + '</a>' +
+          (state.query || Object.keys(state.filters).length ? '<a class="btn btn-secondary" href="#set/' + esc(set.id) + '">看整套</a>' : '') +
           (sets.length > 1 ? '<a class="btn btn-secondary" href="#set/' + esc(next.id) + '" aria-label="下一套：' + esc(next.title) + '">下一套 →</a>' : '') +
-          '</nav><h2>' + esc(set.title) + ' <small>' + set.rows.length + ' 张</small></h2>' +
+          '</nav><h2>' + esc(set.title) + ' <small>' + set.rows.length + ' 张</small>' + setStar(set, true) + '</h2>' +
           (set.description ? "<p>" + esc(set.description) + "</p>" : "") +
           groups.map(value => choice(state.filters, result.counts, key, value, value)).join("");
       } else if (state.view === "favorites") {
-        html = '<div class="favorite-heading"><div><h2>我的收藏</h2><p>只保存在此浏览器。导出文件可在另一台设备导入。</p></div>' +
-          '<div class="favorite-actions">' +
-          (favorites.rows().length || favorites.missing() ? '<button class="btn btn-secondary" id="exportFavorites">导出备份</button> ' : '') +
-          '<button class="btn btn-secondary" id="importFavorites">导入备份</button></div></div>' +
-          (favorites.missing() ? '<p class="favorite-missing" role="status">' + favorites.missing() + ' 张收藏暂时无法匹配到图库图片。</p>' : '');
+        html = favoriteHeading();
       } else if (char && !state.query) {
         html = '<strong>' + esc(char.meta.name) + '</strong> ' + esc(char.meta.desc || "");
       }
       $("scope").innerHTML = html;
       const links = $("matchedSets");
-      if (state.view === "library" && state.query.trim() && result.rows.length <= 100) {
-        const ids = new Set(result.rows.flatMap(row => row.sets));
-        links.innerHTML = [...ids].slice(0, 3).map(id => {
-          const collection = index.setById.get(id);
-          return '<a href="#set/' + esc(id) + '">' + preview(coverOf(collection)) +
-            '<span>' + esc(collection.title) + '</span><small>专题 · ' + collection.rows.length + ' 张 →</small></a>';
-        }).join("");
-      } else links.innerHTML = "";
+      const matches = state.view === "library" && state.query.trim() ? search.searchSets(index, state.query) : [];
+      const first = matches[0];
+      links.innerHTML = first ? '<a href="#set/' + esc(first.id) + '">' +
+        preview(first.matchedRows[0] || coverOf(first)) + '<span>' + esc(first.title) + '</span><small>' +
+        (first.approximate ? "近似匹配 · " : "") + '整套 ' +
+        first.rows.length + ' 张' + (first.matchedRows.length ? ' · ' + first.matchedRows.length + ' 张匹配' : '') + ' →</small></a>' +
+        (matches.length > 1 ? '<a href="#discover?q=' + encodeURIComponent(state.query) + '">查看全部 ' + matches.length + ' 套</a>' : '') : "";
+      if (first && !result.rows.length) $("resultCount").textContent = "找到 " + matches.length + " 套专题";
       input.placeholder = set ? "搜这一套" : state.view === "favorites" ? "在收藏里找" : "搜表情、角色或动作";
       input.ariaLabel = set ? "搜索当前专题" : state.view === "favorites" ? "搜索收藏" : "搜索表情";
       $("quick").innerHTML = result.rows.length < 2 ? "" : index.dimensions.flatMap(dim => search.facetValues(index, dim, result.counts, state.filters[dim.id], state.view !== "library")
@@ -406,14 +459,21 @@
 
     function drawEmpty() {
       const empty = $("emptyState");
-      empty.hidden = result.rows.length > 0;
+      empty.hidden = result.rows.length > 0 || !!$("matchedSets").childElementCount;
       if (empty.hidden) return;
       const noFavorites = state.view === "favorites" && !favorites.rows().length;
-      empty.querySelector("h3").textContent = noFavorites ? (favorites.missing() ? "暂时无法显示收藏" : "还没有收藏") : "没找到匹配的表情";
+      empty.querySelector("h3").textContent = noFavorites ? (favorites.missing() ? "暂时无法显示收藏" : "还没有收藏表情") : "没找到匹配的表情";
       const message = empty.querySelector("p");
       message.textContent = noFavorites ? "点亮表情上的星星，就能收藏它。" : "换个短词，试试图里的动作或物件。";
       empty.classList.toggle("empty-favorites", noFavorites);
       $("emptyContribute").hidden = noFavorites;
+      if (currentSet()) {
+        recovery = { query: "", filters: {} };
+        $("emptyReset").textContent = "清空，回" + currentSet().title;
+        $("emptyContribute").hidden = true;
+        if (state.query) message.innerHTML = '<a href="#discover?q=' + encodeURIComponent(state.query) + '">去专题搜「' + esc(state.query) + '」</a>';
+        return;
+      }
       if (noFavorites && favorites.warning()) message.textContent = favorites.warning();
       if (noFavorites) {
         recovery = { view: "library", filters: {}, query: "" };
@@ -454,7 +514,10 @@
         (legacy ? ' data-preview-legacy="' + esc(legacy) + '"' : "") + '>';
     }
 
+    const coverTargets = new WeakSet();
     function loadCovers(target) {
+      if (coverTargets.has(target)) { global.GhImg.decorate(target.querySelectorAll("img")); return; }
+      coverTargets.add(target);
       target.addEventListener("error", event => {
         if (event.target.tagName === "IMG" && !global.GhImg.advance(event.target)) event.target.remove();
       }, true);
@@ -466,17 +529,19 @@
     }
 
     function setCard(set, position) {
-      const cover = coverOf(set);
-      const rest = set.rows.filter(row => row !== cover);
+      const cover = set.matchedRows?.[0] || coverOf(set);
+      const rest = [...new Set([...(set.matchedRows || []), ...set.rows])].filter(row => row !== cover);
       const sample = [cover];
       if (rest.length) sample.push(rest[0]);
-      if (rest.length > 1) sample.push(rest[Math.floor(rest.length / 2)]);
+      if (rest.length > 1) sample.push(rest[set.matchedRows?.length >= 3 ? 1 : Math.floor(rest.length / 2)]);
       const type = set.kind === "series" ? "系列" : "特辑";
-      return '<a class="set-cover" href="#set/' + esc(set.id) + '" aria-label="打开' + esc(type + '：' + set.title + '，共 ' + set.rows.length + ' 张表情') + '">' +
+      return '<div class="set-tile"><a class="set-cover" href="#set/' + esc(set.id) + '" aria-label="打开' + esc(type + '：' + set.title + '，共 ' + set.rows.length + ' 张表情') + '">' +
         '<div class="set-prints" data-size="' + sample.length + '">' + sample.map(preview).join("") +
-        '<span>' + type + ' / ' + String(position + 1).padStart(2, "0") + '</span></div>' +
+        '<span>' + (set.approximate ? "近似匹配" : type + ' / ' + String(position + 1).padStart(2, "0")) + '</span></div>' +
         '<div class="set-name"><strong>' + esc(set.title) + '</strong><span>' + set.rows.length.toLocaleString("zh-CN") + ' 张</span></div>' +
-        (set.description ? '<p>' + esc(set.description) + '</p>' : '') + '</a>';
+        (set.description ? '<p>' + esc(set.description) + '</p>' : '') + '</a>' + setStar(set) +
+        (set.matchedRows?.length ? '<a class="set-matches" href="#set/' + esc(set.id) + '?q=' + encodeURIComponent(state.query) +
+          '">看符合「' + esc(state.query) + '」的 ' + set.matchedRows.length + ' 张 →</a>' : '') + '</div>';
     }
 
     function frontPage() {
@@ -506,8 +571,55 @@
 
     function discover() {
       const target = $("discover");
-      if (target.childElementCount) return;
-      const sets = shuffle([...index.setById.values()]);
+      if (!target.childElementCount) {
+        target.innerHTML = '<div class="section-line"><h1 tabindex="-1">专题</h1>' +
+          '<button type="button" id="randomSet">随机逛一套 ↗</button></div>' +
+          '<form id="discoverForm" class="library-search" role="search" aria-label="专题搜索">' +
+          '<input type="search" id="discoverSearch" aria-label="搜索专题" enterkeyhint="search" autocomplete="off" placeholder="搜专题名或里面的表情">' +
+          '<button class="btn btn-primary" type="submit">搜索</button></form>' +
+          '<div id="discoverBody"></div>';
+        const field = $("discoverSearch");
+        const update = () => {
+          if (!composing && field.value !== state.query) change({ query: field.value }, true);
+        };
+        field.addEventListener("compositionstart", () => { composing = true; });
+        field.addEventListener("compositionend", () => { composing = false; update(); });
+        field.oninput = event => { if (!event.isComposing) update(); };
+        $("discoverForm").onsubmit = event => {
+          event.preventDefault();
+          if (composing) return;
+          update();
+          typing = false;
+          if (!state.query.trim()) { field.focus(); return; }
+          // 不替用户打开第一套。提交后移到结果标题，Tab 可直接选第一张封面。
+          const heading = $("discoverMatches");
+          heading.focus({ preventScroll: true });
+          $("discoverForm").scrollIntoView({ block: "start", behavior: "instant" });
+        };
+        field.onkeydown = event => {
+          if (event.key === "Escape" && !event.isComposing && !composing) {
+            event.preventDefault();
+            field.value = "";
+            update();
+          }
+        };
+        target.addEventListener("click", event => {
+          const button = event.target.closest(".discover-jumps button");
+          if (!button) return;
+          if (button.dataset.kind !== undefined) {
+            change({ kind: button.dataset.kind });
+            target.querySelector('[data-kind="' + state.kind + '"]').focus({ preventScroll: true });
+            return;
+          }
+          const heading = $(button.getAttribute("aria-controls"));
+          heading.focus({ preventScroll: true });
+          heading.scrollIntoView({ block: "start", behavior: "instant" });
+        });
+        loadCovers(target);
+      }
+      if ($("discoverSearch").value !== state.query) $("discoverSearch").value = state.query;
+      const finding = !!state.query.trim();
+      const sets = finding ? search.searchSets(index, state.query) : shuffle([...index.setById.values()], seededRandom());
       const series = sets.filter(set => set.kind === "series");
       const collections = sets.filter(set => set.kind === "collection");
       const roleSamples = new Map();
@@ -527,31 +639,25 @@
         '<div class="set-list">' + items.map(setCard).join("") + '</div></section>' : '';
       const jump = (id, title, count) => count ?
         '<button type="button" aria-controls="' + id + '">' + title + ' <small>' + count + '</small></button>' : '';
-      target.innerHTML = '<div class="section-line"><h1 tabindex="-1">专题</h1>' +
-        (sets.length ? '<button type="button" id="randomSet">随机逛一套 ↗</button>' : '') + '</div>' +
-        '<nav class="discover-jumps" aria-label="跳到专题分区">' +
-        jump("discoverSeries", "系列", series.length) + jump("discoverCollections", "精选特辑", collections.length) +
+      const shown = finding && state.kind ? sets.filter(set => set.kind === state.kind) : sets;
+      const tab = (kind, title, count) => '<button type="button" data-kind="' + kind +
+        '" aria-pressed="' + ((state.kind || "") === kind) + '">' + title + ' <small>' + count + '</small></button>';
+      $("discoverBody").innerHTML = '<nav class="discover-jumps" aria-label="专题分区">' +
+        (finding ? tab("", "全部", sets.length) + tab("series", "系列", series.length) + tab("collection", "精选特辑", collections.length)
+          : jump("discoverSeries", "系列", series.length) + jump("discoverCollections", "精选特辑", collections.length)) +
         jump("discoverRoles", "角色图鉴", cards.length) + '</nav>' +
-        setSection("系列", "discoverSeries", series) +
-        setSection("精选特辑", "discoverCollections", collections) +
+        (finding ? setSection("「" + esc(state.query.trim()) + "」找到 " + shown.length + " 套专题", "discoverMatches", shown) ||
+          '<p id="discoverMatches" tabindex="-1" role="status">没有找到「' + esc(state.query.trim()) +
+          '」' + (sets.length ? '，请切换到「全部」查看其他分区。' : '，试试更短的关键词。') + '</p>' :
+          setSection("系列", "discoverSeries", series) + setSection("精选特辑", "discoverCollections", collections)) +
         '<section class="discover-section" aria-labelledby="discoverRoles"><h2 tabindex="-1" id="discoverRoles">角色图鉴</h2>' +
         '<div class="role-list">' + cards.join("") + '</div></section>';
-      target.addEventListener("click", event => {
-        const button = event.target.closest(".discover-jumps button");
-        if (button) {
-          const heading = $(button.getAttribute("aria-controls"));
-          heading.focus({ preventScroll: true });
-          heading.scrollIntoView({ block: "start", behavior: "instant" });
-        }
-        const card = event.target.closest(".set-cover, .role-cover");
-        if (card && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
-          history.replaceState({ ...history.state, discoverCard: card.hash, scroll: global.scrollY }, "", location.href);
-        }
-      });
-      if (sets.length) $("randomSet").onclick = () => {
-        location.hash = "#set/" + sets[Math.floor(Math.random() * sets.length)].id;
+      $("randomSet").hidden = !shown.length;
+      $("randomSet").onclick = () => {
+        const links = target.querySelectorAll(".set-cover");
+        links[Math.floor(Math.random() * links.length)]?.click();
       };
-      loadCovers(target);
+      global.GhImg.decorate(target.querySelectorAll("img"));
     }
 
     function markNavigation(view) {
@@ -570,6 +676,9 @@
       $("main").classList.toggle("discovering", finding);
       markNavigation(state.view);
       if (finding) { result = null; discover(); return; }
+      $("results").classList.toggle("saved-mode", savedTab());
+      $("savedSets").hidden = !savedTab();
+      if (savedTab()) { renderSavedSets(); return; }
       const emptyCollection = state.view === "favorites" && !favorites.rows().length && !state.query && !Object.keys(state.filters).length;
       $("searchBar").hidden = emptyCollection;
       $("resultToolbar").hidden = emptyCollection;
@@ -605,7 +714,8 @@
       if (!state || location.hash.startsWith("#m/")) return;
       clearTimeout(timer);
       const priorQuery = state.query;
-      Object.assign(state, { page: 1, batches: 1, query: input.value }, patch);
+      const query = state.view === "discover" ? state.query : input.value;
+      Object.assign(state, { page: 1, batches: 1, query }, patch);
       input.value = state.query;
       render();
       const hash = route.format(state);
@@ -620,7 +730,7 @@
     // 抽屉和详情各占一个历史位置。先结算输入，避免延迟查询覆盖下一层的地址。
     function finishInput() {
       clearTimeout(timer);
-      if (state && !composing && input.value !== state.query) change({}, true);
+      if (state && state.view !== "discover" && !composing && input.value !== state.query) change({}, true);
       typing = false;
     }
 
@@ -638,6 +748,13 @@
       composing = false;
       typing = false;
       state = route.parse(hash, index, route.sizes.includes(size) ? size : preferredSize);
+      if (state.view === "favorites") {
+        if (!state.tab && !state.query && !Object.keys(state.filters).length) {
+          const hasSets = favorites.sets().length || favorites.missingSets().length;
+          state.tab = hasSets && (!favorites.rows().length || lastTab === "sets") ? "sets" : "images";
+        }
+        lastTab = state.tab || "images";
+      }
       const saved = history.state?.fromLibrary || history.state;
       const newVisit = firstRestore && state.view === "library" && !state.query && !Object.keys(state.filters).length &&
         state.page === 1 && !(state.batches > 1) && !location.hash.startsWith("#m/") &&
@@ -773,7 +890,7 @@
       render(true);
       typing = false;
       history.replaceState(pageState(), "", route.format(state));
-      const first = $("grid").children[slot];
+      const first = $("grid").querySelector('[data-index="' + slot + '"]');
       if (first && (event.detail === 0 || $("moreMemes").hidden)) first.querySelector(".card-open").focus({ preventScroll: true });
     };
     $("pagerBottom").onclick = event => {
@@ -804,6 +921,7 @@
       currentChar: () => state && selectedChar(state.filters),
       rows: () => result?.rows || [],
       page: () => state?.page,
+      isSavedSets: savedTab,
       isFavorites: () => state?.view === "favorites",
       refresh: () => {
         if (!state || state.view === "discover") return;

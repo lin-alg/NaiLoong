@@ -488,7 +488,8 @@
           "id": "m-ce9a599d1c9c72f7149a1708"
         },
         {
-          "id": "m-77e021fef31147a73df7be41"
+          "id": "m-77e021fef31147a73df7be41",
+          "terms": ["晾衣服", "晒衣服"]
         },
         {
           "id": "m-0c26fc29de526238ae8d3d5a"
@@ -500,13 +501,15 @@
           "id": "m-2af02a36789976062ab4ca01"
         },
         {
-          "id": "m-a8ad417609cce32bcb09e319"
+          "id": "m-a8ad417609cce32bcb09e319",
+          "terms": ["晾衣服", "晒衣服"]
         },
         {
           "id": "m-3de8e1e63423545cdb24be5c"
         },
         {
-          "id": "m-a6ea994ac7a2cd05da27063b"
+          "id": "m-a6ea994ac7a2cd05da27063b",
+          "terms": ["晾衣服"]
         },
         {
           "id": "m-4905635e923cb01c205acf0b"
@@ -518,7 +521,8 @@
           "id": "m-fbe90838e4a69d03b12b6e44"
         },
         {
-          "id": "m-24f80c84333c0f06921f333c"
+          "id": "m-24f80c84333c0f06921f333c",
+          "terms": ["晾衣服", "晒衣服"]
         },
         {
           "id": "m-efc7ae1bb019a59f430bf1c7"
@@ -538,7 +542,7 @@
       "id": "tarot",
       "kind": "series",
       "title": "奶罗牌，抽一张再说",
-      "description": "命运之轮刚转完，倒吊蛙还挂在树上。",
+      "description": "翻开这副塔罗牌，命运之轮刚转完，倒吊蛙还挂在树上。",
       "cover": "m-f82341a2d0a9b1465e63f6db",
       "members": [
         {

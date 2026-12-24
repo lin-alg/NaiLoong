@@ -327,6 +327,90 @@
     if (tokens.length) rows.sort((a, b) => scores.get(a) - scores.get(b));
     return { rows, directCount, counts, relaxed, textMatches };
   }
+
+  const compactSetText = value => normalize(value).replace(/[\s\p{P}]+/gu, "");
+
+  // 专题名可以记得不完整。先找两个连续片段，再容许长词错一个字。
+  // 短词不能只用一个相同的字猜测，也不把猜测算作单图命中。
+  function nearSetTitle(title, word, original) {
+    if (word.length < 4 || word.length > title.length + 1) return false;
+    // 从两个连续字开始，允许漏记两个字。首尾都记对时再放宽到四个。
+    for (let at = title.indexOf(word.slice(0, 2)); at >= 0; at = title.indexOf(word.slice(0, 2), at + 1)) {
+      let matched = 2;
+      const gap = at === 0 && title.endsWith(word.at(-1)) ? 4 : 2;
+      for (let i = at + 2; i < title.length && i < at + word.length + gap; i++) {
+        if (title[i] !== word[matched]) continue;
+        matched++;
+        if (matched === word.length) return true;
+      }
+    }
+    for (let cut = 2; cut <= word.length - 2; cut++) {
+      const start = title.indexOf(word.slice(0, cut));
+      if (start < 0) continue;
+      const end = title.indexOf(word.slice(cut), start + cut);
+      if (end >= 0 && end - start - cut <= 6) return true;
+    }
+    // 错字只比对完整短标题或标点分隔的短语，避免「奶蛙的猫」撞上「奶蛙的流行文化清单」。
+    return normalize(original).split(/[\s\p{P}]+/u).some(part => {
+      if (Math.abs(part.length - word.length) > 1 || part.length < 4) return false;
+      let i = 0;
+      while (i < word.length && part[i] === word[i]) i++;
+      if (part.length !== word.length) {
+        const [longer, shorter] = part.length > word.length ? [part, word] : [word, part];
+        return i > 0 && i < shorter.length && longer.slice(i + 1) === shorter.slice(i);
+      }
+      return part.slice(i + 1) === word.slice(i + 1) ||
+        (part[i] === word[i + 1] && part[i + 1] === word[i] && part.slice(i + 2) === word.slice(i + 2));
+    });
+  }
+
+  function approximateSet(set, title, word) {
+    if (!/^[\p{Script=Han}]{3,24}$/u.test(word)) return false;
+    if (nearSetTitle(title, word, set.title)) return true;
+    // 三字口语可以跨专题名和成员取证，如「晾衣」与「衣服」。
+    for (let cut = 2; cut < word.length; cut++) {
+      if (!title.includes(word.slice(0, cut))) continue;
+      const tail = word.slice(cut - 1);
+      if (set.rows.some(row => row.fields[0].some(v => v.includes(tail)) ||
+          row.fields[1].some(v => v.includes(tail)) || row.fields[3].some(v => v.includes(tail)))) return true;
+    }
+    return false;
+  }
+
+  function searchSets(index, text) {
+    const phrase = normalize(text);
+    const tokens = tokenize(phrase);
+    const stride = tokens.length * (RELATED + 2) + 1;
+    const sets = [...index.setById.values()];
+    if (!phrase) return sets;
+    const needle = compactSetText(phrase);
+    const matches = [];
+    for (const set of sets) {
+      const title = compactSetText(set.title);
+      const setTitle = normalize(set.title);
+      const tier = setTitle === phrase ? 0
+        : needle && title === needle ? 1
+        : needle && title.includes(needle) ? 2
+        : needle && compactSetText(set.description).includes(needle) ? 3 : 4;
+      // 只统计直接命中的不同成员，避免大专题靠弱相关图片挤到前面。
+      const members = [];
+      let best = Infinity;
+      if (tokens.length) for (const row of new Set(set.rows)) {
+        const score = rank(row, tokens, phrase, stride, setTitle);
+        if (score < 0 || score > RELATED * stride) continue;
+        if (score < best) {
+          best = score;
+          members.unshift(row);
+        } else members.push(row);
+      }
+      if (tier < 4 || members.length) matches.push({ set, tier, best, members });
+      else if (approximateSet(set, title, needle)) matches.push({ set, tier: 5, best, members });
+    }
+    matches.sort((a, b) => a.tier - b.tier || a.best - b.best ||
+      Math.min(4, b.members.length) - Math.min(4, a.members.length));
+    return matches.map(({ set, members, tier }) => ({ ...set, matchedRows: members, approximate: tier >= 5 }));
+  }
+
   function page(rows, requested, size) {
     const pages = Math.max(1, Math.ceil(rows.length / size));
     const number = Math.max(1, Math.min(requested, pages));
@@ -363,6 +447,6 @@
     search,
     tokenize,
     matchedCount,
-    catalog, query, page, mediaOf, related, browseRows, facetValues
+    catalog, query, searchSets, page, mediaOf, related, browseRows, facetValues
   };
 })(typeof window !== "undefined" ? window : globalThis);

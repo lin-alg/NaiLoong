@@ -17,7 +17,27 @@
     }
   }
 
-  function create(storage, rows, canonical) {
+  function create(storage, rows, canonical, setById) {
+    setById = setById || new Map();
+    var setRecords = [];
+    var undoIsSet = false;
+
+    function normalizeSet(record) {
+      if (!record || typeof record.id !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(record.id) ||
+          (record.title !== undefined && typeof record.title !== "string") ||
+          (record.savedAt !== undefined && typeof record.savedAt !== "string")) return null;
+      var current = setById.get(record.id);
+      return { id: record.id, title: current ? current.title : record.title, savedAt: record.savedAt };
+    }
+
+    function byNewest(a, b) {
+      return (Date.parse(b.savedAt) || 0) - (Date.parse(a.savedAt) || 0);
+    }
+
+    function snapshot(items, sets) {
+      return { version: 2, items: items, sets: sets.map(normalizeSet) };
+    }
+
     var sourceRows = Array.isArray(rows) ? rows : [];
     var records = [];
     var warningText = "";
@@ -107,6 +127,11 @@
             (item.title !== undefined && typeof item.title !== "string")) return null;
         valid.push(normalizedRecord({ id: id, url: url, savedAt: item.savedAt, title: item.title }, matchRecord({ id: id, url: url })));
       }
+      var sets = value.sets === undefined ? [] : value.sets;
+      if (!Array.isArray(sets) || sets.length > MAX_ITEMS) return null;
+      var normalized = sets.map(normalizeSet);
+      if (normalized.includes(null)) return null;
+      setRecords = deduplicate(normalized).sort(byNewest);
       return valid;
     }
 
@@ -151,7 +176,7 @@
       }
       var serialized;
       try {
-        serialized = JSON.stringify({ version: 2, items: records });
+        serialized = JSON.stringify(snapshot(records, setRecords));
         storage.setItem(KEY, serialized);
         if (typeof storage.getItem === "function" && storage.getItem(KEY) !== serialized) throw new Error("read-back mismatch");
         lastStorageRaw = serialized;
@@ -190,7 +215,7 @@
           var parsed = parseV2(JSON.parse(raw));
           if (parsed) {
             records = deduplicate(parsed);
-            pendingChanges.forEach(applyPendingChange);
+            replayPendingChanges();
             storageFailed = false;
             storageBlocked = false;
             sawV2 = true;
@@ -216,8 +241,9 @@
       }
       if (sawV2) {
         records = [];
+        setRecords = [];
         lastStorageRaw = null;
-        pendingChanges.forEach(applyPendingChange);
+        replayPendingChanges();
         if (pendingChanges.length) persist();
         return records;
       }
@@ -234,7 +260,7 @@
           var migrated = parseLegacy(JSON.parse(oldRaw));
           if (migrated) {
             records = deduplicate(migrated);
-            pendingChanges.forEach(applyPendingChange);
+            replayPendingChanges();
             persist();
             if (!storageFailed && !records.some(function (record) { return matchRecord(record); })) {
               setWarning(records.length ? "有旧收藏暂时无法匹配当前图片，已保留待处理记录。" : "");
@@ -247,21 +273,28 @@
         }
       } else {
         records = [];
+        setRecords = [];
         lastStorageRaw = null;
-        pendingChanges.forEach(applyPendingChange);
+        replayPendingChanges();
         if (pendingChanges.length) persist();
       }
       return records;
     }
 
     function applyPendingChange(change) {
-      var index = records.findIndex(function (record) { return keyForRecord(record) === change.key; });
+      var list = change.isSet ? setRecords : records;
+      var index = list.findIndex(function (record) { return keyForRecord(record) === change.key; });
       if (change.record) {
-        if (index >= 0) records[index] = change.record;
-        else records.splice(Math.max(0, Math.min(change.index, records.length)), 0, change.record);
+        if (index >= 0) list[index] = change.record;
+        else list.splice(Math.max(0, Math.min(change.index, list.length)), 0, change.record);
       } else if (index >= 0) {
-        records.splice(index, 1);
+        list.splice(index, 1);
       }
+    }
+
+    function replayPendingChanges() {
+      pendingChanges.forEach(applyPendingChange);
+      if (pendingChanges.length) setRecords.sort(byNewest);
     }
 
     function rowsNow() {
@@ -287,7 +320,7 @@
         var parsed = parseV2(JSON.parse(raw));
         if (parsed) {
           records = deduplicate(parsed);
-          pendingChanges.forEach(applyPendingChange);
+          replayPendingChanges();
           lastStorageRaw = raw;
           storageFailed = false;
           storageBlocked = false;
@@ -311,6 +344,39 @@
     load();
 
     var api = {
+      sets: function () {
+        return setRecords.map(function (record) { return setById.get(record.id); }).filter(Boolean);
+      },
+      missingSets: function () {
+        return setRecords.filter(function (record) { return !setById.has(record.id); }).map(normalizeSet);
+      },
+      hasSet: function (set) {
+        return !!set && setRecords.some(function (record) { return record.id === set.id; });
+      },
+      toggleSet: function (set) {
+        ensureLatest();
+        var record = normalizeSet(set);
+        if (!record) return false;
+        var index = setRecords.findIndex(function (item) { return item.id === record.id; });
+        if (index >= 0) {
+          undoIsSet = true;
+          undoIndex = index;
+          undoRecord = setRecords.splice(index, 1)[0];
+          pendingChanges.push({ isSet: true, key: keyForRecord(record), record: null, index: index });
+          persist();
+          return false;
+        }
+        if (!setById.has(record.id)) return false;
+        if (setRecords.length >= MAX_ITEMS) {
+          setWarning("专题收藏已达上限，请先移除部分收藏。");
+          return false;
+        }
+        record.savedAt = new Date().toISOString();
+        setRecords.unshift(record);
+        pendingChanges.push({ isSet: true, key: keyForRecord(record), record: record, index: 0 });
+        persist();
+        return true;
+      },
       has: function (row) {
         var key = keyForRow(row);
         return !!key && records.some(function (record) { return keyForRecord(record) === key || matchRecord(record) === row; });
@@ -324,6 +390,7 @@
         }
         var index = records.findIndex(function (record) { return keyForRecord(record) === key || matchRecord(record) === row; });
         if (index >= 0) {
+          undoIsSet = false;
           undoRecord = records[index];
           undoIndex = index;
           pendingChanges.push({ key: key, record: null, index: index });
@@ -345,16 +412,15 @@
       missing: missingNow,
       warning: function () { return warningText; },
       exportText: function () {
-        return JSON.stringify({ version: 2, items: records.map(function (record) { return normalizedRecord(record, matchRecord(record)); }) }, null, 2);
+        return JSON.stringify(snapshot(records.map(function (record) { return normalizedRecord(record, matchRecord(record)); }), setRecords), null, 2);
       },
       preview: function (text) {
+        ensureLatest();
         var parsed = null;
         var invalid = 0;
         var inputItems = null;
         var candidates = [];
-        var added = 0;
         var duplicate = 0;
-        var unknown = 0;
         var seen = new Set();
         var existingKeys = new Set(records.map(keyForRecord).filter(Boolean));
         if (typeof text !== "string" || text.length > MAX_TEXT_LENGTH) {
@@ -393,53 +459,83 @@
             }
             seen.add(key);
             candidates.push(candidate);
-            added += 1;
-            if (!itemRow) unknown += 1;
           });
         }
         if (candidates.length + records.length > MAX_ITEMS) {
           invalid += candidates.length;
           candidates = [];
-          added = 0;
-          unknown = 0;
         }
-        return {
-          added: added,
-          duplicate: duplicate,
-          unknown: unknown,
-          invalid: invalid,
-          apply: function () {
-            ensureLatest();
-            if (!candidates.length) {
-              return { added: 0, duplicate: duplicate, unknown: unknown, invalid: invalid };
-            }
-            var merged = records.slice();
-            var mergedKeys = new Set(merged.map(keyForRecord).filter(Boolean));
-            var actuallyAdded = 0;
-            candidates.forEach(function (candidate) {
-              var key = keyForRecord(candidate);
-              if (key && !mergedKeys.has(key)) {
-                mergedKeys.add(key);
-                merged.push(candidate);
-                actuallyAdded += 1;
-              }
+        var setCandidates = [];
+        var setDuplicate = 0;
+        var setInvalid = 0;
+        if (inputItems && inputItems.length <= MAX_ITEMS && !Array.isArray(parsed) && parsed.sets !== undefined) {
+          if (!Array.isArray(parsed.sets) || parsed.sets.length > MAX_ITEMS) {
+            setInvalid = 1;
+          } else {
+            var ids = new Set(setRecords.map(keyForRecord));
+            parsed.sets.forEach(function (item) {
+              var record = normalizeSet(item);
+              if (!record) { setInvalid++; return; }
+              var key = keyForRecord(record);
+              if (ids.has(key)) { setDuplicate++; return; }
+              ids.add(key);
+              setCandidates.push(record);
             });
-            if (merged.length > MAX_ITEMS || JSON.stringify({ version: 2, items: merged }).length > MAX_TEXT_LENGTH) {
-              setWarning("导入内容超过收藏容量；现有收藏未修改，请分批处理后再导入。");
-              return { added: 0, duplicate: duplicate, unknown: unknown, invalid: invalid + 1 };
-            }
-            if (!actuallyAdded) {
-              return { added: 0, duplicate: duplicate + candidates.length, unknown: unknown, invalid: invalid };
-            }
-            var firstAdded = records.length;
-            records = merged;
-            for (var i = firstAdded; i < records.length; i++) {
-              pendingChanges.push({ key: keyForRecord(records[i]), record: records[i], index: i });
-            }
-            persist();
-            return { added: actuallyAdded, duplicate: duplicate + candidates.length - actuallyAdded, unknown: unknown, invalid: invalid };
           }
+        }
+        if (setCandidates.length + setRecords.length > MAX_ITEMS) {
+          setInvalid += setCandidates.length;
+          setCandidates = [];
+        }
+
+        function report(items, sets) {
+          return {
+            added: items.length,
+            duplicate: duplicate + candidates.length - items.length,
+            unknown: items.filter(function (record) { return !matchRecord(record); }).length,
+            invalid: invalid,
+            setAdded: sets.length,
+            setDuplicate: setDuplicate + setCandidates.length - sets.length,
+            setUnknown: sets.filter(function (record) { return !setById.has(record.id); }).length,
+            setInvalid: setInvalid
+          };
+        }
+
+        function additions(list, input) {
+          var keys = new Set(list.map(keyForRecord));
+          return input.filter(function (record) { return !keys.has(keyForRecord(record)); });
+        }
+
+        var plan = report(candidates, setCandidates);
+        plan.apply = function () {
+          ensureLatest();
+          var items = additions(records, candidates);
+          var sets = additions(setRecords, setCandidates);
+          var result = report(items, sets);
+          if (!items.length && !sets.length) return result;
+          var merged = records.concat(items);
+          var mergedSets = setRecords.concat(sets).sort(byNewest);
+          if (merged.length > MAX_ITEMS || mergedSets.length > MAX_ITEMS ||
+              JSON.stringify(snapshot(merged, mergedSets)).length > MAX_TEXT_LENGTH) {
+            setWarning("导入内容超过收藏容量；现有收藏未修改，请分批处理后再导入。");
+            result.invalid += items.length;
+            result.setInvalid += sets.length;
+            result.added = result.unknown = result.setAdded = result.setUnknown = 0;
+            return result;
+          }
+          items.forEach(function (record, i) {
+            pendingChanges.push({ key: keyForRecord(record), record: record, index: records.length + i });
+          });
+          var incoming = new Set(sets);
+          mergedSets.forEach(function (record, i) {
+            if (incoming.has(record)) pendingChanges.push({ isSet: true, key: keyForRecord(record), record: record, index: i });
+          });
+          records = merged;
+          setRecords = mergedSets;
+          persist();
+          return result;
         };
+        return plan;
       }
     };
 
@@ -447,10 +543,13 @@
       if (!undoRecord) return false;
       ensureLatest();
       var key = keyForRecord(undoRecord);
-      if (!records.some(function (record) { return keyForRecord(record) === key; })) {
-        var index = Math.max(0, Math.min(undoIndex, records.length));
-        records.splice(index, 0, undoRecord);
-        pendingChanges.push({ key: key, record: undoRecord, index: index });
+      var list = undoIsSet ? setRecords : records;
+      if (!list.some(function (record) { return keyForRecord(record) === key; })) {
+        if (list.length >= MAX_ITEMS) return false;
+        var index = Math.max(0, Math.min(undoIndex, list.length));
+        list.splice(index, 0, undoRecord);
+        if (undoIsSet) list.sort(byNewest);
+        pendingChanges.push({ isSet: undoIsSet, key: key, record: undoRecord, index: index });
       }
       undoRecord = null;
       undoIndex = -1;

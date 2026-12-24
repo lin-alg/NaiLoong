@@ -19,6 +19,8 @@
       pageSize: sizes.includes(size) ? size : preferred
     };
     if (path === "favorites" || path === "discover") result.view = path;
+    if (path === "discover" && ["series", "collection"].includes(params.get("kind"))) result.kind = params.get("kind");
+    if (path === "favorites" && ["sets", "images"].includes(params.get("tab"))) result.tab = params.get("tab");
     const batches = Number(params.get("batches"));
     if (Number.isInteger(batches) && batches > 1 && batches <= 8) result.batches = batches;
     if (path.startsWith("set/")) {
@@ -70,7 +72,9 @@
   function format(state) {
     const path = state.view === "set" ? "set/" + state.setId : state.view;
     const params = new URLSearchParams();
+    if (state.view === "favorites" && state.tab) params.set("tab", state.tab);
     if (state.query) params.set("q", state.query);
+    if (state.view === "discover" && state.kind) params.set("kind", state.kind);
     for (const key of Object.keys(state.filters).sort()) {
       for (const value of [...state.filters[key]].sort()) {
         if (key.startsWith("tag:")) params.append("tag", key.slice(4) + "." + value);

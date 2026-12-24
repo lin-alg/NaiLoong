@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 require("../assets/js/favorites.js");
 
+const emptySets = { setAdded: 0, setDuplicate: 0, setUnknown: 0, setInvalid: 0 };
 const create = globalThis.NaiFavorites.create;
 const canonical = url => typeof url === "string" && url.startsWith("https://example.test/")
   ? url.toLowerCase()
@@ -80,7 +81,7 @@ const second = row("m-222222222222222222222222", "https://example.test/b", "B");
   const preview = favorites.preview(importText);
   assert.deepEqual({ added: preview.added, duplicate: preview.duplicate, unknown: preview.unknown, invalid: preview.invalid },
     { added: 3, duplicate: 1, unknown: 1, invalid: 2 });
-  assert.deepEqual(preview.apply(), { added: 3, duplicate: 1, unknown: 1, invalid: 2 });
+  assert.deepEqual(preview.apply(), { ...emptySets, added: 3, duplicate: 1, unknown: 1, invalid: 2 });
   assert.deepEqual(favorites.rows(), [first, second]);
   assert.equal(favorites.missing(), 1);
   const repeated = favorites.preview(importText);
@@ -178,8 +179,8 @@ const second = row("m-222222222222222222222222", "https://example.test/b", "B");
   const plan = favorites.preview(JSON.stringify({ version: 2, items: [
     { id: first.item.id, url: first.item.url }
   ] }));
-  assert.deepEqual(plan.apply(), { added: 1, duplicate: 0, unknown: 0, invalid: 0 });
-  assert.deepEqual(plan.apply(), { added: 0, duplicate: 1, unknown: 0, invalid: 0 });
+  assert.deepEqual(plan.apply(), { ...emptySets, added: 1, duplicate: 0, unknown: 0, invalid: 0 });
+  assert.deepEqual(plan.apply(), { ...emptySets, added: 0, duplicate: 1, unknown: 0, invalid: 0 });
   assert.deepEqual(favorites.rows(), [first]);
 }
 
@@ -231,6 +232,55 @@ const second = row("m-222222222222222222222222", "https://example.test/b", "B");
   create(storage, [], canonical);
   assert.equal(storage.getItem("nai-favorites"), raw);
   assert.equal(storage.getItem("nai-favorites-v2"), null);
+}
+
+
+{
+  const a = { id: "animals", title: "Animals", rows: [first] };
+  const b = { id: "other", title: "Other" };
+  const index = new Map([[a.id, a], [b.id, b]]);
+  const storage = memoryStorage();
+  const one = create(storage, [first], canonical, index);
+  const two = create(storage, [first], canonical, index);
+  assert.equal(one.toggleSet(a), true);
+  two.toggle(first);
+  assert.equal(two.hasSet(a), true);
+  one.toggleSet(b);
+  two.reload();
+  assert.deepEqual(two.sets(), [b, a]);
+  assert.equal(two.toggleSet(a), false);
+  assert.deepEqual(two.rows(), [first]);
+  assert.equal(two.undo(), true);
+  assert.deepEqual(two.sets(), [b, a]);
+  const backup = JSON.parse(two.exportText());
+  assert.equal(backup.sets[1].rows, undefined);
+  backup.sets.push(backup.sets[1], null, { id: "bad/id" }, { id: "bad", title: 1 });
+  index.delete(a.id);
+  const restored = create(memoryStorage(), [first], canonical, index);
+  const plan = restored.preview(JSON.stringify(backup));
+  assert.equal(plan.setUnknown, 1);
+  assert.deepEqual(plan.apply(), { added: 1, duplicate: 0, unknown: 0, invalid: 0,
+    setAdded: 2, setDuplicate: 1, setUnknown: 1, setInvalid: 3 });
+  assert.equal(plan.apply().setDuplicate, 3);
+  assert.equal(restored.preview(two.exportText()).apply().setAdded, 0);
+  assert.deepEqual(restored.missingSets(), [backup.sets[1]]);
+  restored.toggleSet(restored.missingSets()[0]);
+  assert.deepEqual(restored.missingSets(), []);
+  restored.undo();
+  const renamed = { id: a.id, title: "New", rows: [second] };
+  index.set(a.id, renamed);
+  assert.deepEqual(restored.sets(), [b, renamed]);
+  assert.deepEqual(restored.rows(), [first]);
+  assert.equal(JSON.parse(restored.exportText()).sets[1].title, "New");
+}
+
+{
+  const raw = JSON.stringify({ version: 2, items: [], sets: [{}] });
+  const storage = memoryStorage({ "nai-favorites-v2": raw });
+  const favorites = create(storage, [first], canonical);
+  favorites.toggle(first);
+  assert.equal(storage.getItem("nai-favorites-v2"), raw);
+  assert.equal(favorites.preview('{"version":2,"items":[],"sets":{}}').setInvalid, 1);
 }
 
 console.log("favorites tests passed");

@@ -63,8 +63,14 @@ assert.deepEqual(parse("#/frog/static").filters, { role: ["frog"], media: ["stat
 assert.deepEqual(parse("#/other").filters, { role: ["other"] });
 assert.equal(parse("#gallery").view, "library");
 assert.equal(parse("#favorites").view, "favorites");
+assert.equal(route.format(parse("#favorites?tab=sets&q=abc")), "#favorites?tab=sets&q=abc");
+assert.equal(route.format(parse("#favorites?tab=images")), "#favorites?tab=images");
+assert.equal(route.format(parse("#favorites?tab=unknown")), "#favorites");
+assert.equal(route.format(parse("#library?tab=sets")), "#library");
 assert.equal(parse("#discover").view, "discover");
 assert.equal(route.format(parse("#discover")), "#discover");
+assert.equal(route.format(parse("#discover?q=abc&kind=series")), "#discover?q=abc&kind=series");
+assert.equal(route.format(parse("#discover?kind=unknown")), "#discover");
 assert.equal(parse("#/missing").invalid, true);
 assert.equal(parse("#library?size=999&page=-8").page, 1);
 assert.equal(parse("#library?size=999").pageSize, 16);
@@ -133,12 +139,6 @@ assert.equal(rankedRun("共享", { role: ["hero"] }).rows[0].item.id, "cross-rol
 assert.deepEqual(rankedRun("庆典合集").rows.map(row => row.item.id), ["cross-role", "grouped"]);
 assert.equal(rankedRun("开场").rows[0].item.id, "grouped");
 assert.equal(rankedRun("共同演出").rows[0].item.id, "cross-role");
-assert.deepEqual(ranked.setById.get("celebration-set").rows.map(row => row.item.id), ["grouped", "cross-role"]);
-assert.deepEqual(rankedRun("", { role: ["sidekick"] }).rows.map(row => row.item.id).sort(), ["cross-role", "partner"]);
-
-// Counts describe available values after all other selected dimensions are applied.
-const combo = rankedRun("", { role: ["hero"], media: ["static"], "tag:customMood": ["8"] });
-assert.deepEqual(combo.rows.map(row => row.item.id), ["exact"]);
 
 // Related terms are deliberately weaker than every direct field, even across pages.
 {
@@ -173,6 +173,12 @@ assert.deepEqual(combo.rows.map(row => row.item.id), ["exact"]);
   assert.equal(lookup("大笑").rows.length, 0);
   assert.equal(lookup("", { role: ["one"], "tag:mood": ["0"] }).rows.length, 1);
 }
+assert.deepEqual(ranked.setById.get("celebration-set").rows.map(row => row.item.id), ["grouped", "cross-role"]);
+assert.deepEqual(rankedRun("", { role: ["sidekick"] }).rows.map(row => row.item.id).sort(), ["cross-role", "partner"]);
+
+// Counts describe available values after all other selected dimensions are applied.
+const combo = rankedRun("", { role: ["hero"], media: ["static"], "tag:customMood": ["8"] });
+assert.deepEqual(combo.rows.map(row => row.item.id), ["exact"]);
 assert.deepEqual([...combo.counts.role.keys()], ["hero"]);
 assert.deepEqual([...combo.counts.media.keys()].sort(), ["static", "unknown"]);
 assert.deepEqual([...combo.counts["tag:customMood"].keys()].sort(), ["7", "8"]);
@@ -236,6 +242,46 @@ assert.deepEqual(search.browseRows(collection, rows => [...rows].reverse()).map(
 assert.deepEqual(collection.rows.map(row => row.item.id), ["a", "b", "c", "d", "e"]);
 assert.deepEqual(search.browseRows(index), index.rows);
 assert.deepEqual(search.related(collection, collection.byId.get("c"), 4).map(row => row.item.id), ["b", "e", "a", "d"]);
+
+{
+  const sets = search.catalog([role("animal", "动物", tags, {
+    static: ["兔子", "白兔", "太阳"].map(id => ({ id, title: id, url: id }))
+  })], [], [
+    { id: "member", title: "十二生肖", members: [{ id: "兔子" }, { id: "白兔" }] },
+    { id: "intro", title: "月亮", description: "玉兔", members: [{ id: "太阳" }] },
+    { id: "partial", title: "小兔", members: [{ id: "太阳" }] },
+    { id: "exact", title: "兔！", members: [{ id: "太阳" }] }
+  ]);
+  const hits = search.searchSets(sets, "兔");
+  assert.deepEqual(hits.map(set => set.id), ["exact", "partial", "intro", "member"]);
+  assert.deepEqual(hits.at(-1).matchedRows.map(row => row.item.id), ["兔子", "白兔"]);
+  assert.equal(search.searchSets(sets, "生肖")[0].id, "member");
+  assert.equal(search.query(sets.rows, "生肖").rows.length, 0);
+  assert.deepEqual(search.searchSets(sets, ""), [...sets.setById.values()]);
+  assert.equal(search.searchSets(sets, "不存在").length, 0);
+}
+
+{
+  const sets = search.catalog([role("frog", "奶蛙", tags, {
+    static: ["晒衣服", "雨天", "兔子"].map(id => ({ id, title: id, url: id }))
+  })], [], [
+    { id: "dry", title: "晾衣日，顺便晒朵云", members: [{ id: "晒衣服" }] },
+    { id: "stars", title: "十二星座", members: [{ id: "雨天" }] },
+    { id: "animal", title: "十二生肖", members: [{ id: "兔子", terms: ["兔耳朵"] }] },
+    { id: "direct", title: "晾衣服", members: [{ id: "雨天" }] }
+  ]);
+  const find = q => search.searchSets(sets, q);
+  assert.deepEqual(find("晾衣服").map(s => s.id), ["direct", "dry"]);
+  assert.equal(find("晾衣服")[1].approximate, true);
+  assert.equal(find("晾衣服")[1].matchedRows.length, 0);
+  assert.equal(find("晾衣晒云")[0].id, "dry");
+  assert.equal(find("十二星坐")[0].id, "stars");
+  assert.equal(find("十二肖生")[0].id, "animal");
+  assert.equal(find("奶蛙兔耳朵")[0].matchedRows.length, 1);
+  assert.equal(find("洗衣服").length, 0);
+  assert.equal(find("星坐").length, 0);
+  assert.equal(search.query(sets.rows, "十二星坐").rows.length, 0);
+}
 
 // Exercise the actual input listeners and delayed search, without a network or a real timer.
 {
@@ -399,5 +445,27 @@ assert.deepEqual(search.related(collection, collection.byId.get("c"), 4).map(row
   assert.equal(library.rows()[0].item.url, "f");
   assert.equal(history.state.drawer, true);
   assert.equal(parse(location.hash).query, "奶海豚");
+  window.GhImg = { preview() {}, previewLegacy() {}, decorate() {} };
+  history.state = null;
+  location.hash = "#discover?kind=series";
+  library.restore(location.hash);
+  const field = get("discoverSearch");
+  let submitted = 0;
+  get("discoverMatches").focus = () => { submitted++; };
+  get("discoverForm").scrollIntoView = () => {};
+  const submit = () => get("discoverForm").onsubmit({ preventDefault() {} });
+  field.dispatchEvent(new Event("compositionstart"));
+  field.value = "tu";
+  field.oninput({ isComposing: true });
+  submit();
+  assert.equal(submitted, 0);
+  assert.equal(location.hash, "#discover?kind=series");
+  field.value = "兔";
+  field.dispatchEvent(new Event("compositionend"));
+  assert.equal(parse(location.hash).query, "兔");
+  submit();
+  assert.equal(submitted, 1, "submitting a live result still takes focus to the matches");
+  field.onkeydown({ key: "Escape", preventDefault() {} });
+  assert.equal(location.hash, "#discover?kind=series");
 }
 console.log("library and routes passed");

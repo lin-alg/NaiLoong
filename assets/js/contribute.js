@@ -176,10 +176,60 @@
     renderDemo();
   }
 
-  function changeStep(value) {
-    current = Math.max(0, Math.min(steps.length - 1, value));
-    operation = 0;
+  const progressKey = "nailoong.gitLesson.v1";
+
+  function indexOfPosition(value, count) {
+    return /^\d+$/.test(value) ? Math.max(0, Math.min(count, Number(value)) - 1) : 0;
+  }
+
+  function syncPosition(push) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("step", current + 1);
+    url.searchParams.set("operation", operation + 1);
+    url.hash = "lesson";
+    if (url.href !== window.location.href) {
+      if (push) window.history.pushState(null, "", url.href);
+      else window.history.replaceState(null, "", url.href);
+    }
+    const started = current !== 0 || operation !== 0;
+    $("startLesson").href = url.href;
+    $("startLesson").textContent = started
+      ? `继续上次 · 第 ${current + 1} 步 · 操作 ${operation + 1} ↓` : "开始第 1 步 ↓";
+    $("restartLesson").hidden = !started;
+    try {
+      if (started) window.localStorage.setItem(progressKey, `step=${current + 1}&operation=${operation + 1}`);
+      else window.localStorage.removeItem(progressKey);
+    } catch { /* 禁用存储时仍可使用教程链接。 */ }
+  }
+
+  function restorePosition(initial = false) {
+    let params = new URL(window.location.href).searchParams;
+    if (initial && !params.has("step") && !params.has("operation")) {
+      try { params = new URLSearchParams(window.localStorage.getItem(progressKey) || ""); }
+      catch { /* 首次访问 */ }
+    }
+    current = indexOfPosition(params.get("step"), steps.length);
+    operation = indexOfPosition(params.get("operation"), steps[current].operations.length);
     render();
+    if (params.has("step") || params.has("operation")) syncPosition(false);
+    else {
+      $("startLesson").href = "#lesson";
+      $("startLesson").textContent = "开始第 1 步 ↓";
+      $("restartLesson").hidden = true;
+    }
+  }
+
+  function changeOperation(value) {
+    operation = value;
+    renderDemo();
+    syncPosition(true);
+  }
+
+  function changeStep(value, action = 0) {
+    current = Math.max(0, Math.min(steps.length - 1, value));
+    operation = action;
+    render();
+    syncPosition(true);
     $("lessonTitle").focus({ preventScroll: true });
     $("lesson").scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
   }
@@ -211,7 +261,8 @@
     window.NaiIcons?.hydrate(document);
     window.NaiTheme.init();
     $("themeToggle").addEventListener("click", () => window.NaiTheme.cycle());
-    render();
+    restorePosition(true);
+    window.addEventListener("popstate", () => restorePosition());
     if (typeof ResizeObserver !== "undefined") {
       let lastWidth = 0;
       new ResizeObserver(([entry]) => {
@@ -223,13 +274,14 @@
     }
     $("startLesson").addEventListener("click", (event) => {
       event.preventDefault();
-      changeStep(0);
+      changeStep(current, operation);
     });
+    $("restartLesson").addEventListener("click", () => changeStep(0));
     $("previousStep").addEventListener("click", () => changeStep(current - 1));
     $("nextStep").addEventListener("click", () => changeStep((current + 1) % steps.length));
     $("copyCommand").addEventListener("click", copy);
-    $("demoPrevious").addEventListener("click", () => { operation = Math.max(0, operation - 1); renderDemo(); });
-    $("demoNext").addEventListener("click", () => { operation = (operation + 1) % steps[current].operations.length; renderDemo(); });
+    $("demoPrevious").addEventListener("click", () => changeOperation(Math.max(0, operation - 1)));
+    $("demoNext").addEventListener("click", () => changeOperation((operation + 1) % steps[current].operations.length));
     $("stepNav").addEventListener("click", (event) => {
       const button = event.target.closest("[data-step]");
       if (button) changeStep(Number(button.dataset.step));

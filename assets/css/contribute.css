@@ -108,6 +108,8 @@ body.contribute-page ::selection {
 .intro-copy h1 { margin: 5px 0 12px; font-size: 34px; line-height: 1.2; font-weight: 650; }
 .intro-copy > p:not(.eyebrow) { max-width: 600px; margin-bottom: 18px; color: var(--muted); font-size: 16px; }
 .intro-copy .btn { padding: 9px 14px; }
+.lesson-entry { display: flex; flex-wrap: wrap; gap: 8px; }
+.lesson-entry [hidden] { display: none; }
 .intro-meme { display: grid; grid-template-columns: minmax(100px, 1fr) auto; align-items: center; gap: 12px; min-width: 0; }
 .intro-meme img { width: 100%; max-height: 232px; object-fit: contain; object-position: center; }
 .intro-meme figcaption { max-width: 82px; color: var(--muted); font-size: 12px; line-height: 1.45; }
