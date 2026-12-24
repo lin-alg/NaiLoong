@@ -1085,6 +1085,14 @@
 
   function syncDetailFavorite() {
     const on = favorites.has(detail.row);
+    $("detailUndo").hidden = on || undoFavoriteRow !== detail.row;
+    if (library.isFavorites() && !detail.branch) {
+      detail.rows = library.rows();
+      detail.at = detail.rows.indexOf(detail.row);
+      $("imagePosition").textContent = detail.at < 0 ? "不在收藏中" : (detail.at + 1) + "/" + detail.rows.length;
+      $("prevImage").disabled = detail.at <= 0;
+      $("nextImage").disabled = detail.at < 0 || detail.at >= detail.rows.length - 1;
+    }
     $("detailFavorite").textContent = on ? "★ 已收藏" : "☆ 收藏";
     $("detailFavorite").setAttribute("aria-pressed", String(on));
   }
@@ -1151,40 +1159,72 @@
     $("imageDialogDownload").disabled = false;
     syncDetailFavorite();
     const links = window.LibraryRoute.tagLinks(row, catalog, state.pageSize);
-    el.imageDialogTags.innerHTML = Array.from(links, ([label, href]) =>
+    const tags = el.imageDialogTags;
+    const primary = new Set([...(item.info?.keywords || []), ...(item.info?.aliases || [])]);
+    const sorted = [...links].sort(([a], [b]) => Number(primary.has(b)) - Number(primary.has(a)));
+    tags.innerHTML = sorted.map(([label, href]) =>
       '<a class="tag" href="' + esc(href) + '" aria-label="在图库中查找：' + esc(label) + '">' + esc(label) + '</a>').join("");
-    el.imageDialogTags.scrollTop = 0;
-    el.imageDialogTags.scrollLeft = 0;
-    el.imageDialogTags.hidden = !el.imageDialogTags.childElementCount;
-    $("related").innerHTML = row.sets.map(id => {
+    tags.scrollTop = 0;
+    tags.hidden = !sorted.length;
+    if (sorted.length > 2) {
+      const toggle = document.createElement("button");
+      toggle.className = "btn tag-expand";
+      const extra = [...tags.children].slice(2);
+      function expand(show) {
+        for (const tag of extra) tag.hidden = !show;
+        toggle.textContent = show ? "收起" : "+" + extra.length + " 标签";
+        toggle.setAttribute("aria-expanded", String(show));
+        tags.scrollTop = 0;
+      }
+      toggle.onclick = () => expand(extra[0].hidden);
+      tags.insertBefore(toggle, extra[0]);
+      expand(false);
+    }
+    $("detailLinks").open = false;
+    const related = $("related");
+    related.innerHTML = row.sets.map(id => {
       const set = catalog.setById.get(id);
       return '<a class="link" href="#set/' + esc(id) + '">' + esc(set.title) + ' · 查看整套 ' + set.rows.length + ' 张 →</a>';
-    }).join(" ");
-    const nearby = window.MemeSearch.related(catalog, row, 3);
-    nearby.forEach(other => {
-      const link = document.createElement("a");
-      link.className = "link";
-      link.href = "#m/" + other.item.id;
-      const image = document.createElement("img");
-      image.alt = "";
-      image.loading = "lazy";
-      const src = window.GhImg?.preview(other.item.url, other.charMeta.id, other.subId);
-      if (src) {
-        image.onerror = () => image.remove();
-        image.src = src;
-        link.appendChild(image);
+    }).join("");
+    function group(title, hits) {
+      if (!hits.length) return;
+      const heading = document.createElement("h3");
+      heading.textContent = title;
+      const cards = document.createElement("div");
+      cards.className = "detail-picks";
+      related.append(heading, cards);
+      for (const { row: other, reason } of hits) {
+        const link = document.createElement("a");
+        link.className = "link";
+        link.href = "#m/" + other.item.id;
+        const src = window.GhImg?.preview(other.item.url, other.charMeta.id, other.subId);
+        if (src) {
+          const image = new Image();
+          image.alt = "";
+          image.loading = "lazy";
+          image.onerror = () => image.remove();
+          image.src = src;
+          link.append(image);
+        }
+        const label = document.createElement("span");
+        label.textContent = other.item.title;
+        link.append(label);
+        if (reason) {
+          const why = document.createElement("small");
+          why.textContent = "同样有「" + reason + "」";
+          link.append(why);
+        }
+        link.onclick = event => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          openDetail(other);
+        };
+        cards.append(link);
       }
-      link.append(other.item.title);
-      link.onclick = event => {
-        if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-        event.preventDefault();
-        openDetail(other);
-      };
-      $("related").appendChild(link);
-    });
-
-    $("related").hidden = !row.sets.length;
-    $("related").scrollLeft = 0;
+    }
+    group("同套作品", window.MemeSearch.related(catalog, row, 3).map(row => ({ row })));
+    group("相似表情", window.MemeSearch.similar(catalog, row));
+    related.hidden = !related.childElementCount;
     el.imageDialog.querySelector(".detail-tools").scrollTop = 0;
     loadDetailImage(current);
     if (!el.imageDialog.open) el.imageDialog.showModal();
@@ -1333,11 +1373,25 @@
     $("shareCheck").ontoggle = () => {
       if ($("shareCheck").open) $("shareCheck").scrollIntoView({ block: "nearest", behavior: "instant" });
     };
-    $("copyLink").onclick = async () => {
+    $("detailUndo").querySelector("button").onclick = () => {
+      if (detail?.row !== undoFavoriteRow) return;
+      const restored = favorites.undo();
+      undoFavoriteRow = null;
+      $("favoriteNotice").hidden = true;
+      library.refresh();
+      syncDetailFavorite();
+      showDetailStatus(restored ? "已恢复收藏" : "收藏已变更，请重新收藏");
+      focusQuietly($("detailFavorite"));
+    };
+    $("copyLink").onclick = $("copyOriginal").onclick = async event => {
       const active = detail;
-      const url = detailUrl(active);
+      const url = event.currentTarget.id === "copyOriginal" ? active.url : detailUrl(active);
       const copied = await copyText(url, el.imageDialog);
-      if (detail === active) showDetailStatus(copied ? "链接已复制" : "请手动复制 " + url);
+      if (detail === active) {
+        $("detailLinks").open = !copied;
+        showDetailStatus(copied ? "链接已复制" : "请手动复制 " + url);
+        if (copied) focusQuietly($("detailLinks").querySelector("summary"));
+      }
     };
     $("shareImage").onclick = $("shareLink").onclick = async event => {
       const active = detail;

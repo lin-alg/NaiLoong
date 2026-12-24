@@ -1063,3 +1063,21 @@
   .home-page *, .home-page *::before, .home-page *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
   #frontShelf { overflow-x: auto; touch-action: auto; }
 }
+
+/* 详情标签和推荐在窄屏内换行，不依赖横向滑动。 */
+#imageDialogTags { flex-wrap: wrap; max-height: 17dvh; overflow-x: hidden; }
+#imageDialogTags .tag { max-width: 100%; white-space: normal; }
+#imageDialogTags .tag[hidden] { display: none; }
+#imageDialogTags .tag-expand { min-height: 36px; padding: 4px 9px; font-size: 13px; }
+#detailLinks summary { padding: 11px 0; cursor: pointer; font-weight: 700; }
+#detailLinks button, #detailUndo button { min-height: 44px; font-size: 14px; }
+#related { flex-direction: column; align-items: stretch; margin: 0; overflow: visible; }
+#related h3 { font-size: 15px; margin: 6px 0 0; }
+.detail-picks { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+#related .detail-picks .link { flex-direction: column; padding: 6px; text-align: center; border-radius: 10px; }
+#related .detail-picks img { width: 100%; height: clamp(68px,10dvh,104px); }
+.detail-picks span, .detail-picks small { overflow-wrap: anywhere; line-height: 1.4; }
+.detail-picks small { color: var(--accent); margin-top: auto; }
+@media (max-width: 900px) {
+  #grid .favorite-btn, #grid .download-btn { width: 44px; min-width: 44px; min-height: 44px; height: 44px; }
+}
