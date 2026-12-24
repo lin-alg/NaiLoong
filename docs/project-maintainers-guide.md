@@ -84,6 +84,8 @@ python -m unittest discover -s tools/meme-similarity -p "test_*.py" -v
 
 `app.js` 从 `data/manifest.json` 读取角色和分类，再加载各分类文件及该角色的 `tags.json`。`search.js` 解析标签，建立搜索和筛选索引；维度显示名来自 `data/tag-translations.json`。
 
+搜索先显示直接命中，再分组显示相关结果。两组共用筛选、计数和分页。直接命中要求关键词全部匹配。仅符合相关词、旧维度标签或描述的候选可进入相关组。手动选择的角色、媒体和其他筛选条件始终生效。单图搜索按完整专题名匹配成员，避免把标题片段套给所有成员。搜学校时，校级图可填完整校名作关键词，院级图填完整院名，保留校名在标题中的匹配。
+
 列表根据条目的 `url` 推导主仓库 `preview` 分支中的 WebP 地址。`ghimg.js` 负责 GitHub 图片地址转换和请求失败后的回退。详情先显示预览，原图读取成功后替换。下载和分享使用原始文件，复制静图会转换为 PNG。桌面右键菜单保留下载原图、复制图片 URL 和复制 Markdown，手机长按原图使用浏览器菜单。
 
 桌面详情提供下载原图、复制链接和浏览器支持的静图复制。「分享原图」显示在以触屏为主要输入方式的设备上。测试时使用手机信任的 HTTPS 站点。通过局域网 IP 打开的 HTTP 页面通常无法调起系统分享。即使能显示图片，浏览器也需要读到原始文件，并支持分享该文件类型。若无法分享，可下载后从聊天应用发送。复制或分享详情链接前，确认接收方也能访问该地址。
@@ -182,6 +184,7 @@ python scripts/migrate_ids_media.py
 | 字段 | 形式 | 用途 |
 | :--- | :--- | :--- |
 | `aliases`、`keywords` | 非空字符串数组 | 用户确实会输入的别名和具体画面词 |
+| `related` | 非空字符串数组 | 有画面依据的弱关联词，整词匹配。例如被窝里刷手机可关联「睡觉」 |
 | `alsoRoles` | 角色 ID 字符串数组 | 同框作品的其他角色，不重复写主角色 |
 | `reaction`、`form`、`topic`、`scene` | 已登记词键的字符串数组 | 聊天反应、造型、主题和场景 |
 | `caption`、`description` | 字符串 | 原图可见文字、给读屏用户的画面描述 |
@@ -190,7 +193,9 @@ python scripts/migrate_ids_media.py
 
 #### 词表与合集：`data/catalog/`
 
-`facets.json` 登记 `reaction`、`form`、`topic`、`scene` 的可用值。根对象包含 `version: 1`、可选的 `minCount`（默认 0）和按显示顺序排列的 `dimensions`；每个维度有稳定 `id`、中英文 `zh` / `en` 和 `values` 数组。每个值同样有稳定 slug `id` 与中英文名称，可选 `synonyms`（已核实的同义词）及布尔值 `quick`。值键由维度限定；显示名可以修订，键不得复用。
+`facets.json` 登记 `reaction`、`form`、`topic`、`scene` 的可用值。根对象包含 `version: 1`、可选的 `minCount`（默认 0）和按显示顺序排列的 `dimensions`；每个维度有稳定 `id`、中英文 `zh` / `en` 和 `values` 数组。每个值同样有稳定 slug `id` 与中英文名称，可选 `synonyms`（已核实的同义词）、`related`（非空关联词数组）及布尔值 `quick`。值键由维度限定；显示名可以修订，键不得复用。
+
+条目的 `related` 不得重复本条的别称或关键词。词表值的 `related` 不得重复本值的中英文名或同义词。校验时会统一全半角、大小写和空白。只有适用于整类的关联才放在词表中。例如「工作」可关联「下班」，具体拍到下班的单图还可以用关键词直接命中。同一张图有直接依据时只在直接组出现。
 
 全库筛选器展示当前结果中数量达到 `minCount` 的标准标签，专题和收藏内有匹配即可展示。已经选中的标签即使暂时低于阈值也会保留，方便取消筛选。`quick` 只用于高覆盖、边界清楚的主快捷入口。旧角色的 `tags.json` 不参与主分类，选定角色后作为“角色进阶”筛选显示。`aliases` 和 `keywords` 只参与文本搜索，`reaction`、`form`、`topic`、`scene` 才参与结构化筛选。加入新词前先确认边界和检索价值，并用反例说明易混词。
 
@@ -198,7 +203,7 @@ python scripts/migrate_ids_media.py
 
 新增词键时写明含义、检索用途及易混淆的反例。浏览器差异编辑器只为本轮扫描到的新图或修订图提供 `info` JSON 字段；Tk 编辑器可为选中的条目编辑 `info`。两者都不会创建词表。独立修改旧条目时，由维护者审核最小 JSON 差异 PR。所有写入仍经过 validator。维护者集中整理合集文件，普通单图投稿不需要编辑 `sets.json`。
 
-`python scripts/classify_facets.py` 根据现有人工专题成员和保守的标题规则预览缺失的语义标签；加 `--apply` 后写入。脚本不会覆盖已有 `info.reaction/form/topic/scene`。运行后必须复核抽样结果并执行 `python scripts/validate_data.py`；`tests/test_taxonomy_coverage.py` 会检查实际展示的词键达到 `minCount`，避免重新出现只有一两张图的标签。
+`python scripts/classify_facets.py` 根据现有人工专题成员和保守的标题规则预览缺失的语义标签；加 `--apply` 后写入。脚本不会覆盖已有 `info.reaction/form/topic/scene`。条目若已填写关键词、相关词、配字或描述，脚本保留其余留空维度。运行后必须复核抽样结果并执行 `python scripts/validate_data.py`；`tests/test_taxonomy_coverage.py` 会检查实际展示的词键达到 `minCount`，避免重新出现只有一两张图的标签。
 
 专题不以张数作为硬门槛：5～9 张也可以是完整自然的专题，10 张以上只是更容易独立成组。新增或调整专题必须逐成员确认主题，不能按单个汉字或关键词命中硬凑；跨主题成员应拆分，拆后仍自然完整的小专题可以保留。封面要能代表整套，成员顺序应有意义。
 
@@ -268,9 +273,11 @@ python scripts/migrate_ids_media.py
 
 ```json
 {
-  "smile": { "en": "Smile strength", "zh": "笑容强度" }
+  "smile": { "en": "Smile strength", "zh": "笑容强度", "filterOnly": true }
 }
 ```
+
+可选布尔值 `filterOnly` 默认为 `false`。设为 `true` 后，旧维度仍可在角色筛选中使用，旧标签不再自动参与图库文本检索。
 
 调整维度顺序会改变数组标签的位置；修改已有序号会改变它的含义。两种改动都要同步迁移受影响的条目。
 

@@ -11,6 +11,10 @@
     "info": {
       "reaction": [
         "angry"
+      ],
+      "keywords": [
+        "皱眉",
+        "瞪眼"
       ]
     }
   },
@@ -22,7 +26,12 @@
       0,
       1
     ],
-    "id": "m-7877f4baad43788c1bcde275"
+    "id": "m-7877f4baad43788c1bcde275",
+    "info": {
+      "keywords": [
+        "摇晃"
+      ]
+    }
   },
   {
     "title": "不倒蛋滚回来啦",
@@ -32,6 +41,13 @@
       0,
       1
     ],
-    "id": "m-7a8c96eafc01ea2e575e1ce8"
+    "id": "m-7a8c96eafc01ea2e575e1ce8",
+    "info": {
+      "keywords": [
+        "滚动",
+        "不倒翁",
+        "翻滚"
+      ]
+    }
   }
 ]

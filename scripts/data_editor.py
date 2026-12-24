@@ -908,7 +908,7 @@ class DataEditor:
                 for key, value in translations.items():
                     if key != dimension:
                         new_translations[key] = value
-                new_translations[new_dimension] = {"zh": zh, "en": en}
+                new_translations[new_dimension] = {**names, "zh": zh, "en": en}
                 translations.clear()
                 translations.update(new_translations)
                 new_dimensions = tag_dimensions(tags)

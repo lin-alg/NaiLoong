@@ -24,6 +24,7 @@
             flat: flat.length,
             cat: catKey,
             local: Number(localKey),
+            filterOnly: dimensionNames?.[catKey]?.filterOnly === true,
             label: String(values[localKey])
           };
           cat.items.push(rec);
@@ -135,35 +136,42 @@
       interleave(Array.from(position % 2 ? [...subs.values()].reverse() : subs.values(), sub =>
         sub.items.map(item => {
           const row = indexedItem(item, tagIndex);
-          const { tags, labels } = row;
+          const { tags } = row;
           const info = item.info || {};
           const media = mediaOf(sub.meta);
           const facets = { role: [meta.id, ...(info.alsoRoles || [])], media: [media], sub: [sub.meta.id] };
+          const textLabels = [];
           for (const id of tags) {
             const rec = tagIndex.byFlat.get(id);
             facets["tag:" + rec.cat] = [String(rec.local)];
+            if (!rec.filterOnly) textLabels.push(rec.label);
           }
           const concepts = [];
+          const relatedTerms = [...(info.related || [])];
           for (const [key, values] of terms) {
             if (!info[key]) continue;
             facets[key] = info[key];
             for (const slug of info[key]) {
               const value = values.get(slug);
-              if (value) concepts.push(value.zh, value.en, ...(value.synonyms || []));
+              if (value) {
+                concepts.push(value.zh, value.en, ...(value.synonyms || []));
+                relatedTerms.push(...(value.related || []));
+              }
             }
           }
           const roleNames = facets.role.map(id => roles.get(id)?.meta.name).filter(Boolean);
+          // 标题原样展示，单独署名不参与内容检索。
+          const title = item.title.split(/\s*[-—]{2,}\s*by\s*[:：]/i, 1)[0];
           const fields = [
-            [item.title], info.aliases || [], [item.title, info.caption], info.keywords || [],
-            [...labels, ...concepts], [...roleNames, sub.meta.name],
-            [info.description]
+            [title], info.aliases || [], [info.caption], info.keywords || [],
+            concepts, [...roleNames, sub.meta.name], [], relatedTerms, textLabels, [info.description]
           ].map(values => values.filter(Boolean).map(normalize));
           // 连写只接受完整的角色名和已登记的叫法，不任意拆分汉字。
           if (fields[1].length || fields[3].length) {
             const names = fields[1].concat(fields[3]);
             row.compound = roleNames.flatMap(role => names.map(name => normalize(role) + name));
           }
-          Object.assign(row, { charMeta: meta, subId: sub.meta.id, media, facets, fields, sets: [] });
+          Object.assign(row, { charMeta: meta, roleName: normalize(meta.name), subId: sub.meta.id, media, facets, fields, sets: [] });
           if (item.id) byId.set(item.id, row);
           return row;
         })
@@ -177,7 +185,16 @@
         if (!row) continue;
         members.push(row);
         row.sets.push(set.id);
-        row.fields[5].push(...[set.title, member.group, ...(member.terms || [])].filter(Boolean).map(normalize));
+        const terms = [member.group, ...(member.terms || [])].filter(Boolean).map(normalize);
+        row.fields[6].push(normalize(set.title), ...terms);
+        if (terms.length) row.memberTerms = (row.memberTerms || []).concat(terms);
+        if (member.terms?.length) {
+          row.compound ||= [];
+          for (const role of row.facets.role) {
+            const name = roles.get(role)?.meta.name;
+            if (name) row.compound.push(...member.terms.map(term => normalize(name + term)));
+          }
+        }
         if (member.group) row.facets["group:" + set.id] = [member.group];
       }
       if (members.length) setById.set(set.id, { ...set, rows: members });
@@ -214,33 +231,75 @@
     return rows.concat(sequence.slice(next));
   }
 
-  function rank(row, tokens, phrase) {
+  // 较短的英文词必须独立，例如 OK 不应截自 heartbroken。
+  function contains(value, token, keywords) {
+    const latin = /^[a-z0-9]+$/.test(token);
+    for (let at = value.indexOf(token); at >= 0; at = value.indexOf(token, at + 1)) {
+      const end = at + token.length;
+      if (latin && (/[a-z0-9]/.test(value[at - 1] || "") || /[a-z0-9]/.test(value[end] || ""))) continue;
+      // 不能把前缀和另一个完整物件词的开头拼成新名称。
+      if (keywords?.some(word => {
+        const start = value.indexOf(word, at + 1);
+        return start > at && start < end && start + word.length > end;
+      })) continue;
+      return true;
+    }
+    return false;
+  }
+
+  const RELATED = 8;
+  function matchLevel(row, token, setTitle) {
+    if (row.hay.includes(token)) {
+      const [titles, aliases, captions, keywords, concepts, roles, sets, related, labels, descriptions] = row.fields;
+      if (titles.includes(token)) return 0;
+      if (aliases.includes(token)) return 1;
+      if (row.roleName === token) return 1;
+      const titleHit = titles.some(v => contains(v, token, keywords));
+      if (titleHit && keywords.includes(token)) return 2;
+      if (titleHit) return 3;
+      if (captions.some(v => contains(v, token))) return 2;
+      if (keywords.includes(token)) return 4;
+      if (keywords.some(v => contains(v, token)) || concepts.includes(token)) return 5;
+      // 别套的名称不能仅凭共享成员带出当前专题。
+      const setMatch = setTitle === undefined ? sets.includes(token) :
+        setTitle === token || row.memberTerms?.includes(token);
+      if (roles.some(v => contains(v, token)) || setMatch) return 6;
+      if (row.compound?.includes(token)) return 7;
+      if (related.includes(token)) return RELATED;
+      if (labels.includes(token)) return RELATED + 1;
+      if (descriptions.some(v => contains(v, token))) return RELATED + 2;
+      return -1;
+    }
+    return row.compound?.includes(token) ? 7 : -1;
+  }
+
+  function rank(row, tokens, phrase, stride, setTitle) {
     if (row.fields[0][0] === phrase) return 0;
     let worst = 0;
     let sum = 0;
     for (const token of tokens) {
-      const level = row.hay.includes(token)
-        ? row.fields.findIndex((values, i) => i < 2 ? values.includes(token) : values.some(value => value.includes(token)))
-        : row.compound?.includes(token) ? row.fields.length : -1;
+      const level = matchLevel(row, token, setTitle);
       if (level < 0) return -1;
       worst = Math.max(worst, level);
       sum += level;
     }
-    return 1 + worst * (tokens.length * row.fields.length + 1) + sum;
+    return 1 + worst * stride + sum;
   }
 
   // 只差一个维度的记录仍计入该维度，便于在空结果时放宽条件。
   function query(source, text, filters = {}) {
     const phrase = normalize(text);
     const tokens = tokenize(phrase);
+    const stride = tokens.length * (RELATED + 2) + 1;
     const selected = Object.entries(filters).filter(([, values]) => values.length);
     const counts = Object.create(null);
     const relaxed = Object.create(null);
     let textMatches = 0;
     const rows = [];
     const scores = new Map();
+    let directCount = 0;
     for (const row of source) {
-      const score = tokens.length ? rank(row, tokens, phrase) : 0;
+      const score = tokens.length ? rank(row, tokens, phrase, stride) : 0;
       if (score < 0) continue;
       textMatches++;
       let missed = "";
@@ -253,6 +312,7 @@
       if (missed === "*") continue;
       if (!missed) {
         rows.push(row);
+        if (score <= RELATED * stride) directCount++;
         if (tokens.length) scores.set(row, score);
       } else {
         relaxed[missed] = (relaxed[missed] || 0) + 1;
@@ -265,9 +325,8 @@
       }
     }
     if (tokens.length) rows.sort((a, b) => scores.get(a) - scores.get(b));
-    return { rows, counts, relaxed, textMatches };
+    return { rows, directCount, counts, relaxed, textMatches };
   }
-
   function page(rows, requested, size) {
     const pages = Math.max(1, Math.ceil(rows.length / size));
     const number = Math.max(1, Math.min(requested, pages));

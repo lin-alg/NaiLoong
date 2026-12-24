@@ -586,12 +586,16 @@
       const more = $("moreMemes");
       more.hidden = remaining <= 0 || batches >= 8 || (batches + 1) * state.pageSize > 128;
       more.textContent = "再看 " + Math.min(remaining, state.pageSize) + " 张 ↓";
-      drawScope();
 
       $("subTabs").innerHTML = ["", ...choices].map(value =>
         choice(state.filters, result.counts, "media", value, media[value] || "全部", false)).join("");
       drawConditions();
-      $("resultCount").innerHTML = result.rows.length.toLocaleString("zh-CN") + " 张<span>表情</span>";
+      const relatedCount = result.rows.length - result.directCount;
+      page.directCount = result.directCount;
+      $("resultCount").innerHTML = relatedCount
+        ? result.directCount + " 直接 · " + relatedCount + " 相关"
+        : result.rows.length.toLocaleString("zh-CN") + " 张<span>表情</span>";
+      drawScope();
       $("randomBtn").hidden = result.rows.length < 2;
       drawEmpty();
       renderCards(page, result.rows.length, state.pageSize);

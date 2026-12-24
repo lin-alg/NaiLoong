@@ -11,15 +11,14 @@
           "id": "laugh",
           "zh": "大笑",
           "en": "Laugh",
-          "synonyms": ["狂笑", "笑死", "开怀大笑", "捧腹大笑", "爆笑"],
+          "synonyms": ["狂笑", "笑死", "开怀大笑", "捧腹大笑", "爆笑", "哈哈哈", "哈哈"],
           "quick": true
         },
         {
           "id": "question",
           "zh": "疑惑",
           "en": "Confused",
-          "synonyms": ["问号", "困惑", "不解"],
-          "quick": true
+          "synonyms": ["问号", "疑问", "困惑", "不解"]
         },
         {
           "id": "angry",
@@ -31,7 +30,7 @@
           "id": "cry",
           "zh": "难过",
           "en": "Sad",
-          "synonyms": ["哭", "悲伤", "悲痛"]
+          "synonyms": ["悲伤", "悲痛"]
         },
         {
           "id": "watch",
@@ -43,14 +42,14 @@
           "id": "peek",
           "zh": "探头",
           "en": "Peeking",
-          "synonyms": ["张望", "偷看"],
-          "quick": true
+          "synonyms": ["探出头"],
+          "related": ["张望", "偷看"]
         },
         {
           "id": "speechless",
           "zh": "无语",
           "en": "Speechless",
-          "synonyms": ["无奈", "尴尬", "无言", "沉默"]
+          "synonyms": ["无言"]
         }
       ]
     },
@@ -81,7 +80,7 @@
           "id": "object",
           "zh": "器物与道具",
           "en": "Objects and props",
-          "synonyms": ["器物", "物品", "家电", "家具", "交通工具"]
+          "synonyms": ["器物", "物品", "道具"]
         }
       ]
     },
@@ -94,37 +93,36 @@
           "id": "campus",
           "zh": "校园学习",
           "en": "Campus",
-          "synonyms": ["校园", "学校", "大学", "校徽", "学习"]
+          "synonyms": ["校园", "学校"]
         },
         {
           "id": "art",
           "zh": "艺术创作",
           "en": "Art",
-          "synonyms": ["艺术", "名画", "海报", "雕塑", "绘画"]
+          "synonyms": ["艺术"]
         },
         {
           "id": "food",
           "zh": "美食",
           "en": "Food",
-          "synonyms": ["食物", "吃喝", "餐厅", "烘焙"]
+          "synonyms": ["食物", "吃喝"]
         },
         {
           "id": "fantasy",
           "zh": "奇幻",
           "en": "Fantasy",
-          "synonyms": ["魔幻", "神话", "超级英雄", "童话"]
+          "synonyms": ["魔幻"]
         },
         {
           "id": "animals",
           "zh": "动物",
-          "en": "Animals",
-          "synonyms": ["动物", "宠物", "海洋动物", "昆虫"]
+          "en": "Animals"
         },
         {
           "id": "daily",
           "zh": "日常",
           "en": "Daily life",
-          "synonyms": ["生活", "休闲", "出行", "社交"]
+          "synonyms": ["生活"]
         }
       ]
     },
@@ -137,37 +135,37 @@
           "id": "indoor",
           "zh": "室内",
           "en": "Indoor",
-          "synonyms": ["家里", "房间", "室内"]
+          "synonyms": ["屋内"]
         },
         {
           "id": "outdoor",
           "zh": "户外",
           "en": "Outdoor",
-          "synonyms": ["室外", "街头", "自然"]
+          "synonyms": ["室外"]
         },
         {
           "id": "weather",
           "zh": "天气与天象",
           "en": "Weather and sky",
-          "synonyms": ["雨天", "雪天", "夕阳", "星空", "云海"]
+          "synonyms": ["天气", "天象"]
         },
         {
           "id": "holiday",
           "zh": "节日",
           "en": "Holiday",
-          "synonyms": ["圣诞", "新年", "春节", "生日"]
+          "synonyms": ["节庆"]
         },
         {
           "id": "work",
-          "zh": "工作通勤",
+          "zh": "工作",
           "en": "Work and commute",
-          "synonyms": ["上班", "打工", "下班", "地铁", "通勤"]
+          "synonyms": ["打工", "工作通勤"],
+          "related": ["上班", "下班"]
         },
         {
           "id": "study",
           "zh": "学习",
-          "en": "Study",
-          "synonyms": ["上课", "作业", "考试", "图书馆"]
+          "en": "Study"
         }
       ]
     }

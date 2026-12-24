@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import collections
 import json
+import re
 from pathlib import Path
 
 
@@ -29,7 +30,7 @@ TOPIC_SETS = {
     },
     "animals": {
         "animal-forms", "bird-friends", "insect-forms", "sea-animals", "land-mammals",
-        "dinosaurs-and-fantastic-beasts", "aquarium", "zodiac",
+        "dinosaurs-and-fantastic-beasts", "zodiac",
     },
     "daily": {
         "off-duty", "workday-rhythm", "sleep-and-rest", "phone-and-selfie", "late-night-scenes",
@@ -100,7 +101,7 @@ SCENE_SETS = {
     "holiday": {"festival-frog"},
     "weather": {"rainy-days", "snow-days", "sunset-and-dusk", "clouds-and-sky"},
     "work": {"workday-rhythm"},
-    "study": {"naiwa-big-learning", "reading-and-learning", "campus-emblems"},
+    "study": {"naiwa-big-learning", "reading-and-learning"},
     "indoor": {
         "furniture-and-home", "appliances-and-tools", "kitchen-chaos", "late-night-scenes",
         "reading-and-learning", "sleep-and-rest", "window",
@@ -128,9 +129,9 @@ SCENE_WORDS = {
         "警察", "保安", "工人", "农民", "服务员", "白领", "西装", "制服",
     ],
     "study": [
-        "学习", "上课", "下课", "作业", "考试", "老师", "学生", "同学", "校园", "大学",
-        "学校", "教室", "图书馆", "读书", "看书", "写作业", "答辩", "毕业", "学士",
-        "博士", "教授", "校徽",
+        "学习", "上课", "下课", "作业", "考试", "老师", "学生", "同学",
+        "教室", "图书馆", "读书", "看书", "写作业", "答辩", "毕业", "学士",
+        "博士", "教授",
     ],
     "indoor": [
         "室内", "家里", "房间", "卧室", "客厅", "厨房", "卫生间", "浴室", "厕所", "沙发",
@@ -211,8 +212,11 @@ def title_values(title, words):
 
 def suggestions(entry, set_ids):
     info = entry.get("info") if isinstance(entry.get("info"), dict) else {}
+    # 已有逐图检索信息时，留空的维度可能是审阅后的决定。
+    if any(info.get(key) for key in ("keywords", "related", "caption", "description")):
+        return {}
     result = {}
-    title = entry["title"]
+    title = re.split(r"[-—]{2,}\s*by\s*[:：]", entry["title"], maxsplit=1, flags=re.I)[0]
     if not info.get("reaction"):
         candidates = {key for key, ids in REACTION_SETS.items() if set_ids & ids}
         if not candidates:
@@ -235,8 +239,10 @@ def suggestions(entry, set_ids):
         else:
             if not candidates:
                 candidates = title_candidates
-            if "复活节岛" in title:
+            if "复活节岛" in title or "insect-forms" in set_ids:
                 candidates.discard("holiday")
+            if "tarot" in set_ids:
+                candidates.discard("weather")
             if "湖边长椅" in title:
                 candidates = {"outdoor"}
             elif "站票" in title or "靠窗" in title:

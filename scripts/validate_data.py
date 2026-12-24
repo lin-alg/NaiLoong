@@ -127,6 +127,8 @@ def validate_data(root: Path | str) -> list[str]:
         dimension_names = {}
     else:
         for dimension, names in dimension_names.items():
+            if isinstance(names, dict) and "filterOnly" in names and type(names["filterOnly"]) is not bool:
+                errors.append(f"data/tag-translations.json: {dimension!r} filterOnly must be a boolean")
             if not isinstance(names, dict) or any(
                 not isinstance(names.get(language), str) or not names[language].strip()
                 for language in ("en", "zh")

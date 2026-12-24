@@ -8,7 +8,7 @@ import unicodedata
 
 ENTRY_ID = re.compile(r"m-[0-9a-f]{24}\Z")
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
-INFO_ARRAYS = {"aliases", "keywords", "alsoRoles", "reaction", "form", "topic", "scene"}
+INFO_ARRAYS = {"aliases", "keywords", "related", "alsoRoles", "reaction", "form", "topic", "scene"}
 FACET_FIELDS = {"reaction", "form", "topic", "scene"}
 INFO_FIELDS = INFO_ARRAYS | {"caption", "description"}
 FACET_DIMENSIONS = {"reaction", "form", "topic", "scene"}
@@ -41,6 +41,21 @@ def _string_array(value, owner, field, errors):
     return result
 
 
+def _check_related(record, direct_fields, owner, errors):
+    related = record.get("related")
+    if not isinstance(related, list):
+        return
+    direct = set()
+    for field in direct_fields:
+        values = record.get(field)
+        if isinstance(values, str):
+            values = [values]
+        if isinstance(values, list):
+            direct.update(_normalized(word) for word in values if isinstance(word, str))
+    if any(_normalized(word) in direct for word in related if isinstance(word, str)):
+        errors.append(f"{owner}: related must not repeat direct search terms")
+
+
 def validate_new_contract(entries, role_ids, facets, sets, errors):
     """Validate optional per-entry metadata and catalog relationships.
 
@@ -67,6 +82,7 @@ def validate_new_contract(entries, role_ids, facets, sets, errors):
         _unknown_keys(info, INFO_FIELDS, owner, errors, "info key")
         for field in INFO_ARRAYS & set(info):
             _string_array(info[field], owner, f"info.{field}", errors)
+        _check_related(info, ("aliases", "keywords"), f"{owner} info", errors)
         for field in ("caption", "description"):
             if field in info and (not isinstance(info[field], str) or not info[field].strip()):
                 errors.append(f"{owner}: info.{field} must be a non-empty string")
@@ -183,7 +199,7 @@ def validate_facets(value, errors):
             if not isinstance(item, dict):
                 errors.append(f"{item_where}: expected an object")
                 continue
-            _unknown_keys(item, {"id", "zh", "en", "synonyms", "quick"}, item_where, errors)
+            _unknown_keys(item, {"id", "zh", "en", "synonyms", "related", "quick"}, item_where, errors)
             item_id = item.get("id")
             if not isinstance(item_id, str) or not SLUG.fullmatch(item_id):
                 errors.append(f"{item_where}: id must be a lowercase slug")
@@ -196,6 +212,9 @@ def validate_facets(value, errors):
                     errors.append(f"{item_where}: {field} must be a non-empty string")
             if "synonyms" in item:
                 _string_array(item["synonyms"], item_where, "synonyms", errors)
+            if "related" in item:
+                _string_array(item["related"], item_where, "related", errors)
+                _check_related(item, ("zh", "en", "synonyms"), item_where, errors)
             if "quick" in item and not isinstance(item["quick"], bool):
                 errors.append(f"{item_where}: quick must be a boolean")
     return dimensions

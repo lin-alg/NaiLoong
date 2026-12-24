@@ -543,6 +543,15 @@
 }
 .home-page #grid.flow { grid-auto-rows: 4px; row-gap: 0; grid-auto-flow: row dense; }
 .home-page #grid.flow > * { grid-row-end: span 72; }
+.home-page #grid.flow.has-related { grid-auto-flow: row; }
+.home-page #grid.flow .related-heading { grid-row-end: span 12; }
+.home-page #grid .related-heading {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-muted);
+  font-size: 17px;
+}
 #grid .card, #grid .skeleton { margin: 0; border-radius: 0; min-width: 0; background: transparent; border: none; box-shadow: none; }
 #grid .card { will-change: auto; animation: none; transition: none; transform: none; }
 #grid .card-media { border: 1px solid var(--border-muted); background: var(--surface); border-radius: 7px; overflow: hidden; }

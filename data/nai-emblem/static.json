@@ -10,9 +10,6 @@
     "info": {
       "topic": [
         "campus"
-      ],
-      "scene": [
-        "study"
       ]
     }
   },
@@ -28,8 +25,9 @@
       "topic": [
         "campus"
       ],
-      "scene": [
-        "study"
+      "keywords": [
+        "校徽",
+        "蓝色"
       ]
     }
   },
@@ -45,8 +43,11 @@
       "topic": [
         "campus"
       ],
-      "scene": [
-        "study"
+      "keywords": [
+        "南京农业大学",
+        "麦穗",
+        "托腮",
+        "立体"
       ]
     }
   },
@@ -62,8 +63,11 @@
       "topic": [
         "campus"
       ],
-      "scene": [
-        "study"
+      "keywords": [
+        "南京农业大学",
+        "睡帽",
+        "抱枕",
+        "蓝色"
       ]
     }
   },
@@ -79,9 +83,7 @@
       "topic": [
         "campus"
       ],
-      "scene": [
-        "study"
-      ]
+      "caption": "这是成理的"
     }
   },
   {
@@ -96,8 +98,11 @@
       "topic": [
         "campus"
       ],
-      "scene": [
-        "study"
+      "reaction": [
+        "laugh"
+      ],
+      "keywords": [
+        "校徽"
       ]
     }
   },
@@ -112,9 +117,6 @@
     "info": {
       "topic": [
         "campus"
-      ],
-      "scene": [
-        "study"
       ]
     }
   },
@@ -130,8 +132,11 @@
       "topic": [
         "campus"
       ],
-      "scene": [
-        "study"
+      "reaction": [
+        "laugh"
+      ],
+      "keywords": [
+        "校徽"
       ]
     }
   },
@@ -147,8 +152,12 @@
       "topic": [
         "campus"
       ],
-      "scene": [
-        "study"
+      "reaction": [
+        "laugh"
+      ],
+      "keywords": [
+        "TUM",
+        "校徽"
       ]
     }
   },
@@ -163,9 +172,6 @@
     "info": {
       "topic": [
         "campus"
-      ],
-      "scene": [
-        "study"
       ]
     }
   },
@@ -181,8 +187,11 @@
       "topic": [
         "campus"
       ],
-      "scene": [
-        "study"
+      "keywords": [
+        "CQUPT",
+        "3G",
+        "切换3G模式",
+        "校徽"
       ]
     }
   },
@@ -198,8 +207,9 @@
       "topic": [
         "campus"
       ],
-      "scene": [
-        "study"
+      "keywords": [
+        "3G",
+        "CHONGQING UNIVERSITY OF POSTS AND TELECOMMUNICATIONS"
       ]
     }
   },
@@ -220,6 +230,11 @@
       ],
       "form": [
         "costume"
+      ],
+      "keywords": [
+        "学士帽",
+        "书包",
+        "HQU"
       ]
     }
   },
@@ -234,9 +249,6 @@
     "info": {
       "topic": [
         "campus"
-      ],
-      "scene": [
-        "study"
       ]
     }
   },
@@ -255,8 +267,9 @@
       "topic": [
         "campus"
       ],
-      "scene": [
-        "study"
+      "keywords": [
+        "蓝色",
+        "校徽"
       ]
     }
   },
@@ -271,9 +284,6 @@
     "info": {
       "topic": [
         "campus"
-      ],
-      "scene": [
-        "study"
       ]
     }
   },
@@ -289,8 +299,9 @@
       "topic": [
         "campus"
       ],
-      "scene": [
-        "study"
+      "keywords": [
+        "群招募",
+        "二维码"
       ]
     }
   },
@@ -306,8 +317,12 @@
       "topic": [
         "campus"
       ],
-      "scene": [
-        "study"
+      "reaction": [
+        "laugh"
+      ],
+      "keywords": [
+        "校徽",
+        "折纸"
       ]
     }
   },
@@ -323,8 +338,10 @@
       "topic": [
         "campus"
       ],
-      "scene": [
-        "study"
+      "caption": "暨南大学 JNU",
+      "keywords": [
+        "敬礼",
+        "校徽"
       ]
     }
   },
@@ -340,8 +357,8 @@
       "topic": [
         "campus"
       ],
-      "scene": [
-        "study"
+      "keywords": [
+        "校徽"
       ]
     }
   },
@@ -360,8 +377,8 @@
       "topic": [
         "campus"
       ],
-      "scene": [
-        "study"
+      "keywords": [
+        "校徽"
       ]
     }
   }

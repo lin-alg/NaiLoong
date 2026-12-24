@@ -1,7 +1,8 @@
 {
   "smile": {
     "en": "Smile strength",
-    "zh": "笑容强度"
+    "zh": "笑容强度",
+    "filterOnly": true
   },
   "age limit": {
     "en": "Age limit",

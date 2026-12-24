@@ -39,7 +39,11 @@ class TaxonomyCoverageTests(unittest.TestCase):
                         f"quick facet {field}={value['id']} is too sparse",
                     )
 
-        self.assertEqual(visible["reaction"], {"laugh", "question", "speechless", "peek"})
+        self.assertEqual(visible["reaction"], {"laugh"})
+        # 疑问句、普通注视和安静站立不应自动补成高覆盖反应。
+        for key in ("question", "speechless", "peek"):
+            self.assertGreater(counts["reaction"][key], 0)
+            self.assertLess(counts["reaction"][key], facets["minCount"])
         self.assertEqual(visible["form"], {"animal", "produce", "costume", "object"})
         self.assertEqual(visible["topic"], {"campus", "art", "food", "fantasy", "animals", "daily"})
         self.assertEqual(visible["scene"], {"indoor", "outdoor", "weather", "holiday", "work", "study"})
@@ -53,6 +57,22 @@ class TaxonomyCoverageTests(unittest.TestCase):
         proposed = suggestions(entry, {"laugh-out-loud", "art-gallery"})
         self.assertNotIn("reaction", proposed)
         self.assertNotIn("topic", proposed)
+
+    def test_classifier_does_not_recreate_removed_facets(self):
+        for field, value in (("related", ["通勤"]), ("keywords", ["制服"]), ("caption", "OK")):
+            with self.subTest(field=field):
+                self.assertEqual(suggestions(
+                    {"title": "水族馆夜班保安", "info": {field: value}}, {"aquarium"}
+                ), {})
+        for title, collections, field in [
+            ("学校奶校徽", {"campus-emblems"}, "scene"),
+            ("绷住——by：爱摸鱼的人", set(), "scene"),
+            ("塔罗·月亮", {"tarot"}, "scene"),
+            ("奶圣诞树虫", {"insect-forms"}, "scene"),
+            ("研究逃生路线", {"aquarium"}, "topic"),
+        ]:
+            with self.subTest(title=title):
+                self.assertNotIn(field, suggestions({"title": title}, collections))
 
     def test_classifier_avoids_known_title_traps(self):
         cases = [

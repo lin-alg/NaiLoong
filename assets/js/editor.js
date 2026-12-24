@@ -199,7 +199,7 @@
           esc(entry.title) + '" placeholder="输入表情标题"></div>' +
         '<div class="field field-wide"><label for="info-' + esc(item.id) + '">语义信息（JSON，可留空）</label>' +
           '<textarea data-info-id="' + esc(item.id) + '" id="info-' + esc(item.id) + '" aria-describedby="info-help-' + esc(item.id) + ' info-error-' + esc(item.id) + '" rows="5" spellcheck="false" placeholder="{&quot;aliases&quot;:[&quot;别名&quot;]}">' +
-          esc(entry.infoText) + '</textarea><span class="field-note" id="info-help-' + esc(item.id) + '">可编辑 aliases、keywords、alsoRoles、reaction、form、topic、scene、caption、description。留空会移除已有 info。</span>' +
+          esc(entry.infoText) + '</textarea><span class="field-note" id="info-help-' + esc(item.id) + '">可编辑 aliases、keywords、related（仅相关）、alsoRoles、reaction、form、topic、scene、caption、description。留空会移除已有 info。</span>' +
           '<span class="field-note is-error" data-info-error="' + esc(item.id) + '" id="info-error-' + esc(item.id) + '" hidden></span></div>' +
         '<div class="tags-editor" data-tags-for="' + esc(item.id) + '">' +
           (role ? tagOptions(role, item.id, entry.tags) : '<p class="field-note field-wide">选择角色后显示对应标签。</p>') + '</div>' +

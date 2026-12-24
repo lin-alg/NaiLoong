@@ -139,6 +139,40 @@ assert.deepEqual(rankedRun("", { role: ["sidekick"] }).rows.map(row => row.item.
 // Counts describe available values after all other selected dimensions are applied.
 const combo = rankedRun("", { role: ["hero"], media: ["static"], "tag:customMood": ["8"] });
 assert.deepEqual(combo.rows.map(row => row.item.id), ["exact"]);
+
+// Related terms are deliberately weaker than every direct field, even across pages.
+{
+  const legacy = search.buildTagIndex({ mood: { 0: "大笑" } }, { mood: { zh: "情绪", filterOnly: true } });
+  const demo = search.catalog([role("one", "主角", legacy, {
+    static: [
+      { title: "路过", tags: [0], info: { related: ["睡觉", "刷手机"] } },
+      { title: "午睡", info: { keywords: ["睡觉"], related: ["下班"] } },
+      { title: "睡觉", info: { scene: ["commute"] } },
+      { title: "heartbroken" }, { title: "OK" },
+      { title: "奶马桶", info: { keywords: ["马桶"] } },
+      { title: "绷住——by：摸鱼" }
+    ],
+    animated: [{ title: "赶车", info: { scene: ["commute"], keywords: ["下班"] } }]
+  })], [{ id: "scene", values: [
+    { id: "commute", zh: "通勤", related: ["下班"] }
+  ] }]);
+  const lookup = (q, filters) => search.query(demo.rows, q, filters);
+  const sleep = lookup("睡觉");
+  assert.equal(sleep.directCount, 2);
+  assert.deepEqual(sleep.rows.map(r => r.item.title), ["睡觉", "午睡", "路过"]);
+  assert.equal(lookup("主角 睡觉").directCount, 2);
+  assert.equal(lookup("刷手机").directCount, 0);
+  assert.equal(lookup("下班").directCount, 1);
+  assert.equal(lookup("下班").rows.length, 3);
+  assert.equal(lookup("下班", { media: ["static"] }).directCount, 0);
+  assert.equal(lookup("下班", { media: ["static"] }).counts.media.get("animated"), 1);
+  assert.equal(lookup("ＯＫ").rows.length, 1);
+  assert.equal(lookup("奶马").rows.length, 0);
+  assert.equal(lookup("马桶").rows.length, 1);
+  assert.equal(lookup("摸鱼").rows.length, 0);
+  assert.equal(lookup("大笑").rows.length, 0);
+  assert.equal(lookup("", { role: ["one"], "tag:mood": ["0"] }).rows.length, 1);
+}
 assert.deepEqual([...combo.counts.role.keys()], ["hero"]);
 assert.deepEqual([...combo.counts.media.keys()].sort(), ["static", "unknown"]);
 assert.deepEqual([...combo.counts["tag:customMood"].keys()].sort(), ["7", "8"]);

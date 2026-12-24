@@ -68,7 +68,7 @@ class ValidateDataTests(unittest.TestCase):
         entries[0].update({
             "id": entry_id,
             "info": {
-                "aliases": ["大笑图"], "keywords": ["奶蛙"], "reaction": ["laughing"],
+                "aliases": ["大笑图"], "keywords": ["奶蛙"], "related": ["偷笑"], "reaction": ["laughing"],
                 "form": ["animal"], "topic": ["campus"], "scene": ["study"],
                 "caption": "哈哈", "description": "奶蛙大笑。",
             },
@@ -77,7 +77,7 @@ class ValidateDataTests(unittest.TestCase):
         self.write_json("data/catalog/facets.json", {
             "version": 1,
             "dimensions": [
-                {"id": "reaction", "zh": "反应", "en": "Reaction", "values": [{"id": "laughing", "zh": "大笑", "en": "Laughing", "quick": True}]},
+                {"id": "reaction", "zh": "反应", "en": "Reaction", "values": [{"id": "laughing", "zh": "大笑", "en": "Laughing", "related": ["开心"], "quick": True}]},
                 {"id": "form", "zh": "造型", "en": "Form", "values": [{"id": "animal", "zh": "动物", "en": "Animal"}]},
                 {"id": "topic", "zh": "主题", "en": "Topic", "values": [{"id": "campus", "zh": "校园", "en": "Campus"}]},
                 {"id": "scene", "zh": "场景", "en": "Scene", "values": [{"id": "study", "zh": "学习", "en": "Study"}]},
@@ -132,6 +132,29 @@ class ValidateDataTests(unittest.TestCase):
         errors = validate_data(self.root)
         self.assertTrue(any("media must be static" in error for error in errors))
         self.assertTrue(any("references unknown entry id" in error for error in errors))
+
+    def test_related_terms_must_be_distinct_and_filter_only_boolean(self):
+        path = "data/naiwa/animated.json"
+        entries = json.loads((self.root / path).read_text(encoding="utf-8"))
+        entries[0]["info"] = {"keywords": ["OK"], "related": [" ＯＫ ", "ok"]}
+        self.write_json(path, entries)
+        self.write_json("data/tag-translations.json", {
+            "smile": {"en": "Smile", "zh": "笑容", "filterOnly": 1},
+            "safety": {"en": "Safety", "zh": "安全"},
+        })
+        self.write_json("data/catalog/facets.json", {
+            "version": 1, "dimensions": [{
+                "id": "reaction", "en": "Reaction", "zh": "反应", "values": [
+                    {"id": "yes", "zh": "收到", "en": "Yes", "synonyms": ["OK"], "related": ["ok"]},
+                    {"id": "no", "zh": "拒绝", "en": "No", "related": []},
+                ]
+            }]
+        })
+        errors = validate_data(self.root)
+        self.assertEqual(sum("related must not repeat" in error for error in errors), 2)
+        self.assertTrue(any("info.related contains duplicate" in error for error in errors))
+        self.assertTrue(any("related must be a non-empty array" in error for error in errors))
+        self.assertTrue(any("filterOnly must be a boolean" in error for error in errors))
 
     def test_rejects_empty_info_text_and_nfkc_duplicate_arrays(self):
         entries = json.loads((self.root / "data/naiwa/animated.json").read_text(encoding="utf-8"))

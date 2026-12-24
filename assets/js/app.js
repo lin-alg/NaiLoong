@@ -446,11 +446,11 @@
       const index = visibleRows.indexOf(row);
       library.refresh();
       if (!detail) {
-        const card = el.grid.children[Math.min(index, visibleRows.length - 1)];
+        const card = gridCard(Math.min(index, visibleRows.length - 1));
         focusQuietly(card?.querySelector("[data-favorite-toggle]") || $("undoFavorite"));
       }
     } else {
-      const card = el.grid.children[visibleRows.indexOf(row)];
+      const card = gridCard(visibleRows.indexOf(row));
       if (card) {
         const button = card.querySelector("[data-favorite-toggle]");
         button.classList.toggle("is-on", !removed);
@@ -624,6 +624,10 @@
   }) : null;
 
   function renderCards(page, total, size) {
+  function gridCard(index) {
+    return el.grid.querySelector('[data-index="' + index + '"]');
+  }
+
     state.pageSize = size;
     $("storageWarning").textContent = favorites.warning();
     $("storageWarning").hidden = !favorites.warning();
@@ -633,9 +637,17 @@
       gridObserver?.disconnect();
       el.grid.replaceChildren();
     }
-    el.grid.insertAdjacentHTML("beforeend", visibleRows.slice(start).map((row, i) => cardMarkup(row, i + start)).join(""));
+    const boundary = Math.max(0, page.directCount - page.start);
+    const hasRelated = boundary < visibleRows.length;
+    const previousChildren = el.grid.children.length;
+    el.grid.classList.toggle("has-related", hasRelated);
+    el.grid.insertAdjacentHTML("beforeend", visibleRows.slice(start).map((row, i) => {
+      const heading = i + start === boundary ? '<h3 class="related-heading">相关结果</h3>' : "";
+      return heading + cardMarkup(row, i + start);
+    }).join(""));
     el.grid.classList.toggle("flow", !!gridObserver);
-    Array.from(el.grid.children).slice(start).forEach(card => {
+    Array.from(el.grid.children).slice(previousChildren).forEach(card => {
+      if (!card.classList.contains("card")) return;
       gridObserver?.observe(card);
       const img = card.querySelector("img");
       if (window.GhImg) window.GhImg.decorate(img);
@@ -686,7 +698,7 @@
     if (returning) {
       window.scrollTo({ top: previous.scroll, behavior: "instant" });
       const slot = previous.id ? visibleRows.findIndex(row => row.item.id === previous.id) : previous.index;
-      const target = previous.random ? el.randomBtn : el.grid.children[slot]?.querySelector(".card-open");
+      const target = previous.random ? el.randomBtn : gridCard(slot)?.querySelector(".card-open");
       focusQuietly(target && !target.disabled ? target : el.resultCount);
     } else if (lastHash !== undefined) {
       if (view === "contribute") {
@@ -1116,7 +1128,7 @@
     image.dataset.imageTitle = item.title;
     image.alt = item.title;
     const preview = $("detailPreview");
-    const cardImage = el.grid.children[visibleRows.indexOf(row)]?.querySelector(".card-media img");
+    const cardImage = gridCard(visibleRows.indexOf(row))?.querySelector(".card-media img");
     const src = (cardImage && !cardImage.dataset.fallback && cardImage.currentSrc) ||
       window.GhImg?.preview(item.url, charMeta.id, subId);
     preview.hidden = !src;
@@ -1285,7 +1297,7 @@
       $("trialResult").textContent = !word ? "" : hit ? "已经能搜到，请换个词。" : "当前搜不到。补进关键词后就能搜到这张图。仅本地预览。";
     };
     $("dismissFavorite").onclick = () => {
-      const card = el.grid.children[visibleRows.indexOf(undoFavoriteRow)];
+      const card = gridCard(visibleRows.indexOf(undoFavoriteRow));
       undoFavoriteRow = null;
       $("favoriteNotice").hidden = true;
       focusQuietly(card?.querySelector("[data-favorite-toggle]") || el.resultCount);
@@ -1297,7 +1309,7 @@
       $("favoriteNotice").hidden = true;
       library.refresh();
       if (!restored) return;
-      const card = row ? el.grid.children[visibleRows.indexOf(row)] : null;
+      const card = row ? gridCard(visibleRows.indexOf(row)) : null;
       focusQuietly(card?.querySelector("[data-favorite-toggle]") || el.resultCount);
     };
     $("main").addEventListener("click", event => {
