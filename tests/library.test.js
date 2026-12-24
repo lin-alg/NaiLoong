@@ -294,13 +294,17 @@ assert.deepEqual(search.related(collection, collection.byId.get("c"), 4).map(row
     item("d", "公园", { keywords: ["放风筝"] }),
     item("e", "野餐", { related: ["放风筝"] }),
     item("f", "休息", { scene: ["park"] }),
-    item("g", "散步", { scene: ["park"] })
+    item("g", "散步", { scene: ["park"] }),
+    item("h", "游船", { keywords: ["公园"] }),
+    item("i", "划船", { keywords: ["湖水", "划桨", "放风筝"] })
   ] })], [{ id: "scene", values: [{ id: "park", zh: "公园" }] }],
   [{ id: "group", title: "初夏", members: [{ id: "a" }, { id: "b" }] }]);
   const find = id => search.similar(sample, sample.byId.get(id)).map(hit => [hit.row.item.id, hit.reason]);
   assert.deepEqual(find("a"), [["c", "放风筝"]]);
   assert.deepEqual(find("e"), []);
   assert.deepEqual(find("f"), []);
+  assert.deepEqual(find("h"), []);
+  assert.deepEqual(find("i"), []);
   assert.deepEqual(search.related(sample, sample.byId.get("a"), 3).map(row => row.item.id), ["b"]);
 }
 
@@ -372,8 +376,9 @@ assert.deepEqual(search.related(collection, collection.byId.get("c"), 4).map(row
     scrollTo({ top }) { this.scrollY = top; },
     MemeSearch: search, LibraryRoute: route, matchMedia: () => new EventTarget()
   });
+  const document = { getElementById: get, querySelectorAll: () => [] };
   vm.runInNewContext(fs.readFileSync("assets/js/library.js", "utf8"), {
-    window, location, history, document: { getElementById: get, querySelectorAll: () => [] },
+    window, location, history, document,
     setTimeout(fn) { timers.add(fn); return fn; },
     clearTimeout(fn) { timers.delete(fn); }
   });
@@ -472,6 +477,7 @@ assert.deepEqual(search.related(collection, collection.byId.get("c"), 4).map(row
   library.restore("#library?size=4&page=2");
   assert.deepEqual(displayed(), firstVisit, "page changes restore the same shuffled order");
   library.restore("#library?q=奶茄");
+  assert.match(document.title, /奶茄/);
   assert.equal(get("randomBtn").hidden, true);
   assert.match(get("subTabs").innerHTML, /data-value="animated"[^>]* disabled/);
   assert.deepEqual(displayed(), ["b"]);
@@ -528,5 +534,13 @@ assert.deepEqual(search.related(collection, collection.byId.get("c"), 4).map(row
   assert.equal(submitted, 1, "submitting a live result still takes focus to the matches");
   field.onkeydown({ key: "Escape", preventDefault() {} });
   assert.equal(location.hash, "#discover?kind=series");
+  library.restore("#set/deleted");
+  assert.match(get("discoverBody").innerHTML, /专题已失效/);
+  index.setsUnavailable = true;
+  library.restore("#discover?q=兔");
+  assert.match(get("discoverBody").innerHTML, /重新加载专题/);
+  assert.doesNotMatch(get("discoverBody").innerHTML, /没有找到/);
+  assert.match(document.title, /兔.*专题/);
+  delete index.setsUnavailable;
 }
 console.log("library and routes passed");

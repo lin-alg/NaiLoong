@@ -613,6 +613,11 @@
       for (const word of value.synonyms || []) synonyms.set(normalize(word), normalize(value.zh));
     }
     // 只用登记过的具体词补充分词遗漏，避免拆单字或遍历整个词表。
+    const broad = new Set(lexicon.context);
+    for (const [key, values] of terms) {
+      if (key === "reaction") continue;
+      for (const value of values.values()) broad.add(normalize(value.zh));
+    }
     const prefixes = new Map();
     for (const word of dictionary) {
       if (word.length < 2) continue;
@@ -624,7 +629,7 @@
     for (const row of rows) {
       const words = new Map();
       function record(word, weight) {
-        if (word.length < 2 || lexicon.context.has(word) || generic.test(word)) return;
+        if (word.length < 2 || broad.has(word) || generic.test(word)) return;
         words.set(word, Math.max(weight, words.get(word) || 0));
         const synonym = synonyms.get(word);
         if (synonym && synonym !== word) words.set(synonym, Math.max(2, words.get(synonym) || 0));
@@ -683,10 +688,16 @@
           if (described.fields[3].length === 1 && described.fields[3].includes(word) &&
               !named.fields[3].includes(word) && !named.fields[1].includes(word)) continue;
         }
+        // 一方只把该词列为次要细节时，需要另一条具体证据，不能只靠相同大类。
+        const secondaryA = !titleA && row.fields[3].indexOf(word) > 0;
+        const secondaryB = !titleB && other.fields[3].indexOf(word) > 0;
+        const incidental = ((secondaryA || secondaryB) && !titleA && !titleB) ||
+          (secondaryA && row.fields[3].indexOf(word) > 1) || (secondaryB && other.fields[3].indexOf(word) > 1);
         // 标题里的实体比背景道具优先，双方都只在次要关键词中提到时降权。
         const central = titleA && titleB;
         const score = strength * (central ? 2 : 1) / Math.log2(3 + bucket.length);
         const hit = matches.get(other) || { row: other, score: 0, best: 0 };
+        if (!incidental || hit.score) hit.supported = true;
         hit.score += score;
         if (score > hit.best) {
           hit.best = score;
@@ -698,10 +709,12 @@
     for (const hit of matches.values()) {
       if (hit.row.charMeta.id === row.charMeta.id) hit.score *= 1.15;
       for (const key of index.terms.keys()) {
-        if (row.facets[key]?.some(v => hit.row.facets[key]?.includes(v))) hit.score *= 1.5;
+        if (row.facets[key]?.some(v => hit.row.facets[key]?.includes(v))) {
+          hit.score *= 1.5;
+        }
       }
     }
-    const sorted = [...matches.values()].sort((a, b) => b.score - a.score);
+    const sorted = [...matches.values()].filter(hit => hit.supported).sort((a, b) => b.score - a.score);
     const seen = new Set([row.item.title]);
     return sorted.filter(hit => {
       if (seen.has(hit.row.item.title) || hit.score < sorted[0].score * 0.65) return false;

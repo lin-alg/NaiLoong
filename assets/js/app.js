@@ -783,6 +783,7 @@
     }
     if (view !== "library") library.leave();
     else if (!returning || library.isFavorites()) library.restore(location.hash);
+    else library.updateTitle();
     const previous = origin;
     origin = null;
     if (returning) {
@@ -2327,6 +2328,11 @@
       const loaded = await Promise.all(manifest.map(loadChar));
       loaded.forEach(char => state.chars.set(char.meta.id, char));
       catalog = window.MemeSearch.catalog(loaded, facets.dimensions, sets.sets, facets.minCount);
+      catalog.setsUnavailable = !Array.isArray(sets.sets);
+      if (catalog.setsUnavailable) {
+        state.partial = true;
+        $("loadNotice").firstChild.textContent = "专题列表没加载出来，请重试。";
+      }
       if (state.partial && !catalog.rows.length) throw new Error("表情文件加载失败");
       $("loadNotice").hidden = !state.partial;
       let storage;

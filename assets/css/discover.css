@@ -55,3 +55,22 @@ p#discoverMatches { margin-block: 24px 48px; }
   .set-pager { width: 100%; justify-content: space-between; gap: 4px; }
   #scope .set-pager .btn { padding-inline: 9px; }
 }
+
+.set-prints .cover-failed { visibility: hidden; }
+.set-tile .cover-retry { position: absolute; left: 8px; top: 52px; max-width: calc(100% - 16px); background: var(--surface); color: var(--text); padding: 6px; font-size: 13px; min-height: 44px; }
+#draftSummary { margin: 4px 0; font-weight: 700; overflow-wrap: anywhere; }
+#discoverBody .discover-jumps { position: sticky; top: var(--header-h); z-index: 4; background: var(--bg); gap: 0 12px; }
+#discoverBody .discover-section h2, #discoverMatches { scroll-margin-top: 96px; }
+@media (max-width: 520px) {
+  #discoverBody .discover-jumps { gap: 0 9px; }
+  #discoverBody .discover-jumps button { font-size: 13px; }
+}
+
+#appendStatus { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 680px) {
+  #quick:has(> :only-child:not([aria-pressed="true"])) { display: none; }
+  #matchedSets:not(:empty) { margin-bottom: 10px; gap: 4px; }
+  #matchedSets a { min-width: 0; overflow-wrap: anywhere; }
+  #matchedSets small { white-space: normal; }
+  #matchedSets a + a { width: auto; min-height: 40px; margin-left: auto; }
+}

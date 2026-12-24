@@ -323,6 +323,10 @@
 
     function drawFilters(target, filters, counts) {
       const groups = options(filters, counts);
+      for (const group of groups) {
+        if (group.key === "role" && Object.keys(filters).some(k => k.startsWith("tag:") || k === "sub")) continue;
+        group.items = group.items.filter(([id]) => counts[group.key]?.get(id) || filters[group.key]?.includes(id));
+      }
       const expanded = new Set([...target.querySelectorAll("details[open]")].map(node => node.dataset.key));
       const first = !target.childElementCount;
       target.innerHTML = groups.filter(group => group.items.length).map(({ key, title, items }, i) =>
@@ -453,7 +457,7 @@
         (first.approximate ? "近似匹配 · " : "") + '整套 ' +
         first.rows.length + ' 张' + (first.matchedRows.length ? ' · ' + first.matchedRows.length + ' 张匹配' : '') + ' →</small></a>' +
         (matches.length > 1 ? '<a href="#discover?q=' + encodeURIComponent(state.query) + '">查看全部 ' + matches.length + ' 套</a>' : '') : "";
-      if (first && !result.rows.length) $("resultCount").textContent = "找到 " + matches.length + " 套专题";
+      if (first && !result.rows.length && !Object.keys(state.filters).length) $("resultCount").textContent = "找到 " + matches.length + " 套专题";
       input.placeholder = set ? "搜这一套" : state.view === "favorites" ? "在收藏里找" : "搜表情、角色或动作";
       input.ariaLabel = set ? "搜索当前专题" : state.view === "favorites" ? "搜索收藏" : "搜索表情";
       $("quick").innerHTML = result.rows.length < 2 ? "" : index.dimensions.flatMap(dim => search.facetValues(index, dim, result.counts, state.filters[dim.id], state.view !== "library")
@@ -463,7 +467,7 @@
 
     function drawEmpty() {
       const empty = $("emptyState");
-      empty.hidden = result.rows.length > 0 || !!$("matchedSets").childElementCount;
+      empty.hidden = result.rows.length > 0 || (!!$("matchedSets").childElementCount && !Object.keys(state.filters).length);
       if (empty.hidden) return;
       const noFavorites = state.view === "favorites" && !favorites.rows().length;
       empty.querySelector("h3").textContent = noFavorites ? (favorites.missing() ? "暂时无法显示收藏" : "还没有收藏表情") : "没找到匹配的表情";
@@ -475,7 +479,11 @@
         recovery = { query: "", filters: {} };
         $("emptyReset").textContent = "清空，回" + currentSet().title;
         $("emptyContribute").hidden = true;
-        if (state.query) message.innerHTML = '<a href="#discover?q=' + encodeURIComponent(state.query) + '">去专题搜「' + esc(state.query) + '」</a>';
+        if (state.query) {
+          const q = encodeURIComponent(state.query);
+          message.innerHTML = '<a class="btn" href="#library?q=' + q + '">在全库搜索</a> ' +
+            '<a class="btn" href="#discover?q=' + q + '">去专题搜「' + esc(state.query) + '」</a>';
+        }
         return;
       }
       if (noFavorites && favorites.warning()) message.textContent = favorites.warning();
@@ -514,7 +522,7 @@
       const { item, charMeta, subId } = row;
       const url = global.GhImg.preview(item.url, charMeta.id, subId) || item.url;
       const legacy = global.GhImg.previewLegacy(item.url, charMeta.id, subId);
-      return '<img loading="lazy" decoding="async" alt="" src="' + esc(url) + '"' +
+      return '<img loading="lazy" decoding="async" alt="" data-preview-src="' + esc(url) + '" src="' + esc(url) + '"' +
         (legacy ? ' data-preview-legacy="' + esc(legacy) + '"' : "") + '>';
     }
 
@@ -523,7 +531,28 @@
       if (coverTargets.has(target)) { global.GhImg.decorate(target.querySelectorAll("img")); return; }
       coverTargets.add(target);
       target.addEventListener("error", event => {
-        if (event.target.tagName === "IMG" && !global.GhImg.advance(event.target)) event.target.remove();
+        const img = event.target;
+        if (img.tagName !== "IMG" || global.GhImg.advance(img)) return;
+        const tile = img.closest(".set-tile");
+        if (!tile) { img.remove(); return; }
+        img.classList.add("cover-failed");
+        if (tile.querySelector(".cover-retry")) return;
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "btn cover-retry";
+        retry.textContent = "封面加载失败，重试";
+        retry.onclick = () => {
+          tile.querySelector(".set-cover").focus({ preventScroll: true });
+          retry.remove();
+          for (const failed of tile.querySelectorAll(".cover-failed")) {
+            const fresh = failed.cloneNode(false);
+            fresh.classList.remove("cover-failed");
+            fresh.src = fresh.dataset.previewSrc;
+            failed.replaceWith(fresh);
+            global.GhImg.decorate(fresh);
+          }
+        };
+        tile.append(retry);
       }, true);
       global.GhImg.decorate(target.querySelectorAll("img"));
     }
@@ -650,13 +679,16 @@
         (finding ? tab("", "全部", sets.length) + tab("series", "系列", series.length) + tab("collection", "精选特辑", collections.length)
           : jump("discoverSeries", "系列", series.length) + jump("discoverCollections", "精选特辑", collections.length)) +
         jump("discoverRoles", "角色图鉴", cards.length) + '</nav>' +
-        (finding ? setSection("「" + esc(state.query.trim()) + "」找到 " + shown.length + " 套专题", "discoverMatches", shown) ||
+        (index.setsUnavailable ? '<p tabindex="-1" id="discoverMatches">专题数据暂不可用。<button class="btn" id="retrySets">重新加载专题</button></p>' :
+          state.missingSet ? '<p id="discoverMatches" tabindex="-1">这套专题已失效。<a href="#discover">查看全部专题</a></p>' :
+          finding ? setSection("「" + esc(state.query.trim()) + "」找到 " + shown.length + " 套专题", "discoverMatches", shown) ||
           '<p id="discoverMatches" tabindex="-1" role="status">没有找到「' + esc(state.query.trim()) +
           '」' + (sets.length ? '，请切换到「全部」查看其他分区。' : '，试试更短的关键词。') + '</p>' :
           setSection("系列", "discoverSeries", series) + setSection("精选特辑", "discoverCollections", collections)) +
         '<section class="discover-section" aria-labelledby="discoverRoles"><h2 tabindex="-1" id="discoverRoles">角色图鉴</h2>' +
         '<div class="role-list">' + cards.join("") + '</div></section>';
-      $("randomSet").hidden = !shown.length;
+      if (index.setsUnavailable) $("retrySets").onclick = () => location.reload();
+      $("randomSet").hidden = !shown.length || !!state.missingSet;
       $("randomSet").onclick = () => {
         const links = target.querySelectorAll(".set-cover");
         links[Math.floor(Math.random() * links.length)]?.click();
@@ -672,13 +704,23 @@
       });
     }
 
+    function updateTitle() {
+      const scope = state.view === "discover" ? "奶-hub 专题" :
+        state.view === "favorites" ? "我的收藏 · 奶-hub" :
+        currentSet() ? currentSet().title + " · 奶-hub 专题" : "奶-hub 表情库";
+      const name = selectedChar(state.filters)?.meta?.name;
+      document.title = [state.query.trim(), name, scope].filter(Boolean).join(" · ");
+    }
+
     function render(append = false) {
       if (!state) return;
+      if (!location.hash.startsWith("#m/")) updateTitle();
       const finding = state.view === "discover";
       $("discover").hidden = !finding;
       $("results").hidden = finding;
       $("main").classList.toggle("discovering", finding);
       markNavigation(state.view);
+      if (!append) $("appendStatus").textContent = "";
       if (finding) { result = null; discover(); return; }
       $("results").classList.toggle("saved-mode", savedTab());
       $("savedSets").hidden = !savedTab();
@@ -719,7 +761,7 @@
       clearTimeout(timer);
       const priorQuery = state.query;
       const query = state.view === "discover" ? state.query : input.value;
-      Object.assign(state, { page: 1, batches: 1, query }, patch);
+      Object.assign(state, { page: 1, batches: 1, query, missingSet: false }, patch);
       input.value = state.query;
       render();
       const hash = route.format(state);
@@ -727,7 +769,6 @@
         history[replace || (typing && edit) ? "replaceState" : "pushState"](pageState(), "", hash);
       }
       typing = edit;
-      if (patch.view === "library") document.title = "奶-hub 表情库";
       if (state.query !== priorQuery || patch.view) global.scrollTo({ top: 0, behavior: "instant" });
     }
 
@@ -752,6 +793,11 @@
       composing = false;
       typing = false;
       state = route.parse(hash, index, route.sizes.includes(size) ? size : preferredSize);
+      if (hash.startsWith("#set/") && !state.setId) {
+        state.view = "discover";
+        state.invalid = false;
+        state.missingSet = true;
+      }
       if (state.view === "favorites") {
         if (!state.tab && !state.query && !Object.keys(state.filters).length) {
           const hasSets = favorites.sets().length || favorites.missingSets().length;
@@ -791,6 +837,9 @@
     function drawDraft() {
       const preview = calculate(draft);
       drawFilters($("draftFilters"), draft, preview.counts);
+      const scope = currentSet()?.title || (state.view === "favorites" ? "我的收藏" : "全库");
+      $("draftSummary").textContent = scope + (state.query.trim() ? " · 「" + state.query.trim() + "」" : "") +
+        " · " + preview.directCount + " 直接 · " + (preview.rows.length - preview.directCount) + " 相关";
       $("applyDraft").textContent = preview.rows.length ? "查看 " + preview.rows.length.toLocaleString("zh-CN") + " 张表情" : "没有匹配的表情";
       $("applyDraft").disabled = !preview.rows.length;
       $("resetDraft").disabled = !Object.keys(draft).length;
@@ -895,7 +944,11 @@
       typing = false;
       history.replaceState(pageState(), "", route.format(state));
       const first = $("grid").querySelector('[data-index="' + slot + '"]');
-      if (first && (event.detail === 0 || $("moreMemes").hidden)) first.querySelector(".card-open").focus({ preventScroll: true });
+      if (first) {
+        const start = (state.page - 1) * state.pageSize + slot;
+        $("appendStatus").textContent = "已追加第 " + (start + 1) + " 至 " + Math.min(result.rows.length, start + state.pageSize) + " 张";
+        first.querySelector(".card-open").focus({ preventScroll: event.detail !== 0 });
+      }
     };
     $("pagerBottom").onclick = event => {
       const btn = event.target.closest("[data-page]");
@@ -923,6 +976,7 @@
     return {
       restore, leave, render, finishInput, frontPage,
       currentChar: () => state && selectedChar(state.filters),
+      updateTitle,
       rows: () => result?.rows || [],
       page: () => state?.page,
       isSavedSets: savedTab,

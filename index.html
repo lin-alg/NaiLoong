@@ -270,6 +270,7 @@
         <nav id="matchedSets" aria-label="相关专题"></nav>
       <div class="grid" id="grid"></div>
 
+      <span class="sr-only" id="appendStatus" role="status"></span>
       <button id="moreMemes" class="more-memes" type="button" hidden>再来一批 ↓</button>
       <div class="pager pager-bottom" id="pagerBottom" aria-label="分页导航"></div>
 
@@ -297,6 +298,7 @@
   <dialog id="filterDialog" aria-labelledby="filterTitle">
     <div class="drawer-head"><h2 id="filterTitle">筛选</h2><button class="btn btn-secondary" id="closeFilters">关闭</button></div>
     <p class="filter-help">角色可多选。只选一个时，还能按角色专属标签筛选。</p>
+    <p id="draftSummary" role="status"></p>
     <div id="draftFilters"></div>
     <a class="btn btn-secondary request-role" data-repo-link data-repo-suffix="/issues/new" href="#">申请新角色 ↗</a>
     <div class="drawer-head"><button class="btn btn-secondary" id="resetDraft">重置</button><button class="btn btn-primary" id="applyDraft" aria-live="polite"></button></div>
