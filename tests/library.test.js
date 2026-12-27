@@ -328,7 +328,9 @@ assert.deepEqual(search.related(collection, collection.byId.get("c"), 4).map(row
   const pictures = q => ids(search.query(sample.rows, q).rows);
   const topics = q => search.searchSets(sample, q).map(set => set.id);
   for (const term of ["等火车", "翻书", "打盹", "站台与车厢", "车厢", "纸上的故事", "看书"]) {
-    for (const q of [term + "的场景", "请帮我找一张" + term, "有没有" + term + "的表情包？"]) {
+    for (const q of [term + "的场景", "请帮我找一张" + term, "有没有" + term + "的表情包？",
+      "求" + term + "的表情包", "你有没有" + term + "的表情呀", "谁能给我发张" + term + "的图片",
+      "发我一张" + term + "吧", "想看看" + term + "的样子", term + "的表情.jpg"]) {
       assert.deepEqual(pictures(q), pictures(term), q);
       assert.deepEqual(topics(q), topics(term), q);
     }
@@ -343,9 +345,38 @@ assert.deepEqual(search.related(collection, collection.byId.get("c"), 4).map(row
   assert.deepEqual(ids(search.query(sample.rows.slice(0, 1), "等火车的场景").rows), ["station"]);
   assert.equal(search.query(sample.rows, "关于打盹的表情包").directCount, 0);
   assert.deepEqual(pictures("不想等火车"), []);
+  assert.deepEqual(pictures("别给我看翻书"), []);
+  assert.deepEqual(topics("不要等火车"), []);
   assert.deepEqual(pictures("洗衣服"), []);
   assert.deepEqual(pictures("飞行员在洗衣服"), []);
   assert.deepEqual(pictures("毫无关联的搜索内容"), []);
+}
+
+{
+  const index = search.catalog([role("guide", "向导", tags, { static: [
+    { id: "snack", title: "吃一口", info: { keywords: ["海滨图书馆", "野餐"] } },
+    { id: "meal", title: "吃午餐", info: { keywords: ["野餐"] } },
+    { id: "bag", title: "忘记带东西" }
+  ] })], [], [
+    { id: "books", title: "图书馆，今天开门了", members: [{ id: "bag" }] },
+    { id: "fair", title: "图书展览会", description: "出门野餐", members: [{ id: "snack" }, { id: "bag" }] },
+    { id: "lunch", title: "午休", members: [{ id: "meal" }, { id: "snack" }] }
+  ]);
+  const pics = q => search.query(index.rows, q).rows.map(row => row.item.id);
+  const sets = q => search.searchSets(index, q).map(set => set.id);
+  for (const q of ["图书馆，今天开门了", "图书馆今天开门了", "求图书馆今天开门了的表情包"]) {
+    assert.deepEqual(pics(q), ["bag"]);
+    assert.equal(sets(q)[0], "books");
+  }
+  assert.deepEqual(sets("图书展"), ["fair"]);
+  assert.deepEqual(sets("图书管"), ["books"]);
+  assert.equal(search.searchSets(index, "图书管")[0].approximate, true);
+  assert.equal(sets("野餐")[0], "lunch");
+  assert.deepEqual(pics("向导吃东西"), ["snack", "meal"]);
+  assert.deepEqual(pics("你有没有吃的表情呀"), pics("吃"));
+  assert.equal(pics("海滨图书管")[0], "snack");
+  assert.equal(search.query(index.rows, "海滨图书管").directCount, 0);
+  assert.deepEqual(pics("海滨不书馆"), []);
 }
 
 // Exercise the actual input listeners and delayed search, without a network or a real timer.

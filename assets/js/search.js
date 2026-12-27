@@ -200,8 +200,11 @@
       if (members.length) setById.set(set.id, { ...set, rows: members });
     }
     for (const row of rows) row.hay = row.fields.map(values => values.join(" ")).join(" ");
-    const lexicon = vocabulary(rows, setById);
-    return { rows, byId, roles, dimensions, terms, setById, minCount, lexicon, recommendations: recommendationIndex(rows, terms, lexicon) };
+    const titleSegments = new Map();
+    const mediaNames = new Set(chars.flatMap(char => [...char.subs.values()]
+      .map(sub => normalize(sub.meta.name || "")).filter(Boolean)));
+    const lexicon = vocabulary(rows, setById, mediaNames, titleSegments);
+    return { rows, byId, roles, dimensions, terms, setById, minCount, lexicon, recommendations: recommendationIndex(rows, terms, lexicon, titleSegments) };
   }
 
   function facetValues(index, dimension, counts, selected = [], scoped = false) {
@@ -251,7 +254,7 @@
   const RELATED = 8;
   // 从全库提取词界，收藏和专题范围内也按同样方式理解查询。
   const rowVocabulary = new WeakMap();
-  function vocabulary(rows, sets) {
+  function vocabulary(rows, sets, media, titleSegments) {
     const words = new Set(), pairs = new Set(), context = new Set(), compounds = new Set();
     function collect(value) {
       if (value.length < 2 || words.has(value)) return;
@@ -261,13 +264,47 @@
         if (/^\p{Script=Han}{2}$/u.test(pair)) pairs.add(pair);
       }
     }
-    const titles = [...sets.values()].map(set => [set.title, compactSetText(set.title)]);
-    const fragments = new Set(titles.flatMap(([title]) => normalize(title).split(/[\s\p{P}]+/u)));
-    const lexicon = { words, pairs, context, compounds, titles, fragments };
+    const titles = [...sets.values()].map(set => [normalize(set.title), compactSetText(set.title)]);
+    const setNames = new Map(titles.filter(([, key]) => key).map(([title, key]) => [key, title]));
+    const fragments = new Set(titles.flatMap(([title]) => title.split(/[\s\p{P}]+/u)));
+    // 一张图里的同一用词只计一次。专题标题不重复计入每位成员。
+    const frequency = new Map();
+    const boundaries = new Set();
+    const lexicon = { words, pairs, context, compounds, titles, setNames, fragments, frequency,
+      size: rows.length, media, spellings: new Set(), boundaries };
     for (const row of rows) {
       rowVocabulary.set(row, lexicon);
-      for (const k of [0, 1, 2, 3, 4, 7]) row.fields[k].forEach(collect);
-      row.memberTerms?.forEach(collect);
+      const seen = new Set();
+      function indexWord(word) {
+        collect(word);
+        seen.add(word);
+        for (let j = 1; j < word.length; j++) {
+          const pair = word.slice(j - 1, j + 1);
+          if (pairs.has(pair)) seen.add(pair);
+        }
+      }
+      for (const k of [0, 1, 2, 3, 4, 7]) row.fields[k].forEach(indexWord);
+      row.memberTerms?.forEach(indexWord);
+      const title = row.fields[0][0];
+      if (title && segmenter) {
+        row.titleWords = new Set();
+        const segments = segmentsOf(title);
+        titleSegments.set(title, segments);
+        for (const part of segments) {
+          if (!part.isWordLike) continue;
+          row.titleWords.add(part.segment);
+          if (part.segment.length >= 3) {
+            boundaries.add(part.segment);
+            seen.add(part.segment);
+          }
+        }
+      }
+      for (const k of [0, 1, 3]) {
+        for (const word of row.fields[k]) {
+          if (/^\p{Script=Han}{4,24}$/u.test(word)) lexicon.spellings.add(word);
+        }
+      }
+      for (const word of seen) frequency.set(word, (frequency.get(word) || 0) + 1);
       row.fields[5].forEach(word => context.add(word));
       row.compound?.forEach(word => compounds.add(word));
     }
@@ -275,30 +312,85 @@
     return lexicon;
   }
 
-  // 只识别句首请求和句尾载体，完整标题与登记过的叫法优先保留。
-  const requestStart = /^(?:求(?=一|个|张|套)|(?:请|麻烦)?(?:帮我|给我|我想要|我想|想要|想|能不能|可以)?(?:找找|找|搜索|搜搜|搜|来|看看)(?:一下|一找)?(?:张|个|套)?|还有没有|有没有|给我|(?:我想要|我要|想要)(?:张|个|套)?|我想|关于|正在|好像在|有?[这那一几][个张套组种]|很|[\p{Script=Han}]{1,5}风格的)/u;
-  const requestEnd = /(?:的?(?:相关的?|类似的?)?(?:[那这]?一?[个张种套组])?(?:高清)?(?:表情包|表情图|表情|图片|照片|大图|梗图|场景|名?场面|画面|样子|动作|系列|专题|合集|特辑|(?<!动|静)图)|(?:的[那这]?一?|[那这]一?)[套组个张种]|我了|了|吧|呀|啊|呢|吗|啦|的)$/u;
+  // 给分词和双字片段提供同一套词界。缺少分词器时仍使用本地词典。
+  const segmenter = typeof Intl.Segmenter === "function" && new Intl.Segmenter("zh", { granularity: "word" });
+  function segmentsOf(text) {
+    return segmenter ? [...segmenter.segment(text)] : [];
+  }
+
+  function known(word, lex) {
+    return lex && (lex.words.has(word) || lex.context.has(word) || lex.fragments.has(word) ||
+      lex.compounds.has(word) || lex.setNames.has(compactSetText(word)));
+  }
+
+  function hasSubject(word, lex) {
+    if (!lex || !word) return false;
+    if (known(word, lex) || lex.frequency.has(word)) return true;
+    // 只有修饰语边界需要检查短语片段，例如登记为完整院名的后半段。
+    for (const text of lex.words) if (text.includes(word)) return true;
+    return false;
+  }
+
+  // 把提问、请求动作、量词分开消化，中间一旦遇到完整名称就停。
+  // 例如“能不能 + 给我 + 来张 + …”中的“不”和“有没有”中的“没”不是排除条件。
+  const requestStart = /^(?:(?:你们?|谁|大家)?(?:还有没有|有没有|有没)|谁有|哪里能|能不能|能否|谁能|请问有?|麻烦|帮忙|我记得|就是|请?给我|发我|请?帮我|(?:我想用|我想要|我要|想要)(?:个|张|套)?|我想|关于|正在|好像在|很|[\p{Script=Han}]{1,5}风格的)/u;
+  const actionStart = /^(?:请|想)?(?:找找|找到|找|搜索|搜搜|搜|来|看看|发(?=[张个套一]))(?:一下|一找)?(?:张|个|套)?/u;
+  const quantityStart = /^(?:求(?=一|个|张|套)|有?[这那一几][个张套组种只]|有个)/u;
+  const requestEnd = /(?:\.(?:jpe?g|png|webp|gif)|在哪里|叫什么|有吗|求分享|发我一下|我了|了|吧|呀|啊|呢|吗|啦|的)$/u;
+  const carrierEnd = /的?(?:相关的?|类似的?)?(?:[那这]?一?[个张种套组])?(?:高清)?(?:表情包|表情图|表情|图片|照片|大图|梗图|场景|名?场面|画面|样子|动作|系列|专题|合集|特辑|(?<!动|静)图|(?:[那这]一?|一)[套组个张种])$/u;
+  const negative = /[不没非]|^别|别再|去掉|排除/u;
+
   function stripFrame(raw, lex) {
     let phrase = raw;
-    for (let pass = 0; pass < 12; pass++) {
-      if (lex?.words.has(phrase) || lex?.context.has(phrase) || lex?.fragments.has(phrase)) break;
-      const start = phrase.replace(requestStart, "").trim();
-      if (start && start !== "图" && start !== phrase && (start.length > 1 || phrase.length > 2)) {
+    for (let pass = 0; pass < 12 && !known(phrase, lex); pass++) {
+      // 先认出带标点的完整标题，再去掉末尾标点。保留“求救”等不可拆的词。
+      if (phrase.startsWith("求") && !quantityStart.test(phrase)) {
+        const rest = phrase.slice(1);
+        if ((rest.length > 1 || (segmentsOf(phrase).length > 1 && !hasSubject(phrase, lex))) &&
+            (hasSubject(rest, lex) || queryParts(rest, lex).length)) {
+          phrase = rest;
+          continue;
+        }
+      }
+      const intro = phrase.replace(requestStart, "").trim();
+      const start = intro === phrase ? phrase.replace(actionStart, "").trim() : intro;
+      if (start && start !== "图" && start !== phrase && (start.length > 1 || phrase.length > 2 || raw !== phrase)) {
         phrase = start;
         continue;
       }
+      const counted = phrase.replace(quantityStart, "").trim();
+      if (counted && counted !== phrase) {
+        // “一只…”也可能就是标题开头。修饰完整题名时只去掉外层的量词。
+        const named = lex && lex.titles.some(([title]) => phrase.startsWith(title));
+        if (!named && !hasSubject(phrase, lex)) {
+          phrase = counted;
+          continue;
+        }
+      }
+      // “形容词的主体”只忽略没有独立证据的前半段。已知的动作、物件保留作组合匹配。
+      const modifier = phrase.match(/^([^的\s]{1,8})的(.{1,80})$/u);
+      if (modifier && !lex?.media.has(modifier[2]) && !modifier[1].includes("得") &&
+          !negative.test(modifier[1]) && !hasSubject(modifier[1], lex) && !queryParts(modifier[1], lex).length &&
+          (known(modifier[2], lex) || (!carrierEnd.test(modifier[2]) && !requestEnd.test(modifier[2]) &&
+            (hasSubject(modifier[2], lex) || queryParts(modifier[2], lex).length)))) {
+        phrase = modifier[2];
+        continue;
+      }
       const clean = phrase.replace(/^[“「《]+|[”」》？?!！。~～]+$/gu, "").trim();
-      const end = clean !== phrase ? clean : phrase.replace(requestEnd, "").trim();
-      if (!end || end === phrase || (end.length === 1 && phrase.length <= 2 && raw === phrase)) break;
-      phrase = end;
+      const end = clean !== phrase ? clean : phrase.replace(carrierEnd, "").trim();
+      const next = end !== phrase ? end : phrase.replace(requestEnd, "").trim();
+      if (!next || next === phrase || (next.length === 1 && phrase.length <= 2 && raw === phrase && clean === phrase)) break;
+      phrase = next;
     }
+    const verb = phrase.match(/^(\p{Script=Han})得[^不没非别]{1,5}$/u);
+    if (verb && !hasSubject(phrase, lex) && !queryParts(phrase, lex).length && hasSubject(verb[1], lex)) return verb[1];
     return phrase;
   }
 
   // 完整词优先，双字片段用来补足标题里没有单列的动作和物件。
   function queryParts(phrase, lex) {
     if (!lex || phrase.length < 3 || phrase.length > 80 || !/\p{Script=Han}/u.test(phrase) ||
-        /[不没非]|别再|去掉|排除/u.test(phrase) || lex.compounds.has(phrase)) return [];
+        negative.test(phrase) || lex.compounds.has(phrase)) return [];
     const needle = compactSetText(phrase);
     if (needle && lex.titles.some(([title, compact]) => compact.includes(needle) ||
         (needle.length <= 24 && nearSetTitle(compact, needle, title)))) return [];
@@ -309,15 +401,24 @@
       }
       return [];
     }
+    // 泛指宾语单独出现时没有区分度，如“吃东西”应依据动作找图。
+    const action = phrase.match(/^([吃喝买卖拿搬送找看写读玩做])(?:点|些|一点|一些)?东西$/u);
+    if (action && hasSubject(action[1], lex)) return [action[1]];
+    const segments = segmentsOf(phrase);
     const candidates = [];
     for (let start = 0; start < phrase.length - 1; start++) {
       for (let end = Math.min(start + 20, phrase.length); end >= start + 2; end--) {
         const word = phrase.slice(start, end);
         const strong = lex.words.has(word) || lex.context.has(word) || lex.fragments.has(word);
-        if (!strong && (word.length !== 2 || !lex.pairs.has(word) || /[的了在和与是个张]/u.test(word))) continue;
+        if (!strong && !lex.boundaries.has(word) && (word.length !== 2 || !lex.pairs.has(word) || /[的了在和与是个张]/u.test(word))) continue;
         if (/^[a-z0-9]+$/.test(word) && !contains(phrase, word)) continue;
         if (phrase.length === 3 && !lex.context.has(word) &&
-            !(start === 1 && /^[我想过好太在正很大小]/u.test(phrase))) continue;
+            !(start === 1 && /^[我想过好太在正很大小喝吃看穿坐骑]/u.test(phrase)) &&
+            !(start === 0 && /[上中里下呀啊呢]$/u.test(phrase))) continue;
+        // “洗衣服”不能仅因结尾相同而被拆成某个“衣服”查询。
+        const nested = segments.some(p => p.segment.length > word.length &&
+          p.index <= start && p.index + p.segment.length >= end);
+        if (nested && !(start === 1 && /^[我想过好太在正很大小]/u.test(phrase))) continue;
         candidates.push({ word, start, end, strong });
         break;
       }
@@ -337,6 +438,9 @@
     }
     // 两个生造片段不能压过已能连续命中的完整名称。
     if (phrase.length === 4 && selected.length === 2 && selected.every(p => !p.strong)) return [];
+    // 长查询孤立命中一个未登记的双字片段，往往只是偶然重字。
+    if (selected.length === 1 && !selected[0].strong && selected[0].word.length === 2 &&
+        phrase.length >= 6 && !/[的了在上下里]/u.test(phrase)) return [];
     const parts = [...new Set(selected.map(p => p.word))];
     for (const { word } of selected) {
       const stem = word.replace(/[人者师]$/u, "");
@@ -352,29 +456,55 @@
     return parts;
   }
 
+  // 只在首字相同且候选唯一时纠正长词，避免把短词、否定句或完整专题猜成另一张图。
+  function correctionFor(phrase, lex) {
+    if (!lex || !/^\p{Script=Han}{4,24}$/u.test(phrase) || negative.test(phrase) ||
+        hasSubject(phrase, lex)) return;
+    let match;
+    for (const word of lex.spellings) {
+      if (negative.test(word) || word[0] !== phrase[0] || !oneEdit(word, phrase)) continue;
+      if (match) return;
+      match = word;
+    }
+    return match;
+  }
+
   function planQuery(text, lex) {
     const raw = normalize(text);
     let phrase = stripFrame(raw, lex);
     let preference;
     // 角色和媒体由当前目录决定，仅作为自然语言偏好，不替代显式筛选。
-    if (lex && !lex.words.has(phrase) && !lex.compounds.has(phrase)) {
+    if (lex && !known(phrase, lex)) {
       for (const term of lex.context) {
         if (term.length < 2 || term.length >= phrase.length) continue;
         const prefix = phrase.startsWith(term) && phrase[term.length].trim()
           ? phrase.slice(term.length).replace(/^(?:正在|在|的)/, "") : "";
         const suffix = phrase.endsWith("的" + term) ? phrase.slice(0, -term.length - 1) : "";
         if (!prefix && !suffix) continue;
+        // 明确的媒体后缀优先拆出，让前面的完整角色叫法仍可直接命中。
+        if (prefix && [...lex.media].some(media => phrase.endsWith("的" + media))) continue;
         preference = term;
         phrase = stripFrame(suffix || prefix, lex);
         break;
       }
     }
+    // 全名中的逗号、顿号和空格属于专题名称，不把它们拆成多个必选词。
+    const setName = lex?.setNames.get(compactSetText(phrase));
     const tokens = tokenize(phrase);
-    const parts = queryParts(phrase, lex);
+    const correction = !setName && correctionFor(phrase, lex);
+    const parts = setName ? [] : queryParts(phrase, lex);
     const stride = Math.max(tokens.length, parts.length) * (RELATED + 2) + 1;
     const residue = parts.reduce((rest, part) => rest.replace(part, ""), phrase);
     const complete = parts.length > 1 && /^[\s的在上下里中着和与]*$/u.test(residue);
-    return { raw, phrase, tokens, parts, stride, lex, preference, complete };
+    // 词频在整个图库中计算，避免筛选或切换专题后查询含义改变。
+    const weights = new Map();
+    for (const word of parts) {
+      const count = lex.frequency.get(word) || 1;
+      const idf = Math.log1p((lex.size + 1) / count);
+      const weight = lex.context.has(word) ? 0 : idf * (lex.words.has(word) ? 2 : 1);
+      weights.set(word, weight);
+    }
+    return { raw, phrase, tokens, parts, stride, lex, preference, complete, weights, correction, setName };
   }
 
   function plannedRank(row, plan, setTitle) {
@@ -383,6 +513,13 @@
     const score = rank(row, tokens, phrase, stride, setTitle);
     const penalty = plan.preference && !row.fields[5].includes(plan.preference) ? 1 : 0;
     if (score >= 0) return penalty ? 11 * stride + score / stride : score;
+    if (plan.setName && (setTitle === undefined ? row.fields[6].includes(plan.setName) : setTitle === plan.setName)) {
+      return 6 * stride + 1 + penalty;
+    }
+    if (plan.correction) {
+      const corrected = matchLevel(row, plan.correction, setTitle);
+      if (corrected >= 0 && corrected < RELATED) return 11 * stride + corrected + penalty;
+    }
     if (!parts.length) return -1;
     let hits = 0, quality = 0, core = false, weight = 0, worst = 0;
     for (const word of parts) {
@@ -393,16 +530,15 @@
       worst = Math.max(worst, level);
       if (!lex.context.has(word)) {
         core = true;
-        weight += word.length + (lex.words.has(word) ? 2 : 0);
+        weight += plan.weights.get(word);
       }
     }
     if (!core) return -1;
     if (!penalty && plan.complete && hits === parts.length && worst < RELATED) {
       return (RELATED - 1) * stride + quality + 1;
     }
-    // 部分命中落在相关区。先比命中词数，再比词长与已登记的词，最后才看字段。
-    // 每词最多 20 个字，权重总和不会达到 200，完整度始终优先。
-    return (12 + (parts.length - hits) * 200 + 180 - weight + penalty * 2) * stride + quality;
+    // 所有部分命中都排在完整匹配之后。具体词覆盖越高，分数越小。
+    return (12 + 100 / (1 + weight) + penalty * 2) * stride + quality / hits;
   }
 
   function matchLevel(row, token, setTitle) {
@@ -412,14 +548,22 @@
       if (aliases.includes(token)) return 1;
       if (row.roleName === token) return 1;
       const titleHit = titles.some(v => contains(v, token, keywords));
+      // 别套的名称不能仅凭共享成员带出当前专题。
+      const setMatch = setTitle === undefined ? sets.includes(token) :
+        setTitle === token || row.memberTerms?.includes(token);
+      // 单字在复合词中出现的意义不一定相同，有独立词界或多个具体叫法支持的优先。
+      if (/^\p{Script=Han}$/u.test(token) && !keywords.includes(token)) {
+        if (setMatch || keywords.filter(w => w.endsWith(token)).length > 1) return 2;
+        if (titleHit && row.titleWords?.has(token) && titles[0].length <= 2) return 2;
+        if (titleHit && titles[0].startsWith(token)) return row.titleWords?.has(token) ? 3 : 4;
+        if (titleHit && row.titleWords && !row.titleWords.has(token) &&
+            !captions.includes(token) && !concepts.includes(token) && !setMatch) return 6;
+      }
       if (titleHit && keywords.includes(token)) return 2;
       if (titleHit) return 3;
       if (captions.some(v => contains(v, token))) return 2;
       if (keywords.includes(token)) return 4;
       if (keywords.some(v => contains(v, token)) || concepts.includes(token)) return 5;
-      // 别套的名称不能仅凭共享成员带出当前专题。
-      const setMatch = setTitle === undefined ? sets.includes(token) :
-        setTitle === token || row.memberTerms?.includes(token);
       if (roles.some(v => contains(v, token)) || setMatch) return 6;
       if (row.compound?.includes(token)) return 7;
       if (related.includes(token)) return RELATED;
@@ -507,17 +651,19 @@
       if (end >= 0 && end - start - cut <= 6) return true;
     }
     // 错字只比对完整短标题或标点分隔的短语，避免「奶蛙的猫」撞上「奶蛙的流行文化清单」。
-    return normalize(original).split(/[\s\p{P}]+/u).some(part => {
-      if (Math.abs(part.length - word.length) > 1 || part.length < 4) return false;
-      let i = 0;
-      while (i < word.length && part[i] === word[i]) i++;
-      if (part.length !== word.length) {
-        const [longer, shorter] = part.length > word.length ? [part, word] : [word, part];
-        return i > 0 && i < shorter.length && longer.slice(i + 1) === shorter.slice(i);
-      }
-      return part.slice(i + 1) === word.slice(i + 1) ||
-        (part[i] === word[i + 1] && part[i + 1] === word[i] && part.slice(i + 2) === word.slice(i + 2));
-    });
+    return normalize(original).split(/[\s\p{P}]+/u).some(part => part.length >= 4 && oneEdit(part, word));
+  }
+
+  function oneEdit(part, word) {
+    if (Math.abs(part.length - word.length) > 1 || part === word) return false;
+    let i = 0;
+    while (i < word.length && part[i] === word[i]) i++;
+    if (part.length !== word.length) {
+      const [longer, shorter] = part.length > word.length ? [part, word] : [word, part];
+      return i > 0 && i < shorter.length && longer.slice(i + 1) === shorter.slice(i);
+    }
+    return part.slice(i + 1) === word.slice(i + 1) ||
+      (part[i] === word[i + 1] && part[i + 1] === word[i] && part.slice(i + 2) === word.slice(i + 2));
   }
 
   function approximateSet(set, title, word) {
@@ -539,6 +685,14 @@
     const sets = [...index.setById.values()];
     if (!phrase) return sets;
     const needle = compactSetText(phrase);
+    // 三字纠错只允许唯一候选，任何现有标题包含原词时都保留原意。
+    let shortMatch;
+    if (/^\p{Script=Han}{3}$/u.test(needle) && !negative.test(needle) &&
+        !index.lexicon.titles.some(([, title]) => title.includes(needle))) {
+      const candidates = sets.filter(set => normalize(set.title).split(/[\s\p{P}]+/u)
+        .some(part => part.length === 3 && part.slice(0, 2) === needle.slice(0, 2)));
+      if (candidates.length === 1) shortMatch = candidates[0];
+    }
     const matches = [];
     for (const set of sets) {
       const title = compactSetText(set.title);
@@ -559,18 +713,31 @@
           members.unshift(row);
         } else members.push(row);
       }
-      if (tier < 4 || members.length) matches.push({ set, tier, best, members });
-      else if (approximateSet(set, title, needle)) matches.push({ set, tier: 5, best, members });
+      if (tier < 4 || members.length) {
+        // 同样能匹配到成员时，主题集中的专题优先。平滑小样本，避免单图专题占优。
+        const coverage = members.length / (set.rows.length + 4);
+        const relevance = Math.log2(1 + members.length) * coverage;
+        // 简介只有一句顺带提及，弱于多张直接命中。保留短词的明确简介命中。
+        const priority = tier === 4 && members.length >= 2 && phrase.length > 1 ? 3 : tier;
+        matches.push({ set, tier: priority, best, members, relevance });
+      }
+      else if (set === shortMatch || approximateSet(set, title, needle)) matches.push({ set, tier: 5, best, members });
       else if (parts.length || partial < Infinity) {
-        const titleHit = parts.some(p => !plan.lex.context.has(p) && title.includes(p));
-        const introHit = parts.some(p => !plan.lex.context.has(p) && compactSetText(set.description).includes(p));
-        if (titleHit || introHit || partial < Infinity) {
-          matches.push({ set, tier: titleHit ? 6 : 7, best: partial, members });
+        const intro = compactSetText(set.description);
+        let weight = 0;
+        for (const word of parts) {
+          const value = plan.weights.get(word);
+          if (title.includes(word)) weight += value;
+          else if (intro.includes(word)) weight += value * 0.75;
         }
+        // 标题和简介的片段与单张部分命中共用尺度，标题命中修饰词不能压过主体。
+        if (weight) partial = Math.min(partial, (12 + 100 / (1 + weight)) * stride);
+        if (partial < Infinity) matches.push({ set, tier: 6, best: partial, members });
       }
     }
-    matches.sort((a, b) => a.tier - b.tier || a.best - b.best ||
-      Math.min(4, b.members.length) - Math.min(4, a.members.length));
+    matches.sort((a, b) => a.tier - b.tier ||
+      (a.tier === 3 && phrase.length > 1 ? b.relevance - a.relevance : 0) ||
+      a.best - b.best || Math.min(4, b.members.length) - Math.min(4, a.members.length));
     return matches.map(({ set, members, tier }) => ({ ...set, matchedRows: members, approximate: tier >= 5 }));
   }
 
@@ -604,9 +771,8 @@
   }
 
   // 同套顺序与相似表达分开计算。分类大类只用于加分，不能单独产生候选。
-  function recommendationIndex(rows, terms, lexicon) {
+  function recommendationIndex(rows, terms, lexicon, titleSegments) {
     const postings = new Map(), signals = new Map();
-    const segmenter = typeof Intl.Segmenter === "function" && new Intl.Segmenter("zh", { granularity: "word" });
     const dictionary = new Set(), synonyms = new Map();
     for (const row of rows) for (const word of row.fields[1].concat(row.fields[3])) dictionary.add(word);
     for (const value of terms.get("reaction")?.values() || []) {
@@ -642,7 +808,7 @@
         if (value) record(normalize(value.zh), 4);
       }
       for (const text of row.fields[0].concat(row.fields[2])) {
-        const segments = segmenter ? [...segmenter.segment(text)] : [];
+        const segments = titleSegments.get(text) || segmentsOf(text);
         for (const part of segments) {
           if (part.isWordLike && /^\p{Script=Han}{2,}$/u.test(part.segment)) record(part.segment, 2);
         }

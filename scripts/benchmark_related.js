@@ -2,21 +2,8 @@
 "use strict";
 
 // Offline review fixture. Redirect stdout to keep a fixed baseline before tuning.
-const fs = require("node:fs");
-const path = require("node:path");
 const assert = require("node:assert/strict");
-require("../assets/js/search.js");
-const search = globalThis.MemeSearch;
-const read = name => JSON.parse(fs.readFileSync(path.resolve(__dirname, "../data", name), "utf8"));
-const translations = read("tag-translations.json");
-const facets = read("catalog/facets.json");
-const chars = read("manifest.json").map(meta => ({
-  meta, tagIndex: search.buildTagIndex(read(meta.tags || meta.subcategories[0].file.replace(/[^/]+$/, "tags.json")), translations),
-  subs: new Map(meta.subcategories.map(sub => [sub.id, { meta: sub, items: read(sub.file) }]))
-}));
-const start = performance.now();
-const index = search.catalog(chars, facets.dimensions, read("catalog/sets.json").sets, facets.minCount);
-const indexed = performance.now();
+const { search, index, indexMs } = require("./benchmark_catalog.js");
 const buckets = new Map();
 const groups = [[], [], []];
 const strict = new Map();
@@ -52,7 +39,7 @@ for (const row of index.rows) {
   });
 }
 latency.sort((a, b) => a - b);
-console.error({ counts: groups.map(g => g.length), covered, indexMs: indexed - start,
+console.error({ counts: groups.map(g => g.length), covered, indexMs,
   p95Ms: latency[Math.floor(latency.length * 0.95)] });
 const offset = Number(process.argv[2] || 0);
 assert.ok(Number.isSafeInteger(offset) && offset >= 0);
