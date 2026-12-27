@@ -1321,7 +1321,7 @@
         image.src = url;
         window.GhImg?.decorate(image);
         $("retryOriginal").hidden = false;
-        if ($("shareCheck").hidden) showDetailStatus("未能读取文件。可重试，或点「在新标签页打开」后保存。");
+        if ($("shareCheck").hidden) showDetailStatus("未能读取文件。可重试，或点「查看原图」后保存。");
       }
       if (current.waitingToShare) {
         current.waitingToShare = false;
@@ -2092,7 +2092,7 @@
         await downloadOriginal(url);
         if (detail === active) showDetailStatus("原图下载已开始");
       } catch (err) {
-        if (detail === active) showDetailStatus("下载受限，请点「在新标签页打开」后长按或右键保存。");
+        if (detail === active) showDetailStatus("下载受限，请点「查看原图」后长按或右键保存。");
       } finally {
         if (detail === active) el.imageDialogDownload.disabled = false;
       }

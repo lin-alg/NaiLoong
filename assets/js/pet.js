@@ -613,7 +613,7 @@
           setState("run", 2200);
         }
       },
-      { label: "鼓个掌", run: () => setState("cheer", 2000) },
+      { label: "笑一笑", run: () => setState("cheer", 2000) },
       { label: "想一想", run: () => setState("review", 4000) },
       { label: "躲起来", run: hide }
     ];
