@@ -447,7 +447,7 @@
       <div class="upload-dialog-head">
         <div>
           <h2 class="upload-dialog-title" id="uploadDialogTitle">上传图片</h2>
-          <p class="upload-dialog-subtitle">每次最多 10 张，每张不超过 5 MB。<br>上传后不会加入表情库。<a class="link" data-repo-link data-repo-suffix="/issues/1" href="#">去 GitHub 投稿 ↗</a></p>
+          <p class="upload-dialog-subtitle">每次最多上传 10 张表情，每张大小不超过 5 MB。<br>上传后不会直接加入表情库，需要等待审核。也可<a class="link" data-repo-link data-repo-suffix="/issues/1" href="#">去 GitHub 投稿 ↗</a></p>
         </div>
         <button class="btn btn-ghost icon-btn upload-dialog-close" id="uploadDialogClose" type="button" aria-label="关闭上传窗口" title="关闭上传窗口">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 1 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/></svg>
@@ -459,7 +459,7 @@
           <span>选择图片</span>
         </button>
         <input id="uploadInput" type="file" accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp" aria-label="选择待上传图片" multiple hidden>
-        <p class="upload-selection" id="uploadSelection" role="status">支持 JPG、PNG、GIF 和 WebP</p>
+        <p class="upload-selection" id="uploadSelection" role="status">支持 JPG、PNG、GIF 和 WebP 格式</p>
         <ul class="upload-list" id="uploadList" aria-label="待上传图片"></ul>
         <div class="upload-progress" aria-live="polite">
           <div class="upload-progress-head">
