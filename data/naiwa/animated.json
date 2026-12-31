@@ -2526,17 +2526,52 @@
       0,
       2
     ],
-    "id": "m-725b357ec30b8c5dc6608cf6"
+    "id": "m-725b357ec30b8c5dc6608cf6",
+    "info": {
+      "keywords": [
+        "橘猫",
+        "猫咪",
+        "摸猫",
+        "撸猫",
+        "摸头",
+        "抱抱",
+        "贴贴"
+      ],
+      "aliases": [
+        "哈基米"
+      ],
+      "topic": [
+        "animals"
+      ],
+      "scene": [
+        "indoor"
+      ],
+      "description": "奶蛙低头轻抚橘猫的脑袋，又把它抱紧。"
+    }
   },
   {
-    "title": "奶蛙拳击",
+    "title": "双蛙拳击，连环出拳",
     "url": "linki2k/cbdd0fb90a8b2b0c9dc94dce7d550599ea9aa0c5/assets/memes/09E57EE83129C24B4215DDE8C959F7CC.gif",
     "tags": [
       0,
       1,
       0
     ],
-    "id": "m-1a28b62ef8364aec72b129b3"
+    "id": "m-1a28b62ef8364aec72b129b3",
+    "info": {
+      "keywords": [
+        "拳击",
+        "对打",
+        "打架",
+        "出拳",
+        "连环拳",
+        "打肚子"
+      ],
+      "description": "两只奶蛙对打，一只连续出拳打在另一只的肚子上。",
+      "aliases": [
+        "奶蛙拳击"
+      ]
+    }
   },
   {
     "title": "奶隆波掌击",
@@ -2546,6 +2581,20 @@
       1,
       1
     ],
-    "id": "m-d93eddceccc5661516de748d"
+    "id": "m-d93eddceccc5661516de748d",
+    "info": {
+      "keywords": [
+        "蓄力",
+        "发波",
+        "气功波",
+        "龟派气功",
+        "出掌",
+        "闪电"
+      ],
+      "topic": [
+        "fantasy"
+      ],
+      "description": "奶蛙双手蓄起蓝色电光，转身向前推出。"
+    }
   }
 ]
