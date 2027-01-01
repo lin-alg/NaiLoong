@@ -36,6 +36,7 @@
 }
 .hero-visual .hero-tile {
   grid-template-columns: minmax(0,1fr);
+  cursor: pointer;
   row-gap: 10px;
   padding: 0;
   font: inherit;
@@ -170,80 +171,89 @@
 @keyframes paddle { 50% { transform: translate(-16px,-42px) rotate(18deg); } }
 
 /* 第三页把三条参与路径排成目录。 */
-[data-view="portal"] .contribute {
-  --muted: #4A3A1A;
-  --accent: #1f32ad;
-  --ink-on-page: #24211D;
+.home-page .contribute {
+  --muted: #343525;
+  --ink-on-page: #181920;
   color: var(--ink-on-page);
   background: var(--lime);
-  border-top: 0;
-  padding-block: clamp(32px, 5vh, 70px);
+  border: none;
+  padding-block: clamp(32px, 6vw, 90px);
 }
-[data-view="portal"] .contribute .container {
+[data-view="contribute"] .contribute { scroll-margin-top: var(--header-h); }
+.home-page .contribute .container {
   display: grid;
-  grid-template-columns: 40fr 56fr;
-  column-gap: 4%;
+  grid-template-columns: 1fr auto;
   align-items: center;
+  gap: clamp(24px, 3vw, 48px);
 }
-[data-view="portal"] .contribute .section-head { margin: 0; }
-[data-view="portal"] .contribute .eyebrow { color: inherit; font-size: 18px; }
-:root[data-view="portal"] .contribute .section-title {
-  font-size: clamp(48px,6.7vw,100px);
-  line-height: 1.08;
+.contribute .section-head, .contribute .quest-help { margin: 0; }
+.home-page .contribute .section-title {
+  font: 900 clamp(32px, 4.6vw, 74px)/1.15 var(--display);
   transform: skew(-6deg);
-  margin: 24px 0;
-  text-wrap: balance;
 }
-[data-view="portal"] .contribute .section-lead { max-width: 19em; text-wrap: balance; }
-[data-view="portal"] .contribute .quest { display: block; }
-[data-view="portal"] .contribute .quest-card {
-  padding: 20px 0 22px clamp(65px, 6vw, 96px);
+.home-page .quest-help { grid-area: 1 / 2; color: inherit; }
+.home-page .quest { grid-column: 1/-1; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(20px,3vw,48px); }
+.home-page .quest-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto 1fr auto;
+  gap: 16px 14px;
+  align-items: center;
+  border: none;
+  border-top: 3px solid;
+  padding: 22px 0 0;
   color: inherit;
-  border-color: currentColor;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
 }
-[data-view="portal"] .contribute .quest-card:last-child { border-bottom: 3px solid; }
-[data-view="portal"] .contribute .quest-num {
-  position: absolute; top: 18px; left: 0;
-  color: inherit; font-size: clamp(36px, 4vw, 62px);
-  transform: skew(-7deg);
+.home-page .quest-num {
+  font: 400 clamp(30px,3vw,48px)/1 var(--digits);
+  color: inherit;
+  background: transparent;
+  padding: 0;
+  transform: skew(-6deg);
 }
-[data-view="portal"] .contribute .quest-card h3 { margin: 0 0 6px; }
-[data-view="portal"] .contribute .quest-card p { margin: 4px 0 7px; }
-.quest-links { margin-top: 10px; }
-.quest-links .link:first-child {
-  padding: 0 14px;
-  border-radius: 3px;
-  color: var(--bg);
-  background: var(--text);
-  font-weight: 900;
-  outline-color: var(--text);
+.home-page .quest-card h3 { margin: 0; font-size: clamp(20px,1.9vw,30px); font-weight: 900; }
+.home-page .quest-card p { grid-column: 1/-1; align-self: start; margin: 0; font-size: 16px; line-height: 1.75; text-wrap: balance; }
+.home-page .quest-links { grid-column: 1/-1; align-items: center; gap: 4px 20px; }
+.home-page .quest-links > :first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0 16px;
+  min-height: 48px;
+  background: var(--ink-on-page);
+  color: var(--lime);
+  border: 2px solid var(--ink-on-page);
+  border-radius: 0;
+  cursor: pointer;
+  font: 850 17px/1.4 var(--display);
+  text-decoration: none;
+  outline-color: var(--ink-on-page);
 }
-.quest-links .link:first-child:is(:hover,:focus-visible,:active),
+.quest-links > :first-child::after { content: "→"; font-size: 1.4em; }
+.home-page .quest-links > :first-child:is(:hover,:focus-visible,:active),
 .front-page .section-line a:is(:hover,:focus-visible,:active) {
   background: var(--primary);
   color: var(--text-on-primary);
   text-decoration: none;
   border-color: var(--primary);
 }
-.quest-links .link + .link, .quest-help .link {
+.quest-links .link:not(:first-child), .quest-help .link {
   color: inherit;
   font-size: 15px;
+  font-weight: 700;
   text-decoration: underline 1px;
 }
-[data-view="portal"] .contribute .quest-help { grid-column: 1 / -1; justify-content: flex-end; }
-@media (max-width: 950px) {
-  [data-view="contribute"] .quest { grid-template-columns: minmax(0,1fr); }
-  [data-view="portal"] .contribute .container { display: block; }
-  [data-view="portal"] .contribute .section-head { margin-bottom: 32px; }
-  [data-view="portal"] .contribute .section-lead { max-width: none; }
-  [data-view="portal"] .contribute .quest-help { justify-content: flex-start; }
+.hero-visual .hero-tile:is(:hover,:focus-visible) .hero-label { text-decoration: underline 2px; text-underline-offset: 5px; }
+@media (max-width: 900px) {
+  .home-page .contribute .container, .home-page .quest { grid-template-columns: minmax(0,1fr); }
+  .home-page .quest-help { grid-area: auto; }
+  .home-page .quest-card { padding-top: 16px; gap: 10px 12px; }
+  .home-page .quest-card p { font-size: 15px; }
 }
-@media (max-width: 580px) {
-  [data-view="portal"] .contribute .quest-card { padding-left: 0; }
-  [data-view="portal"] .contribute .quest-num { font-size: 29px; }
-  [data-view="portal"] .contribute .quest-card h3 { padding-left: 46px; font-size: 19px; }
-}
-
 @media (min-width: 951px) and (max-height: 750px) {
   :root.home-page[data-view="portal"] .hero-inner { padding-block: 14px; }
   .portal-sheet .front-page { padding-block: 22px 30px; }
@@ -259,7 +269,8 @@
   :root.home-page .cover-wrap .hero-inner { padding-bottom: var(--pet-space, 14px); }
   .cover-art svg { max-height: max(330px, calc(var(--page-height) - 22px - var(--pet-space, 0px))); }
 }
-[data-theme="dark"][data-view="portal"] .contribute {
+[data-theme="dark"].home-page .contribute {
+  --lime: var(--surface);
   background: var(--surface);
   --ink-on-page: var(--text);
   --muted: #B7B0A6;

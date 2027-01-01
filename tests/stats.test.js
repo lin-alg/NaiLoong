@@ -133,3 +133,48 @@ function response(data, identity = "") {
   assert.strictEqual(file.requests.length, 0);
   console.log("visitor statistics, cookie identity, single counting per page and failure handling passed");
 })().catch((error) => { console.error(error); process.exitCode = 1; });
+
+(async () => {
+  const app = fs.readFileSync("assets/js/app.js", "utf8");
+  const stars = app.slice(app.indexOf("  function formatStars"), app.indexOf("  function prefersReducedMotion"));
+  const nodes = { starCount: { parentElement: { setAttribute() {} } }, mobileStarCount: {} };
+  const urls = [];
+  let saved = JSON.stringify({ n: 45, at: 1 });
+  const context = {
+    $: id => nodes[id], location: new URL("https://nai-hub.com/"),
+    CONFIG: { repo: "https://github.com/lin-alg/NaiLoong" },
+    storageGet: () => saved, storageSet: (_, value) => { saved = value; },
+    AbortController, setTimeout, clearTimeout,
+    fetch: async url => { urls.push(url); throw new Error("offline"); }
+  };
+  vm.runInNewContext(stars, context);
+  await context.loadStars();
+  assert.deepEqual(urls, ["/api/stars", "https://api.github.com/repos/lin-alg/NaiLoong"]);
+  assert.equal(nodes.starCount.textContent, "45");
+  assert.equal(nodes.mobileStarCount.textContent, "★ 45");
+  context.fetch = async url => Response.json({ stargazers_count: url === "/api/stars" ? -1 : 1234 });
+  await context.loadStars();
+  assert.equal(nodes.starCount.textContent, "1.2k");
+  context.fetch = () => { urls.push("unexpected"); };
+  await context.loadStars();
+  assert.equal(urls.length, 2);
+
+  const fn = fs.readFileSync("functions/api/stars.js", "utf8").replace("export async", "async");
+  const request = new Request("https://nai-hub.com/api/stars?test=1");
+  const cache = new Map();
+  const worker = {
+    Request, Response, URL, AbortController, setTimeout, clearTimeout,
+    caches: { default: { match: key => cache.get(key.url), put: (key, value) => cache.set(key.url, value) } },
+    fetch: async () => new Response(null, { status: 403 })
+  };
+  vm.runInNewContext(fn, worker);
+  const get = () => worker.onRequestGet({ request, waitUntil() {} });
+  assert.equal((await get()).status, 503);
+  assert.equal(cache.size, 0);
+  worker.fetch = async () => Response.json({ stargazers_count: 0, private: false });
+  assert.deepEqual(await (await get()).json(), { stargazers_count: 0 });
+  assert.ok(cache.has("https://nai-hub.com/api/stars"));
+  worker.fetch = () => { throw new Error("offline"); };
+  assert.deepEqual(await (await get()).json(), { stargazers_count: 0 });
+  console.log("star cache and fallback passed");
+})().catch(error => { console.error(error); process.exitCode = 1; });

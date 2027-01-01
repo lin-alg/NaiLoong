@@ -330,6 +330,8 @@ https://raw.githubusercontent.com/<owner>/NaiLoong/<commit>/assets/memes/laugh.p
 | `generate-previews.yml`（Generate Meme Previews） | 合并到 `main` 的 PR | 优先生成本次投稿的 WebP，再补齐当前图库缺失的预览图，分批写入主仓库 `preview` 分支。 |
 | `deploy.yml` | `main` 更新或手动运行 | 全部本地检查通过后触发 Cloudflare Pages 的 `main` 部署；从非 `main` 分支手动运行只执行检查，不部署。 |
 
+首页的 Star 数由 `functions/api/stars.js` 从公开 GitHub 仓库读取，边缘缓存一小时。`_routes.json` 仅将 `/api/stars` 交给 Pages Functions。更换仓库时，同步修改该文件中的 GitHub 地址和 `assets/js/app.js` 的 `CONFIG.repo`。本地静态预览直接请求 GitHub，接口不可用时保留浏览器上次读取的数字。
+
 Cloudflare Pages 使用 Git 集成读取仓库，但须关闭自动生产部署和所有预览分支部署；GitHub Actions 检查通过后请求绑定 `main` 的 Deploy Hook。仓库只需配置 Secret `CLOUDFLARE_DEPLOY_HOOK_URL`，不保存 Cloudflare API Token。Deploy Hook URL 仅能触发其绑定项目和分支的部署；若泄露，应在 Cloudflare 删除并重新创建 Hook，再更新仓库 Secret。
 
 `validate_data.py` 只检查 URL 结构和数据中的重复 URL，不下载图片。图片下载、体积检查和内容去重由独立的哈希工作流执行。哈希工作流和预览图工作流使用主仓库脚本，不执行 PR 分支代码。`data_editor.py`、浏览器差异扫描和本地 HTTP 服务只使用 Python 标准库，写入前调用同一套 `validate_data()`，并在失败时恢复本次数据修改。

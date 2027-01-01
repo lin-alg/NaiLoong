@@ -794,7 +794,7 @@
     } else if (lastHash !== undefined) {
       if (view === "contribute") {
         const target = $("contribute");
-        target?.scrollIntoView({ behavior: prefersReducedMotion() ? "instant" : "smooth", block: "start" });
+        window.scrollTo({ top: 0, behavior: "instant" });
         focusQuietly(target);
       } else if (history.state?.returnCard) {
         restoreListCard(history.state.returnCard);
@@ -1564,38 +1564,40 @@
     return n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n);
   }
 
-  // 从 GitHub API 拉取仓库 Star 数，本地缓存 1 小时；失败时按钮保持显示 "Star"。
-  function loadStars() {
+  // 优先读取站内缓存。静态预览和边缘接口异常时仍可直连 GitHub。
+  async function loadStars() {
     const node = $("starCount");
     if (!node || !/^https?:$/.test(location.protocol)) return;
-    const api = CONFIG.repo.replace("https://github.com/", "https://api.github.com/repos/");
-    if (api === CONFIG.repo) return;
-
-    let cached = null;
+    const valid = n => Number.isSafeInteger(n) && n >= 0;
+    function show(n) {
+      node.textContent = formatStars(n);
+      node.parentElement.setAttribute("aria-label", "GitHub 仓库，" + n + " 个 Star");
+      $("mobileStarCount").textContent = "★ " + formatStars(n);
+    }
     try {
-      cached = JSON.parse(storageGet("nai-stars") || "null");
-    } catch (err) {
-      cached = null;
-    }
-    if (cached && typeof cached.n === "number" && Date.now() - cached.at < 3600000) {
-      node.textContent = formatStars(cached.n);
-      return;
-    }
+      const cached = JSON.parse(storageGet("nai-stars") || "null");
+      if (valid(cached?.n)) {
+        show(cached.n);
+        if (Date.now() - cached.at < 3600000) return;
+      }
+    } catch { /* 忽略损坏的本地缓存 */ }
 
-    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : 0;
-    fetch(api, ctrl ? { signal: ctrl.signal } : {})
-      .then((res) => {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.json();
-      })
-      .then((data) => {
-        if (typeof data.stargazers_count !== "number") return;
-        node.textContent = formatStars(data.stargazers_count);
-        storageSet("nai-stars", JSON.stringify({ n: data.stargazers_count, at: Date.now() }));
-      })
-      .catch(() => {})
-      .then(() => clearTimeout(timer));
+    const api = CONFIG.repo.replace("https://github.com/", "https://api.github.com/repos/");
+    const sources = /(^|\.)nai-hub\.com$/.test(location.hostname) ? ["/api/stars", api] : [api];
+    for (const url of sources) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 4000);
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        if (!res.ok) continue;
+        const { stargazers_count: n } = await res.json();
+        if (!valid(n)) continue;
+        show(n);
+        storageSet("nai-stars", JSON.stringify({ n, at: Date.now() }));
+        return;
+      } catch { /* 保留上次成功读取的数字 */ }
+      finally { clearTimeout(timer); }
+    }
   }
 
   function prefersReducedMotion() {
@@ -1606,7 +1608,9 @@
     if (!node) return Promise.resolve();
     const value = Number(target) || 0;
     const display = format ? (count) => count.toLocaleString("zh-CN") : String;
-    node.style.setProperty("--digits-fit", String(display(value).length));
+    const stats = node.closest(".hero-stats");
+    const longest = Math.max(Number(stats.style.getPropertyValue("--digits-fit")), display(value).length);
+    stats.style.setProperty("--digits-fit", String(longest));
     if (prefersReducedMotion()) { node.textContent = display(value); return Promise.resolve(); }
     const duration = 1200;
     const start = performance.now() + (delay || 0);
@@ -2313,6 +2317,9 @@
     }
     bindEvents();
     setupReveal();
+    document.querySelectorAll(".hero-tile").forEach(tile => {
+      tile.addEventListener("click", () => toast(tile.querySelector(".hero-label").textContent + "正在开发中"));
+    });
     loadStars();
     startPet().catch(() => false);
     applyRoute();
