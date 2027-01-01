@@ -171,6 +171,13 @@ function response(data, identity = "") {
   const get = () => worker.onRequestGet({ request, waitUntil() {} });
   assert.equal((await get()).status, 503);
   assert.equal(cache.size, 0);
+  worker.fetch = async url => url.startsWith("https://api.github.com/")
+    ? new Response(null, { status: 403 }) : Response.json({ label: "stars", message: "22" });
+  assert.deepEqual(await (await get()).json(), { stargazers_count: 22 });
+  cache.clear();
+  worker.fetch = async () => Response.json({ label: "stars", message: "1.2k" });
+  assert.equal((await get()).status, 503);
+  assert.equal(cache.size, 0);
   worker.fetch = async () => Response.json({ stargazers_count: 0, private: false });
   assert.deepEqual(await (await get()).json(), { stargazers_count: 0 });
   assert.ok(cache.has("https://nai-hub.com/api/stars"));
