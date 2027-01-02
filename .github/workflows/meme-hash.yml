@@ -125,6 +125,8 @@ jobs:
       - name: Verify hash cache before saving
         id: verify-cache
         if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/meme_hash.py verify-cache
 
       - name: Save latest hash cache
@@ -196,6 +198,8 @@ jobs:
       - name: Verify hash cache before saving
         id: verify-cache
         if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/meme_hash.py verify-cache
 
       - name: Save latest hash cache

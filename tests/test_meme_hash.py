@@ -34,6 +34,19 @@ from scripts.meme_hash import (
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_cache_verification_steps_receive_github_token(self):
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/meme-hash.yml").read_text(
+            encoding="utf-8"
+        )
+        verification_steps = [
+            step for step in workflow.split("      - name: ")
+            if step.startswith("Verify hash cache before saving\n")
+        ]
+        self.assertEqual(len(verification_steps), 2)
+        for step in verification_steps:
+            with self.subTest(step=step.splitlines()[0]):
+                self.assertIn("GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", step)
+
     def test_bootstrap_miss_is_retryable_and_archive_waits_for_it(self):
         workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/meme-hash.yml").read_text(
             encoding="utf-8"
